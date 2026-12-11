@@ -71,3 +71,60 @@ public extension MsgrMetric {
     /// size keeps them inside the tile on one line.
     static let callTileInitialsMinScale: CGFloat = 0.5
 }
+
+/// The regular-width call screen's sizes (MSGR-32.9-IOS, design/msgr/iPadCall.dc.html, the 1180 x 820 "Group call"
+/// artboard's inline styles). Colors come from Tokens.swift; the compact values above are untouched.
+public extension MsgrMetric {
+    /// The artboard's outer padding (`padding: 24px 24px 20px 24px`) and the gap between header, tiles and bar
+    /// (`gap: 16px`).
+    static let callRegularScreenTop: CGFloat = 24
+    static let callRegularScreenSide: CGFloat = 24
+    static let callRegularScreenBottom: CGFloat = 20
+    static let callRegularScreenGap: CGFloat = 16
+    /// The header (`height: 56px; gap: 12px`).
+    static let callRegularHeaderHeight: CGFloat = 56
+    static let callRegularHeaderGap: CGFloat = 12
+    /// Back to chat (`width: 44px; height: 44px; border-radius: 15px`, a 22 px chevron).
+    static let callRegularBackSize: CGFloat = 44
+    static let callRegularBackCornerRadius: CGFloat = 15
+    static let callRegularBackIconSize: CGFloat = 22
+    /// The name (Bricolage 700, `22px`) and the gap under it (`gap: 2px`).
+    static let callRegularTitleSize: CGFloat = 22
+    static let callRegularTitleGap: CGFloat = 2
+    /// The status line: 13 px text, a 14 px lock and the `6px` gap between them.
+    static let callRegularStatusSize: CGFloat = 13
+    static let callRegularStatusGap: CGFloat = 6
+    static let callRegularLockSize: CGFloat = 14
+    /// The tiles (`gap: 16px; border-radius: 24px`).
+    static let callRegularTileGap: CGFloat = 16
+    static let callRegularTileCornerRadius: CGFloat = 24
+    /// A tile's initials box (`96px`, `border-radius: 32px`, Hanken 600 `30px`).
+    static let callRegularInitialsBoxSize: CGFloat = 96
+    static let callRegularInitialsBoxCornerRadius: CGFloat = 32
+    static let callRegularInitialsSize: CGFloat = 30
+    /// A tile's caption chip (`left/bottom: 14px; height: 30px; padding: 0 12px; border-radius: 15px; gap: 6px`, a
+    /// 14 px muted glyph, 13 px text).
+    static let callRegularCaptionInset: CGFloat = 14
+    static let callRegularCaptionHeight: CGFloat = 30
+    static let callRegularCaptionPadding: CGFloat = 12
+    static let callRegularCaptionCornerRadius: CGFloat = 15
+    static let callRegularCaptionGap: CGFloat = 6
+    static let callRegularCaptionIconSize: CGFloat = 14
+    /// The floating control bar (`padding: 10px; gap: 10px; border-radius: 30px; border: 1px solid`).
+    static let callRegularBarPadding: CGFloat = 10
+    static let callRegularBarGap: CGFloat = 10
+    static let callRegularBarCornerRadius: CGFloat = 30
+    static let callRegularBarBorderWidth: CGFloat = 1
+    /// A control (`56px`, `border-radius: 20px`, a 24 px icon).
+    static let callRegularControlSize: CGFloat = 56
+    static let callRegularControlCornerRadius: CGFloat = 20
+    static let callRegularControlIconSize: CGFloat = 24
+    /// The divider before Leave call (`width: 1px; height: 32px; margin: 0 4px`).
+    static let callRegularDividerWidth: CGFloat = 1
+    static let callRegularDividerHeight: CGFloat = 32
+    static let callRegularDividerMargin: CGFloat = 4
+    /// Leave call (`88px x 56px`, radius 20, a 26 px icon).
+    static let callRegularLeaveWidth: CGFloat = 88
+    static let callRegularLeaveHeight: CGFloat = 56
+    static let callRegularLeaveIconSize: CGFloat = 26
+}

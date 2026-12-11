@@ -2800,3 +2800,47 @@ a real phone, the real relay and both devices' Keychains.
 | Step 3: new QR | |
 | Step 4: linked, split view with the footer, device id | |
 | Step 5: device-limit copy, nothing stored | |
+
+## MSGR-32.9-IOS — resize a live call between regular and compact width
+
+**Status: PENDING.** A real Split View, Stage Manager or foldable size-class flip during a call is observed only here
+(XCUITest cannot script one on a full-screen iPad Pro); a blank field means not observed, never passed.
+
+What is automated: CallScreenRegularTests (app-hosted, `MsgrAppTests`) hosts the call screen with a horizontal size-class
+trait override and measures the header, the two equal tiles and the floating bar at regular width, and
+CallScreenFlipTests drives ONE hosted call regular → compact → regular over a counting fake session and checks the same
+`CallModel` and zero session calls (no reconnect, no renegotiation, no camera restart); IPadCallUITests (the iPad UI pass, `make uitest-ipad`) taps
+Back to chat into the return-to-call bar inside the split view; CallStyleTests and CallRegularScreenRenderTests pin
+the values on every `swift test`. What only this check shows: the system's own resize with a live relayed call, real
+audio and real video renderers (a flip re-creates the renderer views, so a one-frame flash is possible).
+
+**Actions**
+
+1. Use an iPad (or the iPad simulator) with a build of this commit, a registered account with an accepted 1:1
+   conversation, and a second device to answer.
+2. Start a **Video call**, answer it, and confirm the regular call screen at full screen (step 3 below).
+3. Drag the app into **Split View** (or narrow its window in **Stage Manager**) until the call screen shows the
+   phone layout; widen it back to full screen. Repeat twice.
+4. Tap **Back to chat**, then the green bar, then **Leave call**.
+5. On an iPhone Duo (or its iOS 27 simulator), repeat step 3 by folding and unfolding during the call.
+
+**Expected observation**
+
+- Step 2: the header (**Back to chat**, the name, "End-to-end encrypted · <duration>"), two equal tiles side by side
+  (the peer's video, my camera), and the floating "Call controls" bar with Mute, Camera, More and **Leave call**.
+- Step 3: the phone call screen at the narrow size and the regular one at the wide size; throughout, the duration keeps
+  counting, audio never drops, the camera stays on and the other device sees no reconnect, mute change or camera restart.
+- Step 4: Back to chat shows the return-to-call bar above the split view; the bar returns to the same call; Leave call
+  ends it on both devices.
+- Step 5: the same as step 3.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: regular layout and labels | |
+| Step 3: flips, duration / audio / camera uninterrupted | |
+| Step 4: Back to chat, bar, return, Leave call | |
+| Step 5: fold / unfold | |
