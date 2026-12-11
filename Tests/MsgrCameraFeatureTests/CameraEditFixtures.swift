@@ -69,22 +69,31 @@ enum CameraEditFixture {
         return try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
     }
 
-    /// The quadrant colour of `image`'s pixel at (`x`, `y`), origin top-left, within JPEG tolerance.
-    static func quadrant(of image: CGImage, x: Int, y: Int) throws -> Quadrant {
+    /// The 8-bit red, green and blue of `image`'s pixel at (`x`, `y`), origin top-left, read through `space`.
+    /// MSGR-11.238-IOS: the ONE pixel reader — `quadrant` reads DeviceRGB, the ink checks sRGB.
+    static func rgb(
+        of image: CGImage, x: Int, y: Int, space: CGColorSpace = CGColorSpaceCreateDeviceRGB()
+    ) throws -> [Int] {
         let width = image.width
         let height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard let context = CGContext(
                 data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+                space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
             ) else { return false }
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
         XCTAssertTrue(drawn, "could not read the picture's pixels")
         let index = (y * width + x) * 4
-        let (red, green, blue) = (Int(pixels[index]), Int(pixels[index + 1]), Int(pixels[index + 2]))
+        return [Int(pixels[index]), Int(pixels[index + 1]), Int(pixels[index + 2])]
+    }
+
+    /// The quadrant colour of `image`'s pixel at (`x`, `y`), origin top-left, within JPEG tolerance.
+    static func quadrant(of image: CGImage, x: Int, y: Int) throws -> Quadrant {
+        let pixel = try rgb(of: image, x: x, y: y)
+        let (red, green, blue) = (pixel[0], pixel[1], pixel[2])
         func high(_ value: Int) -> Bool {
             value > 190
         }

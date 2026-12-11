@@ -137,13 +137,16 @@ struct CameraEditedPhoto: View {
                 if editing {
                     cropFrame(fitted: fitted, picture: picture)
                 }
-                if drawing {
-                    // MSGR-31.17-IOS: the stroke under the finger, and any committed stroke whose render is still in
-                    // flight, drawn live over the photo until the flattener's render shows it.
-                    CameraDrawStrokes(
-                        model: model, fitted: fitted, pixelSize: pixelSize, rendered: rendered?.key.strokes ?? []
-                    )
-                }
+                // MSGR-31.17-IOS: the stroke under the finger, and any committed stroke whose render is still in
+                // flight, drawn live over the photo until the flattener's render shows it. MSGR-11.238-IOS: mounted
+                // whether or not Draw is active, so a just-finished stroke does not blink away when Draw is turned
+                // off, or switched to Crop and rotate, before its render lands. Once the render carries the stroke
+                // `liveStrokes` is empty, so nothing is drawn twice; a render of another list (after an undo) yields
+                // no live ink through the `starts(with:)` guard.
+                CameraDrawStrokes(
+                    model: model, fitted: fitted, pixelSize: pixelSize, rendered: rendered?.key.strokes ?? [],
+                    drawing: drawing
+                )
             }
             .contentShape(Rectangle())
             .gesture(freeCropDrag(fitted: fitted), including: editing ? .all : .subviews)

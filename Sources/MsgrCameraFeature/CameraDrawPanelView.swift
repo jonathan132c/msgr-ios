@@ -105,14 +105,17 @@ struct CameraDrawPanel: View {
     }
 }
 
-/// While Draw is active (MSGR-31.17-IOS): the drawing area over the photo (`camera-edit-draw-area`, read with its
-/// stroke count) and the live ink — the stroke under the finger, and the committed strokes the flattener's preview
-/// render (`rendered`, the strokes the shown picture already carries) has not drawn yet, so no stroke blinks away.
+/// The live ink over the photo (MSGR-31.17-IOS): the stroke under the finger, and the committed strokes the flattener's
+/// preview render (`rendered`, the strokes the shown picture already carries) has not drawn yet, so no stroke blinks
+/// away. While Draw is active (`drawing`) it also holds the drawing area (`camera-edit-draw-area`, read with its stroke
+/// count); while Draw is off it draws only those not-yet-rendered committed strokes (MSGR-11.238-IOS), so a stroke
+/// just finished stays up when Draw is turned off, or switched to Crop and rotate, before its render lands.
 struct CameraDrawStrokes: View {
     @Bindable var model: CameraSendModel
     let fitted: CGRect
     let pixelSize: CGSize
     let rendered: [CameraStroke]
+    let drawing: Bool
 
     var body: some View {
         let list = model.editList
@@ -120,23 +123,25 @@ struct CameraDrawStrokes: View {
             ForEach(Array(liveStrokes(list).enumerated()), id: \.offset) { _, stroke in
                 ink(stroke, list: list)
             }
-            Color.clear
-                .frame(width: fitted.width, height: fitted.height)
-                .position(x: fitted.midX, y: fitted.midY)
-                .accessibilityElement()
-                .accessibilityLabel(CameraSendPresenter.drawAreaLabel)
-                .accessibilityValue(CameraSendPresenter.strokeCountValue(list.strokes.count))
-                .accessibilityHint(CameraSendPresenter.drawAreaHint)
-                .accessibilityIdentifier("camera-edit-draw-area")
+            if drawing {
+                Color.clear
+                    .frame(width: fitted.width, height: fitted.height)
+                    .position(x: fitted.midX, y: fitted.midY)
+                    .accessibilityElement()
+                    .accessibilityLabel(CameraSendPresenter.drawAreaLabel)
+                    .accessibilityValue(CameraSendPresenter.strokeCountValue(list.strokes.count))
+                    .accessibilityHint(CameraSendPresenter.drawAreaHint)
+                    .accessibilityIdentifier("camera-edit-draw-area")
+            }
         }
         .allowsHitTesting(false)
     }
 
     /// The committed strokes past the rendered ones (none when the render is of another list, e.g. after an undo),
-    /// then the stroke being drawn.
+    /// then — only while Draw is active — the stroke being drawn.
     private func liveStrokes(_ list: CameraEditList) -> [CameraStroke] {
         let committed = list.strokes.starts(with: rendered) ? Array(list.strokes.dropFirst(rendered.count)) : []
-        guard !model.pendingStroke.isEmpty else { return committed }
+        guard drawing, !model.pendingStroke.isEmpty else { return committed }
         let width = list.strokeWidthFraction(
             CameraSendStyle.penWidth(model.penWidth), fitted: fitted, pixelSize: pixelSize
         )
