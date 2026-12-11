@@ -21,7 +21,6 @@
                                 .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.minHitTarget)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(MsgrPressStyle(paintsLabel: false))
                         .buttonStyle(MsgrPressStyle())
                         .accessibilityIdentifier("camera-library-cancel")
                     }
