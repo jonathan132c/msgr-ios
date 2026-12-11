@@ -10,15 +10,22 @@ struct InitialSyncOverlayView: View {
 
     var body: some View {
         VStack(spacing: InitialSyncStyle.spacing) {
-            ProgressView()
-                .tint(InitialSyncStyle.spinnerTint)
-                .accessibilityHidden(true)
+            if !model.isStalled {
+                ProgressView()
+                    .tint(InitialSyncStyle.spinnerTint)
+                    .accessibilityHidden(true)
+            }
             MsgrScreenTitle(text: InitialSyncPresenter.title, identifier: "initial-sync-title")
-            Text(InitialSyncPresenter.progress(model.state))
+            Text(model.isStalled ? InitialSyncPresenter.stalled : InitialSyncPresenter.progress(model.state))
                 .font(InitialSyncStyle.progressFont)
                 .foregroundStyle(InitialSyncStyle.progressInk)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("initial-sync-progress")
+            if model.isStalled {
+                TextActionButton(
+                    title: InitialSyncPresenter.retry, identifier: "initial-sync-retry", isEnabled: true
+                ) { model.retry() }
+            }
         }
         .frame(maxWidth: InitialSyncStyle.maxWidth)
         .padding(.horizontal, InitialSyncStyle.horizontalPadding)
@@ -34,6 +41,11 @@ struct InitialSyncOverlayView: View {
         .msgrSensitiveScreen(.chatList)
         .onAppear {
             AccessibilityNotification.Announcement(InitialSyncPresenter.announcement).post()
+        }
+        .onChange(of: model.isStalled) { _, stalled in
+            if stalled {
+                AccessibilityNotification.Announcement(InitialSyncPresenter.stalled).post()
+            }
         }
     }
 }

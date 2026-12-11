@@ -212,6 +212,29 @@ final class LinkedStateImporterOrderTests: XCTestCase {
         XCTAssertEqual(later, 1)
     }
 
+    /// Rule 2 holds after completion too: once a newer response completed, a whole OLDER response that arrives late
+    /// (nothing in progress any more) is ignored, so its state never overwrites the newer import.
+    func testAnOlderResponseArrivingAfterANewerOneCompletedIsIgnored() async throws {
+        let rig = try newRig()
+        let older = try LinkedInitialStateDecoderTests.vectorSnapshot()
+        var document = try XCTUnwrap(JSONSerialization.jsonObject(with: older) as? [String: Any])
+        var conversations = try XCTUnwrap(document["conversations"] as? [[String: Any]])
+        conversations[0]["title"] = "Alice L."
+        document["conversations"] = conversations
+        let newer = try JSONSerialization.data(withJSONObject: document)
+
+        for chunk in try Self.cut(newer, parts: 3, id: Self.responseB, timestamp: 1_800_000_960_000) {
+            await deliver(chunk, to: rig)
+        }
+        try assertImportedExactlyOnce(rig)
+        for chunk in try Self.cut(older, parts: 3, id: Self.responseC, timestamp: 1_800_000_000_000) {
+            await deliver(chunk, to: rig)
+        }
+
+        let kept = try count(rig, "SELECT count(*) FROM conversations WHERE id = 'conv-alice' AND title = 'Alice L.'")
+        XCTAssertEqual(kept, 1, "an older response imported after a newer one completed")
+    }
+
     // MARK: - Failure boundaries
 
     func testACompleteButMalformedResponseAppliesNothingAndWritesNoMarker() async throws {

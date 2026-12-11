@@ -114,6 +114,22 @@ final class RequestProbe: @unchecked Sendable {
     }
 }
 
+/// A clock the test moves by hand, so the remaining delay after a stop / resume is exact.
+final class ManualClock: @unchecked Sendable {
+    static let origin = ContinuousClock.now
+
+    private let lock = NSLock()
+    private var offset: Duration = .zero
+
+    var now: ContinuousClock.Instant {
+        lock.withLock { Self.origin + offset }
+    }
+
+    func advance(by duration: Duration) {
+        lock.withLock { offset += duration }
+    }
+}
+
 /// MSGR-32.13-IOS AC2: the overlay's state machine and the re-request timer, driven through the model's injected
 /// completion check, request, progress feed and sleeper. Timer expiry, an explicit stop and completion are separate.
 @MainActor
@@ -131,7 +147,10 @@ final class InitialSyncModelTests: XCTestCase {
         var count = 0
     }
 
-    private func rig(alreadyComplete: Bool = false) -> Rig {
+    private func rig(
+        alreadyComplete: Bool = false,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { ManualClock.origin }
+    ) -> Rig {
         let feed = InitialStateProgressFeed()
         let sleeper = ManualSleeper()
         let probe = RequestProbe()
@@ -141,6 +160,7 @@ final class InitialSyncModelTests: XCTestCase {
             sendRequest: { probe.record() },
             updates: { feed.updates() },
             sleep: { try await sleeper.sleep($0) },
+            now: now,
             onCompleted: { log.count += 1 }
         )
         return Rig(model: model, feed: feed, sleeper: sleeper, probe: probe, completed: log)
@@ -258,18 +278,60 @@ final class InitialSyncModelTests: XCTestCase {
         XCTAssertTrue(rig.model.isSyncing, "stop() is not completion")
     }
 
-    func testResumeAfterStopStartsAFreshCycle() async {
-        let rig = rig()
+    /// A foreground round trip is not a fresh cycle: the request already out is not re-sent, the timer is re-armed for
+    /// what is left of the current delay, and the backoff is kept, so app switches cannot flood the phone.
+    func testResumeAfterStopKeepsTheBackoffAndWaitsOutTheRemainingDelay() async {
+        let clock = ManualClock()
+        let rig = rig(now: { clock.now })
         await resumed(rig)
-        rig.model.stop()
-        XCTAssertEqual(rig.sleeper.cancellations, 1)
+        rig.sleeper.fire() // first expiry: re-request, delay doubles to 120 s
+        await fulfillment(of: [rig.sleeper.expectation(sleepsReaching: 2, in: self)], timeout: 10)
+        XCTAssertEqual(rig.model.requestCount, 2)
 
+        clock.advance(by: .seconds(45))
+        rig.model.stop()
         rig.model.resume()
         await rig.model.pending?.value
-        await fulfillment(of: [rig.sleeper.expectation(sleepsReaching: 2, in: self)], timeout: 10)
+        await fulfillment(of: [rig.sleeper.expectation(sleepsReaching: 3, in: self)], timeout: 10)
 
-        XCTAssertEqual(rig.model.requestCount, 2)
-        XCTAssertEqual(rig.sleeper.sleeps.last, .seconds(60))
+        XCTAssertEqual(rig.model.requestCount, 2, "resume re-sent the snapshot request")
+        XCTAssertEqual(rig.sleeper.sleeps.last, .seconds(75), "the timer was not re-armed for the remaining delay")
+
+        rig.sleeper.fire() // the remaining delay elapses: one unanswered expiry, and the backoff continues
+        await fulfillment(of: [rig.sleeper.expectation(sleepsReaching: 4, in: self)], timeout: 10)
+        XCTAssertEqual(rig.model.requestCount, 3)
+        XCTAssertEqual(rig.sleeper.sleeps.last, .seconds(240), "the backoff was reset by the foreground")
+    }
+
+    // MARK: - Giving up and retry
+
+    func testGivingUpShowsTheStalledStateAndRetryStartsAFreshCycle() async {
+        let rig = rig()
+        await resumed(rig)
+        for expiry in 1 ... 8 {
+            rig.sleeper.fire()
+            await fulfillment(of: [rig.sleeper.expectation(sleepsReaching: expiry + 1, in: self)], timeout: 10)
+        }
+        XCTAssertFalse(rig.model.isStalled)
+        let timer = rig.model.timer
+        rig.sleeper.fire() // the ninth unanswered expiry gives up
+        await timer?.value
+        XCTAssertTrue(rig.model.isStalled, "giving up left no failure state")
+        XCTAssertTrue(rig.model.isSyncing, "giving up must not dismiss the overlay")
+
+        rig.model.retry()
+        await fulfillment(of: [rig.sleeper.expectation(sleepsReaching: 10, in: self)], timeout: 10)
+        XCTAssertFalse(rig.model.isStalled)
+        XCTAssertEqual(rig.model.requestCount, 10, "retry did not request again")
+        XCTAssertEqual(rig.sleeper.sleeps.last, .seconds(60), "retry did not start the delay over")
+    }
+
+    func testRetryOutsideTheStalledStateDoesNothing() async {
+        let rig = rig()
+        await resumed(rig)
+        rig.model.retry()
+        XCTAssertEqual(rig.model.requestCount, 1)
+        XCTAssertEqual(rig.sleeper.sleeps.count, 1)
     }
 
     // MARK: - Completion

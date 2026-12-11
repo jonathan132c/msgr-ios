@@ -92,7 +92,8 @@ title ABSENT (`LinkedStateInventoryStore`); a title the profile name or username
   use):
   1. Ignore a chunk of a response already completed or superseded (replay-safe).
   2. Order responses by (`timestamp`, `snapshotId`): a chunk of a NEWER response drops the older partial one; a chunk
-     of an older response is ignored.
+     of an older response is ignored, also after the newer one completed (nothing at or below the newest completed
+     response is assembled).
   3. Ignore a chunk whose `total` differs from its response's first chunk, and a repeated `index`.
   4. The response completes exactly when indices `0 … total-1` are all present: concatenate in index order, decode.
      Bytes that are not a v1 document with unique merge keys apply NOTHING.
@@ -148,8 +149,11 @@ the producer's bytes.
   first frame of a device without the marker until the importer publishes `.completed`; the request, partial
   responses and a refused response never dismiss it. With no chunk for 60 s the request is sent again, the delay
   doubling to a 1 h cap, at most 8 unanswered expiries (a chunk resets both; msgr-desktop's `src/main/sync.ts` does the
-  same). Backgrounding or re-registering stops the timer and sends nothing; the next foreground starts again, unless
-  the marker exists. With the phone offline the overlay therefore stays up, by design.
+  same). Backgrounding or re-registering stops the timer and sends nothing; the next foreground re-arms it for what
+  is left of the current delay since the last request or chunk, keeping the backoff (it never re-sends at once), unless
+  the marker exists. After the 8th unanswered expiry the overlay stays up but says the phone has not answered and
+  offers Try again (`initial-sync-retry`, `InitialSyncModel.retry()`: a fresh cycle); a chunk also clears that state.
+  With the phone offline the overlay therefore stays up, by design.
 - **Pinned by** LinkedInitialStateDecoderTests, LinkedStateImporterOrderTests, LinkedStateImportStoreTests,
   LinkedStateImportFlowTests, MessageSenderSnapshotRequestTests, LinkedStateImportPrivacyTests, InitialSyncModelTests,
   InitialSyncWiringTests, InitialSyncPresenterTests, UITestInitialSyncTests, IPadInitialSyncUITests and

@@ -5,7 +5,9 @@ import Foundation
 ///
 /// 1. A chunk of a response already completed or superseded is ignored (replay-safe).
 /// 2. Responses are ordered by (`timestamp`, `snapshotId`): a chunk of a NEWER response than the one being assembled
-///    drops the older partial one (a re-request supersedes it); a chunk of an older one is ignored.
+///    drops the older partial one (a re-request supersedes it); a chunk of an older one is ignored — also once
+///    nothing is in progress: a chunk at or below the newest COMPLETED response is ignored, so a late older response
+///    never re-imports over a newer one.
 /// 3. A chunk whose `total` differs from its response's first chunk is ignored; a repeated `index` is ignored.
 /// 4. The response completes exactly when indices `0 ..< total` are all present; the bytes are concatenated in index
 ///    order. Whether they decode is the decoder's business, and a response is closed either way (a re-request carries
@@ -29,10 +31,15 @@ struct LinkedStateReassembly: Sendable {
 
     private var partial: Partial?
     private var closed: Set<String> = []
+    /// The (`timestamp`, `snapshotId`) of the newest response that completed; nothing at or below it is assembled.
+    private var newestCompleted: (Int64, String)?
 
     /// Takes one chunk; returns the response when this chunk completed it (exactly once per response).
     mutating func accept(_ chunk: ContentDocument.SnapshotChunk) -> Completed? {
         guard !closed.contains(chunk.snapshotId) else { return nil }
+        if let newest = newestCompleted, (chunk.timestamp, chunk.snapshotId) <= newest {
+            return nil
+        }
         if let current = partial, current.snapshotId != chunk.snapshotId {
             guard (chunk.timestamp, chunk.snapshotId) > (current.timestamp, current.snapshotId) else { return nil }
             closed.insert(current.snapshotId)
@@ -47,6 +54,7 @@ struct LinkedStateReassembly: Sendable {
         }
         partial = nil
         closed.insert(current.snapshotId)
+        newestCompleted = (current.timestamp, current.snapshotId)
         let bytes = (0 ..< current.total).reduce(into: Data()) { joined, index in
             joined += current.parts[index] ?? Data()
         }
