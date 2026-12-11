@@ -227,7 +227,8 @@ targets:
         # the iOS-only background session's bounded timeouts.
         # MsgrChatsFeature: SplitChatsShellTests (MSGR-32.12-IOS) seeds the split view's chats with ChatListFixture and
         # reads the chat list model.
-        products: [MsgrAppShell, MsgrDesign, MsgrSecurity, MsgrStorage, MsgrProtocol, MsgrCore, MsgrAPI, MsgrSettingsFeature, MsgrStoriesFeature, MsgrConversationFeature, MsgrChatsFeature]
+        # MsgrCallFeature: CallScreenRegularTests (MSGR-32.9-IOS) hosts the call screen at regular and compact width.
+        products: [MsgrAppShell, MsgrDesign, MsgrSecurity, MsgrStorage, MsgrProtocol, MsgrCore, MsgrAPI, MsgrSettingsFeature, MsgrStoriesFeature, MsgrConversationFeature, MsgrChatsFeature, MsgrCallFeature]
     settings:
       base:
         SWIFT_VERSION: "6.0"
