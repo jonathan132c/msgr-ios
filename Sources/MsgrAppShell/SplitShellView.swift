@@ -10,6 +10,12 @@ import SwiftUI
 /// the content column beside an empty placeholder (Settings takes the whole window, below). The Hide sidebar /
 /// Show sidebar button (44 pt) collapses the sidebar to the two-column layout and back.
 ///
+/// MSGR-32.11-IOS: the detail column is laid out only where it gets at least `SidebarStyle.detailMinWidth` beside the
+/// sidebar and the 340 pt content column (`SidebarStyle.columns`). Narrower — the unfolded iPhone Duo's 669 pt with the
+/// sidebar shown would leave it 81 pt, and an open conversation overflowed the window — the content column takes the
+/// whole width beside the sidebar and shows the conversation in its own stack. The iPad Pro 11-inch keeps three columns
+/// in both orientations (834 pt portrait leaves the detail column 246 pt).
+///
 /// Settings (MSGR-32.7-IOS, design/msgr/iPadSettings.dc.html) is the exception: that artboard has no sidebar, so while
 /// Settings is selected `SettingsSplitView` takes the whole window — a 380 pt list beside the selected page's screen —
 /// and its "< Chats" link returns to the three columns.
@@ -34,7 +40,9 @@ struct SplitShellView: View {
                 // MSGR-32.7-IOS: Settings replaces all three columns (iPadSettings.dc.html has no sidebar).
                 SettingsSplitView(state: state, destinations: destinations)
             } else {
-                columns
+                GeometryReader { proxy in
+                    columns(SidebarStyle.columns(width: proxy.size.width, sidebarVisible: state.isSidebarVisible))
+                }
             }
         }
         .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
@@ -43,7 +51,9 @@ struct SplitShellView: View {
         #endif
     }
 
-    private var columns: some View {
+    /// The sidebar, the content column at `layout.contentWidth`, then the detail column only while it fits.
+    /// Collapsed, the content column's own stack shows the open conversation (`SplitChatsColumns`), as compact does.
+    private func columns(_ layout: SidebarStyle.Columns) -> some View {
         HStack(spacing: 0) {
             if state.isSidebarVisible {
                 ShellSidebar(state: state, destinations: destinations)
@@ -51,18 +61,31 @@ struct SplitShellView: View {
                     .transition(.move(edge: .leading))
             }
             if state.selection == .chats {
-                SplitChatsColumns(state: state, destinations: destinations)
+                // MSGR-32.12-IOS's chat list and conversation columns, laid out by the same MSGR-32.11-IOS rule.
+                SplitChatsColumns(state: state, destinations: destinations, layout: layout)
             } else {
                 destinations.screen(state.selection, state: state)
                     .safeAreaInset(edge: .top, spacing: 0) {
                         SidebarToggleBar(state: state)
                     }
-                    .frame(width: SidebarStyle.contentColumnWidth)
-                    .overlay(alignment: .trailing) { ColumnBorder() }
-                SidebarStyle.columnBackground
-                    .ignoresSafeArea()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("split-detail-placeholder")
+                    .frame(width: layout.contentWidth)
+                #if DEBUG
+                    .adaptiveFrameProbe(.contentColumn)
+                #endif
+                    .overlay(alignment: .trailing) {
+                        if layout.showsDetail {
+                            ColumnBorder()
+                        }
+                    }
+                if layout.showsDetail {
+                    SidebarStyle.columnBackground
+                        .ignoresSafeArea()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityIdentifier("split-detail-placeholder")
+                    #if DEBUG
+                        .adaptiveFrameProbe(.detailColumn)
+                    #endif
+                }
             }
         }
         .sheet(item: $state.chatsSheet) { sheet in
@@ -142,6 +165,13 @@ struct ShellSidebar: View {
             .frame(minHeight: SidebarStyle.profileRowHeight)
             .msgrPressFill(in: SidebarStyle.profileRowShape, traceID: "sidebar-profile")
             .contentShape(Rectangle())
+            #if DEBUG
+                .onGeometryChange(for: CGRect.self) { geometry in
+                    geometry.frame(in: .global)
+                } action: { frame in
+                    AdaptiveShellProbe.recordRow("sidebar-profile", frame: frame)
+                }
+            #endif
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityElement(children: .combine)
@@ -249,6 +279,9 @@ struct SidebarToggleButton: View {
                 .frame(width: SidebarStyle.toggleSize, height: SidebarStyle.toggleSize)
                 .msgrPressFill(in: SidebarStyle.toggleShape, traceID: "sidebar-toggle")
                 .contentShape(Rectangle())
+            #if DEBUG
+                .adaptiveFrameProbe(.toggle)
+            #endif
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(state.sidebarToggleLabel)

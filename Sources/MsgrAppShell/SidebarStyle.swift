@@ -87,6 +87,30 @@ enum SidebarStyle {
     /// The content and detail columns' background (the artboard's `--bg`).
     static let columnBackground = MsgrColor.background
     static let contentColumnWidth = MsgrMetric.splitContentColumnWidth
+    /// The narrowest detail column laid out (MSGR-32.11-IOS); see `MsgrMetric.splitDetailMinWidth`.
+    static let detailMinWidth = MsgrMetric.splitDetailMinWidth
+    /// The detail column's text while no conversation is open.
+    static let detailPlaceholder = "Select or start a new conversation"
+
+    /// How the regular layout splits `width` (MSGR-32.11-IOS).
+    struct Columns: Equatable {
+        /// Whether the detail column is laid out beside the content column.
+        let showsDetail: Bool
+        /// The content column's width: the artboard's 340 pt beside a detail column, else everything the sidebar
+        /// leaves.
+        let contentWidth: CGFloat
+    }
+
+    /// Three columns while the detail column keeps at least `detailMinWidth`; otherwise the sidebar (when shown) and a
+    /// content column filling the rest. Decided from the width the regular layout is given, never the device.
+    static func columns(width: CGFloat, sidebarVisible: Bool) -> Columns {
+        let besideSidebar = max(0, width - (sidebarVisible ? self.width : 0))
+        if besideSidebar - contentColumnWidth >= detailMinWidth {
+            return Columns(showsDetail: true, contentWidth: contentColumnWidth)
+        }
+        return Columns(showsDetail: false, contentWidth: besideSidebar)
+    }
+
     /// The toggle bar above the content column's screen: the artboard's header row padding (`0 16px 0 12px`), mapped
     /// to the existing screen and row insets.
     static let toggleBarLeading = MsgrMetric.sidebarRowPadding
