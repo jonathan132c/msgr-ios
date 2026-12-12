@@ -3,7 +3,9 @@ import SwiftUI
 
 /// Hosts the one foreground message banner (MSGR-19.2-IOS) over the unlocked tabs — applied inside ShellView's
 /// app-lock gate, so it never draws over AppLockView — and keeps its suppression context current: tabs shown or
-/// gone, scene phase, authentication, a call (minimized included) and a Show message text change.
+/// gone, scene phase, authentication, a call (minimized included) and a Show message text change. The card itself is
+/// `InAppBannerOverlay` (MSGR-32.10-IOS: the phone card at compact width, the centred 440 pt tablet card at regular);
+/// the visible conversation it hides for is `InAppBannerVisibilitySync`'s.
 struct InAppBannerHost: ViewModifier {
     let delivery: DeliveryModel?
     let calls: CallPresentation?
@@ -16,11 +18,7 @@ struct InAppBannerHost: ViewModifier {
             .onDisappear { update(tabsVisible: false) }
             .overlay(alignment: .top) {
                 if let delivery {
-                    GeometryReader { geometry in
-                        InAppBannerView(model: delivery.inAppBanner)
-                            .padding(.horizontal, InAppBannerStyle.Metric.sideInset)
-                            .offset(y: InAppBannerStyle.Metric.top - geometry.frame(in: .global).minY)
-                    }
+                    InAppBannerOverlay(model: delivery.inAppBanner)
                 }
             }
             .onChange(of: requiresAuthentication) { _, _ in update() }
