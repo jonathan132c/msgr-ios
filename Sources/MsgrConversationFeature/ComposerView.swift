@@ -180,6 +180,8 @@ struct ComposerView: View {
         // prove the message list never runs under it. Only here: the request panel and the blocked line keep theirs.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conversation-composer-bar")
+        // DEBUG probe (MSGR-32.5-IOS): the hosted tests measure that the inspector leaves the composer its room.
+        .msgrTestFrame("conversation-composer-bar")
     }
 
     private func photoProgress(_ text: String, id: String) -> some View {

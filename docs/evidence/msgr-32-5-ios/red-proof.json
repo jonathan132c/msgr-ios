@@ -1,0 +1,156 @@
+{
+  "ticket": "MSGR-32.5-IOS",
+  "generatedBy": "scripts/group-inspector-red-proof.sh",
+  "generator": {
+    "sha256": "1b897307ee832cc5e2609c6d2cb5335d70817d5cbdf2aad8b717549dbbadfd04"
+  },
+  "sources": [
+    {
+      "file": "Sources/MsgrAppShell/SidebarStyle.swift",
+      "sha256": "fc013ca77e5f67aed7d1f7d3a9c56503f2a02abcd3935d8c845f15a8e90d03ba"
+    },
+    {
+      "file": "Sources/MsgrAppShell/SplitShellView+Chats.swift",
+      "sha256": "ca672ec5f576de764cb5ea83d5aa96b67ef8541129ed13303d1fedd74b3a67f2"
+    },
+    {
+      "file": "Sources/MsgrConversationFeature/ConversationView+ChatInfo.swift",
+      "sha256": "69ccacc831e002458b1a8df25c5e276dd7c129a769d7c70318cd1372653dd8d7"
+    },
+    {
+      "file": "Sources/MsgrConversationFeature/GroupInfoModel+Mute.swift",
+      "sha256": "ebe4872f4a50707e3c8e5155138e8565ad1c704decc5cb8c04aa65d201380506"
+    },
+    {
+      "file": "Sources/MsgrConversationFeature/GroupInfoPresenter+Inspector.swift",
+      "sha256": "4ff53470fd272c7f0f16eda4ff3eed911dbf24a2c65ccb85d48a564414afdadd"
+    },
+    {
+      "file": "Sources/MsgrDesign/Tokens+Inspector.swift",
+      "sha256": "81365035f598174eb4111f1074030c3d43e529b04ccbfa7e62e4b440a2a79040"
+    }
+  ],
+  "mutations": [
+    {
+      "mutation": "toggleMute writes nothing",
+      "file": "Sources/MsgrConversationFeature/GroupInfoModel+Mute.swift",
+      "suites": [
+        "MsgrConversationFeatureTests.GroupInfoMuteTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testAMuteThatCannotBeSavedKeepsMuteAndSaysSo",
+        "testAMutedGroupUnmutesOnTheNextTap",
+        "testMuteStoresTheGroupAsMutedAndTheTileReadsMuted"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "mute label pinned to Mute",
+      "file": "Sources/MsgrConversationFeature/GroupInfoPresenter+Inspector.swift",
+      "suites": [
+        "MsgrConversationFeatureTests.GroupInfoMuteTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testAMutedGroupUnmutesOnTheNextTap",
+        "testMuteStoresTheGroupAsMutedAndTheTileReadsMuted"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "info placement forced to push",
+      "file": "Sources/MsgrAppShell/SplitShellView+Chats.swift",
+      "suites": [
+        "MsgrAppShellTests.ChatInfoInspectorHostTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testChatInfoAgainHidesTheInspectorAndTheLayoutComesBack",
+        "testChatInfoOpensA360PtInspectorBesideTheVisibleConversation",
+        "testFlippingToCompactWithTheInspectorOpenPushesTheInfoAndBackReturnsToTheConversation",
+        "testTheContactInspectorIsThe360PtPanelToo",
+        "testTheInspectorsCloseHidesItAndTheLayoutComesBack"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "list stays 340 pt, sidebar kept",
+      "file": "Sources/MsgrAppShell/SidebarStyle.swift",
+      "suites": [
+        "MsgrAppShellTests.SidebarStyleInspectorTests",
+        "MsgrAppShellTests.ChatInfoInspectorHostTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testChatInfoOpensA360PtInspectorBesideTheVisibleConversation",
+        "testOpenAtTheArtboardWidthTheSidebarGivesWayAndTheListNarrowsTo320"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "no open on appear",
+      "file": "Sources/MsgrConversationFeature/ConversationView+ChatInfo.swift",
+      "suites": [
+        "MsgrAppShellTests.ChatInfoInspectorHostTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testFlippingToCompactWithTheInspectorOpenPushesTheInfoAndBackReturnsToTheConversation"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "inspector 320 pt wide",
+      "file": "Sources/MsgrDesign/Tokens+Inspector.swift",
+      "suites": [
+        "MsgrDesignTests.TokensInspectorTests",
+        "MsgrAppShellTests.ChatInfoInspectorHostTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testChatInfoOpensA360PtInspectorBesideTheVisibleConversation",
+        "testTheContactInspectorIsThe360PtPanelToo",
+        "testThePanelAndTheNarrowedChatList"
+      ],
+      "expected": "red",
+      "holds": true
+    }
+  ],
+  "realTree": [
+    {
+      "suite": "MsgrAppShellTests.ChatInfoInspectorHostTests",
+      "exit": 0,
+      "passed": 6,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrAppShellTests.SidebarStyleInspectorTests",
+      "exit": 0,
+      "passed": 5,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrConversationFeatureTests.GroupInfoMuteTests",
+      "exit": 0,
+      "passed": 3,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrDesignTests.TokensInspectorTests",
+      "exit": 0,
+      "passed": 6,
+      "expected": "green",
+      "holds": true
+    }
+  ],
+  "allHold": true
+}

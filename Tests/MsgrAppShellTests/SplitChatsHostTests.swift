@@ -170,7 +170,9 @@ final class SplitChatsHostTests: XCTestCase {
 
     // MARK: - AC7 (the parts that need no sheet), in the hosted layout
 
-    func testChatInfoOpensTheChatsInfoInTheConversationColumn() async throws {
+    /// MSGR-32.5-IOS replaced MSGR-32.12-IOS's push at this width: at 1180 pt Chat info is the 360 pt inspector inside
+    /// the conversation column (the push stays pinned where the inspector does not fit, `ChatInfoInspectorHostTests`).
+    func testChatInfoOpensTheContactInspectorInTheConversationColumn() async throws {
         let host = try await started()
         XCTAssertTrue(MsgrTestProbe.activate("chat-row-mara-okafor"))
         await waitForSplit("Mara's header is drawn") { MsgrTestProbe.actions["conversation-chat-info"] != nil }
@@ -178,23 +180,25 @@ final class SplitChatsHostTests: XCTestCase {
         XCTAssertTrue(MsgrTestProbe.activate("conversation-chat-info"))
 
         XCTAssertEqual(host.state.chatInfoConversationID, "mara-okafor")
-        await waitForSplit("the contact profile is pushed by the conversation column's stack") {
-            MsgrTestProbe.values["conversation-info-screen"] == "contact"
+        await waitForSplit("the contact inspector is drawn beside the chat") {
+            MsgrTestProbe.values["conversation-info-screen"] == "inspector-contact"
+                && MsgrTestProbe.frames["conversation-inspector"] != nil
         }
         // The chat list column was not navigated: it still shows its rows, and it keeps its place beside the chat.
         let chatList = try XCTUnwrap(MsgrTestProbe.frames["split-chat-list-column"])
         let conversation = try XCTUnwrap(MsgrTestProbe.frames["split-conversation-column"])
         XCTAssertGreaterThanOrEqual(conversation.minX, chatList.maxX - 0.5)
-        XCTAssertNotNil(MsgrTestProbe.frames["chat-row-mara-okafor"], "the info screen replaced the chat list")
-        XCTAssertEqual(host.state.chatsColumnPath, [], "the info screen was pushed onto the chat list column's stack")
-        // Turning the switch off closes the screen again.
+        XCTAssertNotNil(MsgrTestProbe.frames["chat-row-mara-okafor"], "the info replaced the chat list")
+        XCTAssertEqual(host.state.chatsColumnPath, [], "the info was pushed onto the chat list column's stack")
+        // Turning the switch off closes the inspector again.
         host.state.chatInfoConversationID = nil
-        await waitForSplit("the contact profile is closed") {
+        await waitForSplit("the contact inspector is closed") {
             MsgrTestProbe.values["conversation-info-screen"] == "none"
+                && MsgrTestProbe.frames["conversation-inspector"] == nil
         }
     }
 
-    func testChatInfoOnAGroupOpensGroupInfoInTheConversationColumn() async throws {
+    func testChatInfoOnAGroupOpensTheGroupInspectorInTheConversationColumn() async throws {
         let host = try await started()
         XCTAssertTrue(MsgrTestProbe.activate("chat-row-tenants-union"))
         // The header draws (and registers Chat info) before the snapshot lands, while it still reads as a 1:1 chat:
@@ -208,12 +212,14 @@ final class SplitChatsHostTests: XCTestCase {
         XCTAssertTrue(MsgrTestProbe.activate("conversation-chat-info"))
 
         XCTAssertEqual(host.state.chatInfoConversationID, "tenants-union")
-        await waitForSplit("Group info is pushed in the conversation column") {
-            MsgrTestProbe.frames["group-info-screen"] != nil
+        await waitForSplit("the group inspector is drawn in the conversation column") {
+            MsgrTestProbe.frames["conversation-inspector"] != nil
+                && MsgrTestProbe.values["conversation-info-screen"] == "inspector-group"
         }
         let chatList = try XCTUnwrap(MsgrTestProbe.frames["split-chat-list-column"])
-        let info = try XCTUnwrap(MsgrTestProbe.frames["group-info-screen"])
-        XCTAssertGreaterThanOrEqual(info.minX, chatList.maxX - 0.5, "Group info opened inside the chat list column")
+        let info = try XCTUnwrap(MsgrTestProbe.frames["conversation-inspector"])
+        XCTAssertGreaterThanOrEqual(info.minX, chatList.maxX - 0.5, "the inspector opened inside the chat list column")
+        XCTAssertNil(MsgrTestProbe.frames["group-info-screen"], "the inspector was a pushed screen")
     }
 
     func testTheNewMessageButtonAndTheNewFolderRowSetTheirSheets() async throws {
