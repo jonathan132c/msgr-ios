@@ -263,11 +263,11 @@
             ]
         }
 
-        private static func milliseconds(_ date: Date) -> Int64 {
+        static func milliseconds(_ date: Date) -> Int64 {
             Int64((date.timeIntervalSince1970 * 1000).rounded())
         }
 
-        private static func at(_ calendar: Calendar, hour: Int, minute: Int) -> Date {
+        static func at(_ calendar: Calendar, hour: Int, minute: Int) -> Date {
             let components = DateComponents(year: 2026, month: 10, day: 7, hour: hour, minute: minute)
             guard let date = calendar.date(from: components) else {
                 preconditionFailure("the artboard date is valid in every Gregorian calendar")

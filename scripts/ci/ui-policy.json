@@ -250,6 +250,24 @@
     },
     {
       "paths": [
+        "Sources/MsgrCore/CalendarDayBucket.swift",
+        "Sources/MsgrConversationFeature/ConversationTimeGap*.swift",
+        "Sources/MsgrConversationFeature/ConversationTimeLabel*.swift",
+        "Sources/MsgrConversationFeature/ConversationStyle+TimeGaps.swift",
+        "Sources/MsgrConversationFeature/ConversationModel+TimeGaps.swift",
+        "Sources/MsgrConversationFeature/ConversationFixture+TimeGaps.swift"
+      ],
+      "tests": [
+        "MsgrUITests/MessageTimeGapsUITests",
+        "MsgrUITests/ConversationSpacingUITests",
+        "MsgrUITests/ConversationScrollingUITests",
+        "MsgrUITests/ConversationNewMessageUITests",
+        "MsgrUITests/ConversationRelayoutUITests",
+        "MsgrUITests/ConversationOpenScrollingUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrChatsFeature/MessageRequests*.swift"
       ],
       "tests": [
