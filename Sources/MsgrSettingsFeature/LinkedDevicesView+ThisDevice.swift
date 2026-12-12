@@ -40,6 +40,14 @@ struct LinkedDevicesThisDeviceView: View {
             if let status = model.thisDeviceStatus {
                 card(status)
             }
+            if model.isUnlinkingThisDevice {
+                // MSGR-32.8-IOS: the confirmed unlink's server call and erase are in flight.
+                unlinkingLine
+            }
+            // MSGR-32.8-IOS: "Unlink this iPad" lives on this own-status screen, the one a linked iPad sees; drawn only
+            // when the shell's account-mode gate installed the seam.
+            LinkedDevicesThisDeviceRow(model: model)
+                .padding(.horizontal, LinkedDevicesStyle.screenPadding)
             Text(LinkedDevicesPresenter.thisDeviceNote)
                 .font(LinkedDevicesStyle.font(LinkedDevicesStyle.detailFace, LinkedDevicesStyle.detailSize))
                 .foregroundStyle(LinkedDevicesStyle.detailForeground)
@@ -58,6 +66,22 @@ struct LinkedDevicesThisDeviceView: View {
 
     private var retryButton: some View {
         LinkedDevicesRetryButton(model: model)
+    }
+
+    /// A spinner beside "Unlinking this iPad…" while the confirmed unlink runs.
+    private var unlinkingLine: some View {
+        HStack(spacing: LinkedDevicesStyle.sectionGap) {
+            ProgressView()
+                .tint(LinkedDevicesStyle.progressTint)
+            Text(LinkedDevicesPresenter.unlinkingThisDeviceText)
+                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.progressFace, LinkedDevicesStyle.progressSize))
+                .foregroundStyle(LinkedDevicesStyle.progressForeground)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget, alignment: .leading)
+        .padding(.horizontal, LinkedDevicesStyle.screenPadding)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("linked-devices-unlinking")
     }
 
     private func card(_ status: ThisDeviceStatus) -> some View {
@@ -143,5 +167,54 @@ struct LinkedDevicesRetryButton: View {
         .padding(.horizontal, LinkedDevicesStyle.screenPadding)
         .padding(.top, LinkedDevicesStyle.sectionGap)
         .accessibilityIdentifier("linked-devices-retry")
+    }
+}
+
+/// MSGR-32.8-IOS: the "Unlink this iPad" row of the Linked devices screen and its confirmation. Drawn only when the
+/// model holds the seam the shell installs for a linked iPad (its account-mode gate decides, never the width).
+struct LinkedDevicesThisDeviceRow: View {
+    @Bindable var model: LinkedDevicesModel
+
+    var body: some View {
+        if model.offersUnlinkThisDevice {
+            Button {
+                model.requestUnlinkThisDevice()
+            } label: {
+                Text(LinkedDevicesPresenter.unlinkThisDeviceRow)
+                    .font(LinkedDevicesStyle.font(LinkedDevicesStyle.buttonFace, LinkedDevicesStyle.buttonSize))
+                    .foregroundStyle(LinkedDevicesStyle.failureForeground)
+                    .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MsgrPressStyle())
+            .disabled(model.isUnlinkingThisDevice)
+            .accessibilityIdentifier("linked-devices-unlink-this-ipad")
+            // On the row itself, so an iPad anchors the confirmation's popover to it.
+            .modifier(LinkedDevicesThisDeviceDialog(model: model))
+        }
+    }
+}
+
+/// The confirmation `.confirmationDialog` of "Unlink this iPad": Unlink (destructive) and Cancel, which sends nothing.
+struct LinkedDevicesThisDeviceDialog: ViewModifier {
+    @Bindable var model: LinkedDevicesModel
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            LinkedDevicesPresenter.unlinkThisDeviceTitle,
+            isPresented: $model.pendingUnlinkThisDevice,
+            titleVisibility: .visible
+        ) {
+            Button(LinkedDevicesPresenter.unlinkThisDeviceConfirm, role: .destructive) {
+                Task { await model.confirmUnlinkThisDevice() }
+            }
+            .accessibilityIdentifier("linked-devices-unlink-this-ipad-confirm")
+            Button(LinkedDevicesPresenter.unlinkThisDeviceCancel, role: .cancel) {
+                model.cancelUnlinkThisDevice()
+            }
+            .accessibilityIdentifier("msgr-alert-cancel")
+        } message: {
+            Text(LinkedDevicesPresenter.unlinkThisDeviceMessage)
+        }
     }
 }

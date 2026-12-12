@@ -6,6 +6,9 @@ import SwiftUI
 /// `ReactionTarget`, into this file, unchanged but for the column list padding, so `ConversationView.swift` stays
 /// within the file length limit).
 ///
+/// MSGR-34.2-IOS: a message after a long pause (and the first one) has a day-and-time label above it
+/// (`ConversationModel.rowTimeLabels`); after 20 minutes its own gap grows to 12 pt (folded into `rowTopGaps`).
+///
 /// MSGR-4.14-IOS: the stack has no spacing of its own; each element carries the gap above it — `bubbleGap` (3 pt)
 /// between two bubbles, `messageSpacing` (10 pt) around system rows, the notices and the sentinel, whose gap sits
 /// outside its observed 1 pt frame, so the geometry MSGR-4.12/4.13-IOS read is unchanged. The bubbles' gaps are
@@ -15,6 +18,11 @@ extension ConversationView {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(model.rows) { row in
+                    // MSGR-34.2-IOS: the day-and-time label of a long pause, above the message it introduces.
+                    if let label = model.rowTimeLabels[row.id] {
+                        ConversationTimeLabelView(text: label.text, rowID: row.id)
+                            .padding(.top, label.gapAbove)
+                    }
                     MessageBubbleView(
                         row: row,
                         model: model,

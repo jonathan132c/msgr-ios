@@ -56,7 +56,11 @@ extension AppEnvironment {
     /// gate: the phone lists the account's devices, a linked device (an iPad) shows only its own status, found by the
     /// credential's device id. The DEBUG and live branches share it.
     @MainActor
-    func makeLinkedDevices(credential: DeviceCredential, privacy: PrivacySettingsModel) -> LinkedDevicesModel {
+    func makeLinkedDevices(
+        credential: DeviceCredential,
+        privacy: PrivacySettingsModel,
+        thisDevice: (any ThisDeviceUnlinking)? = nil
+    ) -> LinkedDevicesModel {
         let onCountChanged: @MainActor (Int) -> Void = { [weak privacy] count in
             privacy?.setLinkedDevices(count: count)
         }
@@ -78,13 +82,14 @@ extension AppEnvironment {
                 )
             }
         #endif
-        let client = MsgrClient(baseURL: baseURL, credential: credential)
+        let client = makeDeviceClient(credential: credential)
         let sessions = LinkSessionSlot()
         return LinkedDevicesModel(
             listing: ClientDeviceList(client: client),
             linking: LiveDeviceLinking(database: database, keychain: keychain, client: client, sessions: sessions),
             history: makeHistoryTransfer(client: client, sessions: sessions),
             scope: scope,
+            thisDevice: thisDevice,
             onCountChanged: onCountChanged
         )
     }
@@ -108,6 +113,18 @@ extension AppEnvironment {
                 return Self.uiTestDevices
             }
         #endif
-        return ClientDeviceList(client: MsgrClient(baseURL: baseURL, credential: credential))
+        return ClientDeviceList(client: makeDeviceClient(credential: credential))
+    }
+}
+
+/// MSGR-32.8-IOS: "Unlink this iPad" over the ONE `DeviceUnlink`: the coordinator owns the order — `DELETE
+/// /v1/devices/{id}` first, then stop the services, the wipe and the link screen — so this seam can never erase before
+/// the server was asked. The Settings feature sees only a payload-free success or `.failed`.
+struct LiveThisDeviceUnlinking: ThisDeviceUnlinking {
+    let unlink: DeviceUnlink
+
+    func unlinkThisDevice() async throws(ThisDeviceUnlinkError) {
+        let outcome = await unlink.confirmedUnlinkThisDevice()
+        guard outcome != .notUnlinked, outcome != .notErased else { throw .failed }
     }
 }

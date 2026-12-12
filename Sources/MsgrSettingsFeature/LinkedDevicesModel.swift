@@ -26,6 +26,11 @@ import Observation
 /// - MSGR-32.15-IOS: in `.thisDevice` scope (a linked device) the model is read-only: `linkedDevices` is empty (the
 ///   phone's list is never shown, and `devices` keeps only this device's own entry), `canLinkNewDevice` is false and
 ///   scanning, linking and unlinking send nothing (`LinkedDevicesModel+Scope.swift` holds this device's own status).
+/// - MSGR-32.8-IOS: with a `thisDevice` seam (a linked iPad; the shell decides by account mode, never width) the screen
+///   offers "Unlink this iPad": `requestUnlinkThisDevice` only raises the confirmation, `cancelUnlinkThisDevice` calls
+///   nothing, and `confirmUnlinkThisDevice` hands the confirmed action to the seam, which asks the server first and
+///   erases the device only after it answered (LinkedDevicesModel+ThisDevice.swift). Without the seam none of it is
+///   offered.
 /// - Nothing here logs; no key or code passes through this model (the `DeviceLinking` seam takes the parsed payload).
 @MainActor
 @Observable
@@ -41,6 +46,8 @@ public final class LinkedDevicesModel {
         case linked(name: String)
         case couldNotLoad
         case couldNotUnlink
+        /// MSGR-32.8-IOS: "Unlink this iPad" was refused or never reached the server; nothing was erased.
+        case couldNotUnlinkThisDevice
         case couldNotLink
         /// MSGR-7.6-IOS: the history decision's outcomes.
         case historyTransferred
@@ -56,6 +63,7 @@ public final class LinkedDevicesModel {
             case let .linked(name): "Linked: \(name)"
             case .couldNotLoad: "Could not load your devices. Check your connection and try again."
             case .couldNotUnlink: "Could not unlink that device. Try again."
+            case .couldNotUnlinkThisDevice: LinkedDevicesPresenter.couldNotUnlinkThisDeviceText
             case .couldNotLink: "Could not link that device. Try again."
             case .historyTransferred: "Message history sent to your new device"
             case .historyStartedFresh: "Your new device starts without message history"
@@ -93,6 +101,10 @@ public final class LinkedDevicesModel {
     public internal(set) var pendingHistoryDevice: LinkedDeviceInfo?
     /// Whether a history decision is being carried out.
     public internal(set) var isTransferringHistory = false
+    /// MSGR-32.8-IOS: "Unlink this iPad" is awaiting its confirmation (LinkedDevicesModel+ThisDevice.swift).
+    public var pendingUnlinkThisDevice = false
+    /// Whether the confirmed "Unlink this iPad" is being carried out.
+    public internal(set) var isUnlinkingThisDevice = false
     /// The only device id a history decision may be made for: the one the last link added, until a decision or
     /// Cancel. Survives the dialog's own dismissal (which runs before its button's task).
     @ObservationIgnored var historyCandidateId: Int?
@@ -102,6 +114,8 @@ public final class LinkedDevicesModel {
     @ObservationIgnored private let listing: any DeviceListing
     @ObservationIgnored private let linking: any DeviceLinking
     @ObservationIgnored let history: (any HistoryTransferring)?
+    /// MSGR-32.8-IOS: erases THIS device after the server call; nil = the row is not offered (a phone).
+    @ObservationIgnored let thisDevice: (any ThisDeviceUnlinking)?
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let pollInterval: Duration
@@ -116,6 +130,7 @@ public final class LinkedDevicesModel {
         linking: any DeviceLinking,
         history: (any HistoryTransferring)? = nil,
         scope: LinkedDevicesScope = .account,
+        thisDevice: (any ThisDeviceUnlinking)? = nil,
         pollInterval: Duration = .seconds(2),
         pollTimeout: Duration = .seconds(60),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
@@ -126,6 +141,7 @@ public final class LinkedDevicesModel {
         self.linking = linking
         self.history = history
         self.scope = scope
+        self.thisDevice = thisDevice
         self.pollInterval = pollInterval
         self.pollTimeout = pollTimeout
         self.sleep = sleep

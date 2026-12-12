@@ -66,6 +66,8 @@ struct AppEnvironment: Sendable {
     let chatBackgroundChanges = ChatBackgroundChanges()
     /// The cross-process lock live delivery processes every envelope under (MSGR-4.21-IOS); nil without the container.
     var deliveryLock: CrossProcessLock? = AppEnvironment.makeDeliveryLock()
+    /// MSGR-32.8-IOS: where the device-auth clients' 401 signal goes (`makeDeviceClient`): the shell's `DeviceUnlink`.
+    let unlinkRelay = DeviceUnlinkRelay()
 
     /// Removes expired disappearing messages' files from `attachmentStore` (every store that runs `deleteExpired`).
     var attachmentFiles: any AttachmentFileRemoving {
@@ -139,14 +141,15 @@ struct AppEnvironment: Sendable {
                 return nil
             }
         #endif
-        let baseURL = baseURL
+        let environment = self
         let keychain = keychain
         let launchDatabase = database
-        return PreKeySetupModel {
+        // MSGR-32.8-IOS: on a linked device a 401 is the unlink path's to judge, never the phone's Re-register screen.
+        return PreKeySetupModel(reregistersOnRejection: AccountMode.current != .pad) {
             let database = try launchDatabase.database()
             return PreKeyManager(
                 store: MsgrSignalProtocolStore(database: database, keychain: keychain),
-                client: MsgrClient(baseURL: baseURL, credential: credential)
+                client: environment.makeDeviceClient(credential: credential)
             )
         }
     }
@@ -295,7 +298,7 @@ struct AppEnvironment: Sendable {
             }
         #endif
         let username = try? UsernamePreferenceStore(database: database).loadUsername()
-        let client = MsgrClient(baseURL: baseURL, credential: credential)
+        let client = makeDeviceClient(credential: credential)
         return PrivacySettingsModel(
             accountMode: mode,
             store: preferences,
@@ -350,6 +353,7 @@ struct AppEnvironment: Sendable {
         /// The UI-test chats fixtures that seed the conversation screen (and get the fixture's clock and locale).
         private static let conversationFixtures: [UITestLaunchMode.ChatsFixture] = [
             .conversation, .conversationPinned, .conversationAttachments, .conversationLinks, .conversationAvatar,
+            .conversationTimeGaps,
         ]
 
         @MainActor

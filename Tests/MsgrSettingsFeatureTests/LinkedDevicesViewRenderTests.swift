@@ -75,6 +75,44 @@ final class LinkedDevicesViewRenderTests: XCTestCase {
         XCTAssertNotEqual(try draw(model), before, "the refusal was not drawn")
     }
 
+    // MARK: - MSGR-32.8-IOS: Unlink this iPad
+
+    private struct NoopThisDevice: ThisDeviceUnlinking {
+        func unlinkThisDevice() async throws(ThisDeviceUnlinkError) {}
+    }
+
+    private func makeModel(
+        _ devices: [LinkedDeviceInfo],
+        thisDevice: (any ThisDeviceUnlinking)?
+    ) async -> LinkedDevicesModel {
+        let service = PrivacySettingsFixture.DeviceService(devices: devices)
+        let model = LinkedDevicesModel(listing: service, linking: service, thisDevice: thisDevice, sleep: { _ in })
+        await model.load()
+        return model
+    }
+
+    /// The row is drawn only with the seam; without it the screen is exactly what it was (a phone's pixels).
+    func testTheUnlinkThisIPadRowIsDrawnOnlyWithTheSeam() async throws {
+        let phone = await makeModel(PrivacySettingsFixture.devices, thisDevice: nil)
+        let samePhone = await makeModel(PrivacySettingsFixture.devices, thisDevice: nil)
+        let pad = await makeModel(PrivacySettingsFixture.devices, thisDevice: NoopThisDevice())
+
+        XCTAssertEqual(try draw(phone), try draw(samePhone), "a phone's screen is unchanged")
+        XCTAssertNotEqual(try draw(pad), try draw(phone), "the Unlink this iPad row was not drawn")
+        XCTAssertFalse(phone.offersUnlinkThisDevice)
+        XCTAssertTrue(pad.offersUnlinkThisDevice)
+    }
+
+    /// While the confirmed unlink is in flight the footer shows a progress line (the disabled row looks the same).
+    func testAnUnlinkInFlightDrawsItsProgressLine() async throws {
+        let model = await makeModel(Array(PrivacySettingsFixture.devices.prefix(1)), thisDevice: NoopThisDevice())
+        let idle = try draw(model)
+
+        model.isUnlinkingThisDevice = true
+
+        XCTAssertNotEqual(try draw(model), idle, "the unlink in flight drew nothing")
+    }
+
     // MARK: - The Privacy row
 
     func testThePrivacyRowReadsTheDeviceCountFromGetDevices() async {

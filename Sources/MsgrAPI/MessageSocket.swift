@@ -10,6 +10,8 @@ public enum MessageSocketState: Equatable, Sendable {
     case connected
     /// The server closed with 4409: another connection for this device took over. Terminal; nothing reconnects.
     case replaced
+    /// The server closed with 4403: this device was unlinked (MSGR-32.8-IOS). Terminal; nothing reconnects.
+    case unlinked
     /// `stop()` ended it; `start` may run it again.
     case stopped
 }
@@ -22,6 +24,8 @@ public enum MessageSocketEvent: Equatable, Sendable {
     case disconnected
     /// The server closed with 4409 (signed in elsewhere); no further attempt is made.
     case replaced
+    /// The server closed with 4403 (this device was unlinked, MSGR-32.8-IOS); no further attempt is made.
+    case unlinked
 }
 
 /// What the frame handler decided for one envelope.
@@ -40,7 +44,9 @@ public enum SocketAckDecision: Equatable, Sendable {
 ///   after the processor's transaction committed. `.retryLater` sends nothing and reconnects after a backoff. Once the
 ///   ack frame was sent, `afterAck` gets its guid (the owner's post-ack work: attachment downloads, MSGR-5.5-IOS).
 /// - Close code 4409 (another connection for this device) is terminal: state `.replaced`, a `.replaced` event, no
-///   further attempt. Any other close, error or failed connect reconnects after
+///   further attempt. Close code 4403 (this device was unlinked, MSGR-32.8-IOS) is terminal the same way: state
+///   `.unlinked`, an `.unlinked` event, no further attempt, and `start` refuses afterwards. Any other close, error or
+///   failed connect (a pong timeout included, which is no close code at all) reconnects after
 ///   `jitter(ReconnectBackoff.delay(afterFailures:))` — 1 s, 2 s, 4 s … 60 s — and a successfully handled frame resets
 ///   the failure count.
 /// - URLSession answers the server's pings; this sends its own every `pingInterval`. A failed ping ends the
@@ -50,6 +56,9 @@ public enum SocketAckDecision: Equatable, Sendable {
 public actor MessageSocket {
     /// The close code the server uses when another connection for this device replaced this one.
     public static let replacedCloseCode = 4409
+    /// The close code the server uses when this device's row was deleted (msgr-server `CLOSE_UNLINKED`: a phone's
+    /// `DELETE /v1/devices/:id` or the idle sweep): the unlink notice (MSGR-32.8-IOS).
+    public static let unlinkedCloseCode = 4403
     /// The close code this client sends when it ends a connection itself.
     static let normalCloseCode = 1000
 
@@ -95,7 +104,7 @@ public actor MessageSocket {
         handler: @escaping @Sendable (IncomingEnvelope) async -> SocketAckDecision,
         afterAck: @escaping @Sendable (String) async -> Void = { _ in }
     ) {
-        guard loop == nil, state != .replaced else { return }
+        guard loop == nil, state != .replaced, state != .unlinked else { return }
         generation += 1
         failures = 0
         let current = generation
@@ -110,7 +119,7 @@ public actor MessageSocket {
         loop = nil
         connection?.cancel(code: Self.normalCloseCode)
         connection = nil
-        if state != .replaced {
+        if state != .replaced, state != .unlinked {
             state = .stopped
         }
     }
@@ -153,6 +162,12 @@ public actor MessageSocket {
                 state = .replaced
                 loop = nil
                 await onEvent(.replaced)
+                return
+            }
+            if case .closed(Self.unlinkedCloseCode) = end {
+                state = .unlinked
+                loop = nil
+                await onEvent(.unlinked)
                 return
             }
             await onEvent(.disconnected)

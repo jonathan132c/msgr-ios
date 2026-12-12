@@ -25,7 +25,7 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     public let isNoteToSelf: Bool
     /// Index into `MsgrColor.avatarTints`, stable for a conversation id across launches.
     public let tintIndex: Int
-    /// "14:06", "Yesterday", "Mon", "3 Sep", "Pinned" (note to self), or "" before the first message.
+    /// "14:06", "Yesterday", "Mon", "Sep 3", "Sep 3, 2025", "Pinned" (note to self), or "" before the first message.
     public let timeLabel: String
     /// "Draft: …" when a draft exists, else the latest message's plaintext body, else "".
     public let preview: String
@@ -236,33 +236,31 @@ public struct ChatRowPresenter: Sendable {
         }
     }
 
-    /// "Pinned" for the pinned note to self; otherwise HH:mm today, "Yesterday", the short weekday within the last
-    /// six days, else "d MMM"; "" before the first message.
+    /// "Pinned" for the pinned note to self; otherwise (MSGR-34.2-IOS, `CalendarDayBucket`) HH:mm today, "Yesterday",
+    /// the short weekday 2 to 6 days ago, else "MMM d", with the year ("MMM d, y") outside the current one; "" before
+    /// the first message.
     public func timeLabel(for entry: ChatListEntry) -> String {
         if entry.kind == .noteToSelf, entry.pinned {
             return "Pinned"
         }
         guard let milliseconds = entry.lastMessageAt else { return "" }
         let date = Date(timeIntervalSince1970: TimeInterval(milliseconds) / 1000)
-        let days = calendar.dateComponents(
-            [.day],
-            from: calendar.startOfDay(for: date),
-            to: calendar.startOfDay(for: now)
-        ).day ?? 0
-        switch days {
-        case ...0:
+        switch CalendarDayBucket.bucket(for: date, now: now, calendar: calendar) {
+        case .today:
             return formatters.hourMinute.string(from: date)
-        case 1:
+        case .yesterday:
             return "Yesterday"
-        case 2 ... 6:
+        case .recentWeekday:
             return formatters.weekday.string(from: date)
-        default:
-            return formatters.dayMonth.string(from: date)
+        case .older(sameYear: true):
+            return formatters.monthDay.string(from: date)
+        case .older(sameYear: false):
+            return formatters.monthDayYear.string(from: date)
         }
     }
 }
 
-/// The chat list's three time formatters ("HH:mm", "EEE", "d MMM"), each configured once with the presenter's
+/// The chat list's time formatters ("HH:mm", "EEE", "MMM d", "MMM d, y"), each configured once with the presenter's
 /// calendar, its time zone and locale.
 ///
 /// `@unchecked Sendable` because nothing mutates a formatter after `init` and `DateFormatter.string(from:)` is
@@ -270,12 +268,14 @@ public struct ChatRowPresenter: Sendable {
 private final class ChatTimeFormatters: @unchecked Sendable {
     let hourMinute: DateFormatter
     let weekday: DateFormatter
-    let dayMonth: DateFormatter
+    let monthDay: DateFormatter
+    let monthDayYear: DateFormatter
 
     init(calendar: Calendar, locale: Locale) {
         hourMinute = Self.formatter("HH:mm", calendar: calendar, locale: locale)
         weekday = Self.formatter("EEE", calendar: calendar, locale: locale)
-        dayMonth = Self.formatter("d MMM", calendar: calendar, locale: locale)
+        monthDay = Self.formatter("MMM d", calendar: calendar, locale: locale)
+        monthDayYear = Self.formatter("MMM d, y", calendar: calendar, locale: locale)
     }
 
     private static func formatter(_ pattern: String, calendar: Calendar, locale: Locale) -> DateFormatter {
