@@ -6,7 +6,7 @@ import MsgrCore
 /// What the phone handed this new device inside the opened provisioning envelope (MSGR-32.2-IOS), as plain values —
 /// MsgrRegistration never imports MsgrProtocol, so the shell maps MsgrProtocol's `ValidatedProvisioning` into it.
 /// Its description is redacted: the identity key pair and the link code are secrets.
-public struct LinkedAccount: Equatable, Sendable, CustomStringConvertible {
+public struct LinkedAccount: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
     /// The account's aci, lowercased.
     public let aci: String
     /// `IdentityKeyPair.serialize()` bytes.
@@ -23,6 +23,11 @@ public struct LinkedAccount: Equatable, Sendable, CustomStringConvertible {
 
     public var description: String {
         "LinkedAccount(<redacted>)"
+    }
+
+    /// `dump` walks the mirror, not `description`: no children, so the identity key pair and the link code never print.
+    public var customMirror: Mirror {
+        Mirror(self, children: [], displayStyle: .struct)
     }
 }
 

@@ -46,7 +46,7 @@ public struct ProvisioningCode: Equatable, Sendable {
 
 /// A validated provisioning plaintext: everything the new device keeps from the phone. Not Codable, and its
 /// description is redacted — the identity key pair is the account's private identity.
-public struct ValidatedProvisioning: Equatable, Sendable, CustomStringConvertible {
+public struct ValidatedProvisioning: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
     /// The account's aci, lowercased.
     public let aci: String
     /// `IdentityKeyPair.serialize()` bytes, proven to deserialize.
@@ -58,6 +58,11 @@ public struct ValidatedProvisioning: Equatable, Sendable, CustomStringConvertibl
 
     public var description: String {
         "ValidatedProvisioning(<redacted>)"
+    }
+
+    /// `dump` walks the mirror, not `description`: no children, so the identity key pair and the link code never print.
+    public var customMirror: Mirror {
+        Mirror(self, children: [], displayStyle: .struct)
     }
 }
 
@@ -84,14 +89,14 @@ public enum ProvisioningPlaintextValidator {
               isVersion(object["v"]),
               let aci = (object["aci"] as? String)?.lowercased(), isAci(aci),
               let linkCode = object["linkCode"] as? String, isLinkCode(linkCode),
-              let identity = canonicalBase64(object["identityKeyPair"]),
+              let identity = (object["identityKeyPair"] as? String).flatMap(StrictBase64.canonicalDecode),
               (try? IdentityKeyPair(bytes: identity)) != nil
         else { return nil }
         var profileKey: Data?
         if keys.contains("profileKey") {
-            guard let key = canonicalBase64(object["profileKey"]), key.count == ContentDocument.profileKeyLength else {
-                return nil
-            }
+            guard let key = (object["profileKey"] as? String).flatMap(StrictBase64.canonicalDecode),
+                  key.count == ContentDocument.profileKeyLength
+            else { return nil }
             profileKey = key
         }
         return ValidatedProvisioning(aci: aci, identityKeyPair: identity, linkCode: linkCode, profileKey: profileKey)
@@ -111,19 +116,7 @@ public enum ProvisioningPlaintextValidator {
     }
 
     private static func isLinkCode(_ text: String) -> Bool {
-        text.count == linkCodeLength && text.unicodeScalars.allSatisfy { scalar in
-            switch scalar {
-            case "A" ... "Z", "a" ... "z", "0" ... "9", "-", "_": true
-            default: false
-            }
-        }
-    }
-
-    private static func canonicalBase64(_ value: Any?) -> Data? {
-        guard let text = value as? String, !text.isEmpty, let data = Data(base64Encoded: text),
-              data.base64EncodedString() == text
-        else { return nil }
-        return data
+        text.count == linkCodeLength && StrictBase64.isBase64URL(text)
     }
 }
 
