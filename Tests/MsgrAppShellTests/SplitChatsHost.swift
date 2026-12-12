@@ -31,9 +31,17 @@ final class SplitChatsHost {
     let log = ConversationModelLog()
     private let directory: URL
     private let window: NSWindow
+    private let hosting: NSHostingView<AnyView>
+    private let adaptive: Bool
+    private let size: CGSize
+    private let destinations: ShellDestinations
 
     /// Seeds a database, builds the models and hosts `SplitShellView`; `accountMode` stands in for the idiom.
-    init(accountMode: AccountMode? = nil, size: CGSize = CGSize(width: 1180, height: 820)) throws {
+    /// MSGR-32.5-IOS: `adaptive` hosts `AdaptiveShellView` instead, whose size class the test flips with `flip(to:)`
+    /// (the SwiftUI-level equivalent of a trait override: the shell reads `\.horizontalSizeClass`, never the device).
+    init(
+        accountMode: AccountMode? = nil, size: CGSize = CGSize(width: 1180, height: 820), adaptive: Bool = false
+    ) throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("SplitChatsHost-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -64,20 +72,49 @@ final class SplitChatsHost {
             },
             accountMode: accountMode
         )
+        self.destinations = destinations
+        self.size = size
+        self.adaptive = adaptive
         MsgrTestProbe.reset()
         MsgrTestProbe.isRecording = true
-        let host = NSHostingView(
-            rootView: SplitShellView(state: state, destinations: destinations)
-                .environment(state)
-                .environment(\.msgrBlockScreenshots, false)
-                .frame(width: size.width, height: size.height)
-        )
+        let host = NSHostingView(rootView: Self.root(
+            adaptive: adaptive, state: state, destinations: destinations, size: size, sizeClass: .regular
+        ))
+        hosting = host
         window = NSWindow(
             contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
         window.contentView = host
         host.layoutSubtreeIfNeeded()
+    }
+
+    private static func root(
+        adaptive: Bool, state: ShellState, destinations: ShellDestinations, size: CGSize,
+        sizeClass: UserInterfaceSizeClass
+    ) -> AnyView {
+        if adaptive {
+            return AnyView(
+                AdaptiveShellView(state: state, destinations: destinations, routesExternalEvents: false)
+                    .environment(\.horizontalSizeClass, sizeClass)
+                    .environment(\.msgrBlockScreenshots, false)
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
+            )
+        }
+        return AnyView(
+            SplitShellView(state: state, destinations: destinations)
+                .environment(state)
+                .environment(\.msgrBlockScreenshots, false)
+                .frame(width: size.width, height: size.height)
+        )
+    }
+
+    /// Flips the hosted `AdaptiveShellView`'s size class in place (the window and every model stay).
+    func flip(to sizeClass: UserInterfaceSizeClass) {
+        hosting.rootView = Self.root(
+            adaptive: adaptive, state: state, destinations: destinations, size: size, sizeClass: sizeClass
+        )
+        hosting.layoutSubtreeIfNeeded()
     }
 
     /// Ends the hosted session: the probe off and empty, the window closed, the models stopped, the files removed.

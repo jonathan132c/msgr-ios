@@ -13,8 +13,17 @@ import SwiftUI
 /// `contact-profile-*` identifier. Verify and Disappearing messages push the existing screens. Registered as the
 /// sensitive `.conversation` screen, like the Verify and Group info screens it sits beside.
 public struct ContactProfileView: View {
+    /// Where the profile is drawn (MSGR-32.5-IOS).
+    public enum Presentation: Equatable, Sendable {
+        /// A pushed full screen with its own Back row (the default; every pre-inspector caller).
+        case screen
+        /// The iPad inspector's body: the inspector header carries Close, so the Back row is not drawn.
+        case inspector
+    }
+
     @Bindable private var model: ContactProfileModel
     private let onBack: @MainActor () -> Void
+    private let presentation: Presentation
     /// The pushed Verify screen's model, built once per push.
     @State private var safetyNumber: SafetyNumberModel?
     /// The pushed Timer screen's model, built once per push.
@@ -23,14 +32,21 @@ public struct ContactProfileView: View {
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: ContactProfileModel, onBack: @escaping @MainActor () -> Void) {
+    public init(
+        model: ContactProfileModel,
+        presentation: Presentation = .screen,
+        onBack: @escaping @MainActor () -> Void
+    ) {
         self.model = model
+        self.presentation = presentation
         self.onBack = onBack
     }
 
     public var body: some View {
         VStack(spacing: 0) {
-            header
+            if presentation == .screen {
+                header
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: ContactProfileStyle.screenGap) {
                     hero
@@ -47,8 +63,9 @@ public struct ContactProfileView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("contact-profile")
-        .background(ContactProfileStyle.screenBackground.ignoresSafeArea())
-        .msgrSensitiveScreen(.conversation)
+        // The inspector's panel paints its own `surface2`.
+        .background((presentation == .screen ? ContactProfileStyle.screenBackground : Color.clear).ignoresSafeArea())
+        .modifier(ConversationSensitiveWhen(isScreen: presentation == .screen))
         .onAppear { model.screenAppeared() }
         .onDisappear { model.screenDisappeared() }
         .confirmationDialog(
@@ -110,6 +127,7 @@ public struct ContactProfileView: View {
             .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(ContactProfilePresenter.backLabel)
             .accessibilityIdentifier("contact-profile-back")
+            .msgrTestAction("contact-profile-back") { onBack() }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, ContactProfileStyle.headerInset)

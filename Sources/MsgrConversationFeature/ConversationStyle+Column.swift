@@ -29,6 +29,9 @@ extension ConversationStyle {
     )
     static let columnButtonFill = MsgrNeutralFill(disabled: MsgrColor.surface)
     static let columnButtonIconSize = MsgrMetric.splitConversationButtonIconSize
+    /// MSGR-32.5-IOS: Chat info while the inspector shows (`aria-pressed`): the accent fade under `onAccent`.
+    static let columnButtonActiveFill = MsgrColor.accentFade
+    static let columnButtonActiveInk = MsgrColor.onAccent
 
     /// The column header's name (Hanken 600, 17 pt).
     static var columnNameFont: Font {

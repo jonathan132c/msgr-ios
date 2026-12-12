@@ -13,7 +13,7 @@ final class GroupInfoDisbandTests: XCTestCase {
         var info = GroupInfoFixture.info
         info.isAdmin = admin
         let groups = RecordingGroups(info: info)
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
         return (model, groups)
     }

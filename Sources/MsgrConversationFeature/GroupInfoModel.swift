@@ -54,21 +54,28 @@ public final class GroupInfoModel {
     public private(set) var matches: [GroupMessageMatch] = []
     /// Set once Leave group succeeded: the screen pops.
     public private(set) var didLeave = false
+    /// MSGR-32.5-IOS: the last Mute write threw (GroupInfoModel+Mute.swift); cleared by the next one.
+    public internal(set) var muteFailed = false
 
     @ObservationIgnored let groups: any GroupManaging
+    /// MSGR-32.5-IOS: the group's Mute notifications flag and its write (the inspector's Mute tile).
+    @ObservationIgnored let mute: GroupInfoMute
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let calendar: Calendar
 
-    /// `now` and `calendar` judge Add members' "Messaged today / yesterday" lines (MSGR-6.5-IOS).
+    /// `now` and `calendar` judge Add members' "Messaged today / yesterday" lines (MSGR-6.5-IOS). `mute` has no default
+    /// (MSGR-32.5-IOS): a screen that built a model without one would show a Mute tile that does nothing.
     public init(
         conversationID: String,
         groups: any GroupManaging,
+        mute: GroupInfoMute,
         tintIndex: Int = 0,
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent
     ) {
         self.conversationID = conversationID
         self.groups = groups
+        self.mute = mute
         self.tintIndex = tintIndex
         self.now = now
         self.calendar = calendar

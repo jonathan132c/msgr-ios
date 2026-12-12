@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class GroupInfoModelTests: XCTestCase {
     func testLoadShowsTheArtboardGroup() async {
-        let model = GroupInfoModel(conversationID: "c", groups: FixtureGroupManaging())
+        let model = GroupInfoModel(conversationID: "c", groups: FixtureGroupManaging(), mute: .unused)
         await model.load()
         XCTAssertEqual(model.phase, .ready)
         XCTAssertEqual(model.name, "Tenants Union")
@@ -21,14 +21,14 @@ final class GroupInfoModelTests: XCTestCase {
     }
 
     func testAnUnloadableGroupFails() async {
-        let model = GroupInfoModel(conversationID: "c", groups: NoopGroupManaging())
+        let model = GroupInfoModel(conversationID: "c", groups: NoopGroupManaging(), mute: .unused)
         await model.load()
         XCTAssertEqual(model.phase, .failed)
     }
 
     func testAnAdminsPermissionPickReachesTheSeamAndReloads() async {
         let groups = RecordingGroups(info: GroupInfoFixture.info)
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
 
         XCTAssertNil(model.setPermission(.editInfo, to: .admins), "re-picking the current value acted")
@@ -43,7 +43,7 @@ final class GroupInfoModelTests: XCTestCase {
         info.isAdmin = false
         info.requests = [GroupInfoMember(id: "p", name: "Priya Nair", label: nil, isAdmin: false, isSelf: false)]
         let groups = RecordingGroups(info: info)
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
 
         XCTAssertNil(model.setPermission(.pinMessages, to: .members))
@@ -58,7 +58,7 @@ final class GroupInfoModelTests: XCTestCase {
         let priya = GroupInfoMember(id: "p", name: "Priya Nair", label: nil, isAdmin: false, isSelf: false)
         info.requests = [priya]
         let groups = RecordingGroups(info: info)
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
 
         await model.approve(priya)?.value
@@ -81,7 +81,7 @@ final class GroupInfoModelTests: XCTestCase {
 
     func testAFailedActionIsShownAndClearedByTheNext() async {
         let groups = RecordingGroups(info: GroupInfoFixture.info)
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
 
         groups.failNext(with: GroupActionError.conflict)
@@ -119,7 +119,7 @@ final class GroupInfoModelTests: XCTestCase {
             info.isPending = item.pending
             let label = "\(item.access) admin=\(item.admin) pending=\(item.pending)"
             XCTAssertEqual(info.canAddMembers, item.allowed, label)
-            let model = GroupInfoModel(conversationID: "c", groups: RecordingGroups(info: info))
+            let model = GroupInfoModel(conversationID: "c", groups: RecordingGroups(info: info), mute: .unused)
             await model.load()
             XCTAssertEqual(model.makeAddMembersModel() != nil, item.allowed, label)
         }
@@ -130,6 +130,7 @@ final class GroupInfoModelTests: XCTestCase {
         let model = GroupInfoModel(
             conversationID: "c",
             groups: RecordingGroups(info: GroupInfoFixture.info),
+            mute: .unused,
             now: { now }
         )
         await model.load()
@@ -141,7 +142,7 @@ final class GroupInfoModelTests: XCTestCase {
     func testMentionsAndSearchFillTheList() async {
         let groups = RecordingGroups(info: GroupInfoFixture.info)
         groups.found = [GroupMessageMatch(id: "m", sender: "Ines Vidal", text: "@You meeting?")]
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
 
         await model.showMentions().value
         XCTAssertEqual(model.matchList, .mentions)

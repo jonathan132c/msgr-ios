@@ -38,7 +38,7 @@ struct ConversationHeader: View {
         case .column:
             ConversationColumnHeader(
                 content: content, onVerify: onVerify, onVoiceCall: onVoiceCall, onVideoCall: onVideoCall,
-                chatInfo: chrome.chatInfo
+                chatInfo: chrome.chatInfo, inspectorShown: chrome.showsInspector
             )
         }
     }

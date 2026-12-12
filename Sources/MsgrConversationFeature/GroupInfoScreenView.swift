@@ -221,6 +221,7 @@ public struct GroupInfoScreenView: View {
             .disabled(model.isDisbanding)
             .accessibilityLabel(GroupInfoPresenter.backLabel)
             .accessibilityIdentifier("group-back")
+            .msgrTestAction("group-back") { onBack() }
             Spacer(minLength: 0)
             if model.info?.canEditInfo == true {
                 Button { model.isEditing = true } label: {

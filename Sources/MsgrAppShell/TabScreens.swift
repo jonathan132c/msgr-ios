@@ -294,9 +294,8 @@ struct RequestsScreen: View {
 /// One pushed conversation: its model is built once per push (held in `@State`), and the system navigation and tab
 /// bars are hidden so the screen draws its own header edge to edge, as the artboard does.
 ///
-/// MSGR-32.1-IOS: a size-class flip rebuilds this screen in the other layout without a back-out, so its composer is
-/// mirrored into the shared `ShellState` while it is open and a new screen of the same conversation starts from it
-/// (`ConversationModel.restoreSessionDraft`) — the same draft, byte for byte. MSGR-32.12-IOS's column builds it too.
+/// MSGR-32.1-IOS: a size-class flip rebuilds this screen without a back-out, so its composer is mirrored into the
+/// shared `ShellState` and a new screen starts from it (`ConversationModel.restoreSessionDraft`); so does the column.
 struct ConversationScreen: View {
     @State private var model: ConversationModel
     @State private var sharedImageTake: Task<Void, Never>?
@@ -320,6 +319,7 @@ struct ConversationScreen: View {
 
     var body: some View {
         ConversationView(model: model, onBack: onBack, onCamera: openCamera)
+            .modifier(ConversationChatInfoChrome(conversationID: conversationID)) // MSGR-32.5-IOS
             .overlay(alignment: .bottom) { CameraMediaSendStatus(sends: cameraMediaSends) }.conversationFrameProbe()
             .modifier(CameraEntryCover(session: $camera))
             .onAppear {

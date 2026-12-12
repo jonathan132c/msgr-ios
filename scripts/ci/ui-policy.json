@@ -565,6 +565,25 @@
         "MsgrUITests/IPadSettingsSplitUITests",
         "MsgrUITests/IPadShellUITests"
       ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrConversationFeature/*Inspector*.swift",
+        "Sources/MsgrConversationFeature/GroupInfoModel+Mute.swift",
+        "Sources/MsgrConversationFeature/GroupInfoHeroAvatar.swift",
+        "Sources/MsgrConversationFeature/ContactProfileView.swift",
+        "Sources/MsgrAppShell/ShellState+Inspector.swift",
+        "Sources/MsgrDesign/Tokens+Inspector.swift",
+        "UITests/MsgrUITests/IPadInspectorUITests.swift",
+        "AppTests/MsgrAppTests/ChatInfoInspector*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/IPadInspectorUITests",
+        "MsgrUITests/GroupInfoUITests",
+        "MsgrUITests/ContactProfileUITests",
+        "MsgrAppTests/ChatInfoInspectorFlipTests",
+        "MsgrAppTests/SplitChatsShellTests"
+      ]
     }
   ],
   "safePaths": [
@@ -588,6 +607,7 @@
     "scripts/linked_state_contract_receipts.py",
     "scripts/initial-sync-red-proof.sh",
     "scripts/split-view-red-proof.sh",
+    "scripts/group-inspector-red-proof.sh",
     ".gitignore",
     ".github/testflight/test_*.py"
   ],

@@ -10,25 +10,30 @@ struct GroupInfoHeroAvatar: View {
     let initials: String
     let tintIndex: Int
     let name: String
+    /// MSGR-32.5-IOS: the inspector's 80 pt / radius 26 tile draws through the same view; the compact screen's
+    /// defaults are unchanged.
+    var size = GroupInfoStyle.avatarSize
+    var cornerRadius = GroupInfoStyle.avatarCornerRadius
+    var initialsFont = GroupInfoStyle.avatarFont
 
     var tile: MsgrAvatarView<some View> {
         let tint = GroupInfoStyle.tint(index: tintIndex)
         return MsgrAvatarView(
             picture: picture,
-            size: GroupInfoStyle.avatarSize,
-            cornerRadius: GroupInfoStyle.avatarCornerRadius,
+            size: size,
+            cornerRadius: cornerRadius,
             identifierPrefix: "group-hero",
             pictureLabel: GroupInfoPresenter.photoLabel(for: name),
             placeholderLabel: name,
             accessibilityHidden: true
         ) {
             Text(initials)
-                .font(GroupInfoStyle.avatarFont)
+                .font(initialsFont)
                 .foregroundStyle(tint.foreground)
-                .frame(width: GroupInfoStyle.avatarSize, height: GroupInfoStyle.avatarSize)
+                .frame(width: size, height: size)
                 .background(
                     tint.background,
-                    in: RoundedRectangle(cornerRadius: GroupInfoStyle.avatarCornerRadius, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 )
         }
     }
