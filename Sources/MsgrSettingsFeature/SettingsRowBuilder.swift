@@ -100,11 +100,17 @@ public enum SettingsRowBuilder {
     }
 
     /// The Settings split list's trailing text for the Linked devices page: the phone's device count, or nothing on a
-    /// linked device (it is never told the phone's list).
+    /// linked device (it shows no account device count; its own-status screen keeps only its own entry of the list).
     public static func linkedDevicesMeta(in mode: SettingsAccountMode, count: Int?) -> String {
+        readsAccountDeviceCount(in: mode) ? count.map(String.init) ?? "" : ""
+    }
+
+    /// Whether the Privacy screen reads the account's device count (`GET /devices`) for its Linked devices row: only
+    /// where that row shows it, so a linked device sends no request whose answer nothing displays.
+    public static func readsAccountDeviceCount(in mode: SettingsAccountMode) -> Bool {
         switch linkedDevicesSurface(in: mode, ownDeviceId: 0) {
-        case .accountDevices: count.map(String.init) ?? ""
-        case .thisDevice: ""
+        case .accountDevices: true
+        case .thisDevice: false
         }
     }
 

@@ -41,7 +41,9 @@ final class PrivacySettingsModelReloadTests: XCTestCase {
 
     func testReloadAppliesImportedPreferencesWhenNoDiscoverabilityChoiceIsStored() {
         let store = ChoiceStore(.defaults, choice: nil)
-        let model = PrivacySettingsModel(store: store, registrationLock: RecordingRegistrationLock(), appLock: nil)
+        let model = PrivacySettingsModel(
+            accountMode: .phone, store: store, registrationLock: RecordingRegistrationLock(), appLock: nil
+        )
         XCTAssertTrue(model.preferences.readReceipts)
         var imported = PrivacyPreferences.defaults
         imported.readReceipts = false
@@ -55,7 +57,9 @@ final class PrivacySettingsModelReloadTests: XCTestCase {
 
     func testReloadPicksUpAChoiceTheImportStored() {
         let store = ChoiceStore(.defaults, choice: nil)
-        let model = PrivacySettingsModel(store: store, registrationLock: RecordingRegistrationLock(), appLock: nil)
+        let model = PrivacySettingsModel(
+            accountMode: .phone, store: store, registrationLock: RecordingRegistrationLock(), appLock: nil
+        )
         XCTAssertFalse(model.hasDiscoverabilityChoice)
         store.replace(.defaults, choice: PrivacyPreferences.defaults.findByNumber)
 

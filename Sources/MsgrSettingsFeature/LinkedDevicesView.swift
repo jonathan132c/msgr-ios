@@ -141,29 +141,7 @@ public struct LinkedDevicesView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: LinkedDevicesStyle.headerGap) {
-                Button(action: onBack) {
-                    Image(systemName: "chevron.left")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: LinkedDevicesStyle.backIconSize, height: LinkedDevicesStyle.backIconSize)
-                        .foregroundStyle(LinkedDevicesStyle.headerForeground)
-                        .frame(width: LinkedDevicesStyle.minHitTarget, height: LinkedDevicesStyle.minHitTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(MsgrPressStyle())
-                .accessibilityLabel("Back to Privacy")
-                .accessibilityIdentifier("linked-devices-back")
-                Text(LinkedDevicesPresenter.title)
-                    .font(LinkedDevicesStyle.font(LinkedDevicesStyle.titleFace, LinkedDevicesStyle.titleSize))
-                    .tracking(LinkedDevicesStyle.titleTracking)
-                    .foregroundStyle(LinkedDevicesStyle.headerForeground)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("title-linked-devices")
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, LinkedDevicesStyle.headerInset)
-            .frame(minHeight: LinkedDevicesStyle.headerHeight)
+            LinkedDevicesHeaderBar(onBack: onBack)
             if model.hasLoaded {
                 Text(LinkedDevicesPresenter.countText(model.count))
                     .font(LinkedDevicesStyle.font(LinkedDevicesStyle.countFace, LinkedDevicesStyle.countSize))
@@ -186,25 +164,9 @@ public struct LinkedDevicesView: View {
             .accessibilityIdentifier("linked-devices-notice")
     }
 
-    /// "Try again" after a failed first load: the whole 44 pt pill is the tap area.
+    /// "Try again" after a failed first load (shared with the own-status screen).
     private var retryButton: some View {
-        Button {
-            Task { await model.load() }
-        } label: {
-            Text(LinkedDevicesPresenter.retryButton)
-                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.buttonFace, LinkedDevicesStyle.buttonSize))
-                .foregroundStyle(LinkedDevicesStyle.retryText)
-                .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget)
-                .msgrPressFill(
-                    LinkedDevicesStyle.retryFill,
-                    in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(MsgrPressStyle(paintsLabel: false))
-        .padding(.horizontal, LinkedDevicesStyle.screenPadding)
-        .padding(.top, LinkedDevicesStyle.sectionGap)
-        .accessibilityIdentifier("linked-devices-retry")
+        LinkedDevicesRetryButton(model: model)
     }
 
     /// A spinner beside static status copy (the first load, or a link waiting for the other device).

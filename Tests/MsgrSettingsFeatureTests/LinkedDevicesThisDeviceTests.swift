@@ -44,6 +44,7 @@ final class LinkedDevicesThisDeviceTests: XCTestCase {
         await model.load()
 
         XCTAssertEqual(model.linkedDevices, [], "the phone's list is never shown on a linked iPad")
+        XCTAssertEqual(model.devices.map(\.id), [2], "a linked iPad keeps only its own entry of the phone's list")
         XCTAssertEqual(model.thisDevice?.id, 2)
         XCTAssertEqual(
             model.thisDeviceStatus,
@@ -95,7 +96,7 @@ final class LinkedDevicesThisDeviceTests: XCTestCase {
         XCTAssertNil(model.pendingUnlink)
         let unlinked = await model.confirmUnlink(Self.device(3, "Laptop"))
         XCTAssertFalse(unlinked)
-        XCTAssertEqual(model.devices.map(\.id), [1, 2, 3], "nothing was removed")
+        XCTAssertEqual(model.devices.map(\.id), [2], "nothing was removed")
     }
 
     /// A failed read is `couldNotLoad` with no status; a successful read that omits this device is `notListed`.

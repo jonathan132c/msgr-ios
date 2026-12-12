@@ -24,8 +24,8 @@ import Observation
 ///   the clock through `now`, so tests never wait on a real clock.
 /// - A first load that failed can be retried on screen (`shouldOfferRetry`).
 /// - MSGR-32.15-IOS: in `.thisDevice` scope (a linked device) the model is read-only: `linkedDevices` is empty (the
-///   phone's list is never shown), `canLinkNewDevice` is false and scanning, linking and unlinking send nothing
-///   (`LinkedDevicesModel+Scope.swift` holds this device's own status).
+///   phone's list is never shown, and `devices` keeps only this device's own entry), `canLinkNewDevice` is false and
+///   scanning, linking and unlinking send nothing (`LinkedDevicesModel+Scope.swift` holds this device's own status).
 /// - Nothing here logs; no key or code passes through this model (the `DeviceLinking` seam takes the parsed payload).
 @MainActor
 @Observable
@@ -343,9 +343,14 @@ public final class LinkedDevicesModel {
         return TimeInterval(components.seconds) + TimeInterval(components.attoseconds) / 1e18
     }
 
+    /// In `.thisDevice` scope only this device's own entry is kept: a linked device never holds the phone's list.
     private func apply(_ devices: [LinkedDeviceInfo]) {
         let previous = hasLoaded ? count : nil
-        self.devices = devices
+        if case let .thisDevice(id) = scope {
+            self.devices = devices.filter { $0.id == id }
+        } else {
+            self.devices = devices
+        }
         hasLoaded = true
         if previous != count, !isThisDeviceScope {
             onCountChanged(count)

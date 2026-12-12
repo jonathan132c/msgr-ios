@@ -255,10 +255,9 @@ struct AppEnvironment: Sendable {
 
     /// The Privacy screen's model (MSGR-4.8-IOS) for the registered `credential`: preferences through the shared cache,
     /// the registration lock through an authenticated `MsgrClient`, App lock through the shell's `appLock`. A DEBUG
-    /// UI-test launch shows the artboard's account values and never reaches a server. The live Username row starts from
-    /// the stored username (MSGR-4.9-IOS); one that cannot be read shows Not set. The Secure backups row starts from
-    /// the stored backup state (MSGR-9.3-IOS); one that cannot be read shows Off.
-    /// MSGR-32.15-IOS: `mode` (no default) is the account mode the Settings screens gate on, via `SettingsRowBuilder`.
+    /// UI-test launch shows the artboard's account values and never reaches a server. The live Username and Secure
+    /// backups rows start from the stored username (MSGR-4.9-IOS) and backup state (MSGR-9.3-IOS); an unreadable one
+    /// shows Not set / Off. MSGR-32.15-IOS: `mode` (no default) is the account mode `SettingsRowBuilder` gates on.
     @MainActor
     func makePrivacySettings(
         credential: DeviceCredential,
@@ -362,8 +361,7 @@ struct AppEnvironment: Sendable {
             let launchDatabase = database
             let fixture = UITestLaunchMode.chatsFixture()
             // MSGR-8.3/8.4-IOS: `-msgr-ui-test-call` places Voice and Video call through the fixture call
-            // presentation.
-            // MSGR-18.2-IOS: so does `-msgr-ui-test-contact-profile`, whose verified flag is the store's too.
+            // presentation, and MSGR-18.2-IOS `-msgr-ui-test-contact-profile` too (its verified flag is the store's).
             let (fixtureMessaging, fixtureSafetyNumbers) = UITestLaunchMode.conversationSeams(
                 database: launchDatabase,
                 attachmentStore: attachmentStore

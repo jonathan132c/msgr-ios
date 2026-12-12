@@ -38,6 +38,24 @@ final class PrivacySettingsLinkedModeTests: XCTestCase {
         XCTAssertTrue(store.current.registrationLockOn, "the stored lock is untouched")
     }
 
+    /// The Linked devices row reads "This iPad" on a linked device, so the screen asks `GET /devices` for nothing.
+    func testLinkedModeSendsNoDeviceCountRequest() async {
+        let listing = ScriptedListing([LinkedDeviceInfo(id: 1, name: "iPhone", linkedAt: .now, lastActive: .now)])
+        let model = PrivacySettingsModel(
+            accountMode: .linkedDevice, store: InMemoryPreferences(.defaults),
+            registrationLock: RecordingRegistrationLock(), appLock: nil, deviceListing: listing
+        )
+        await model.refreshLinkedDevices()
+        XCTAssertEqual(listing.reads, 0, "a linked device asked GET /devices for a count it never shows")
+
+        let phone = PrivacySettingsModel(
+            accountMode: .phone, store: InMemoryPreferences(.defaults),
+            registrationLock: RecordingRegistrationLock(), appLock: nil, deviceListing: listing
+        )
+        await phone.refreshLinkedDevices()
+        XCTAssertEqual(listing.reads, 1, "the phone still reads its device count")
+    }
+
     func testPhoneModeKeepsTheRegistrationLockRowAndOpensItsSheet() {
         let (model, _) = makeModel(mode: .phone)
         XCTAssertTrue(model.sections.flatMap(\.rows).contains { $0.kind == .registrationLock })

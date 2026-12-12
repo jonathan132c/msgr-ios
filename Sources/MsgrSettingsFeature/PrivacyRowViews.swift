@@ -92,8 +92,6 @@ struct PrivacyValueRow: View {
 struct PrivacyAccountControlRowView: View {
     let row: SettingsRowBuilder.AccountControlRow
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     var body: some View {
         Text(row.label)
             .font(PrivacySettingsStyle.font(PrivacySettingsStyle.labelFace, PrivacySettingsStyle.labelSize))

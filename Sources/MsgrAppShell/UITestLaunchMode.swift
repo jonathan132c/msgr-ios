@@ -297,8 +297,7 @@
                 let credential = DeviceCredential(
                     aci: "00000000-0000-4000-8000-000000000001",
                     // MSGR-32.13-IOS: `-msgr-ui-test-initial-sync` links an iPad as device 2.
-                    deviceId: arguments[index + 1] == "registered-linked"
-                        ? 4 : UITestInitialSync.deviceId(arguments),
+                    deviceId: arguments[index + 1] == "registered-linked" ? 4 : UITestInitialSync.deviceId(arguments),
                     password: "ui-test"
                 )
                 guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {

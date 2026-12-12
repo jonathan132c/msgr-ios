@@ -4,9 +4,11 @@ import Foundation
 /// SwiftLint's file and type-body lengths).
 public extension PrivacySettingsModel {
     /// Re-reads the device count from `GET /devices` for the Linked devices row; a failed read leaves the row as it
-    /// was.
+    /// was. MSGR-32.15-IOS: nothing is requested where `SettingsRowBuilder` says the row shows no count (a linked
+    /// device).
     func refreshLinkedDevices() async {
-        guard let deviceListing, let devices = try? await deviceListing.devices() else { return }
+        guard SettingsRowBuilder.readsAccountDeviceCount(in: accountMode),
+              let deviceListing, let devices = try? await deviceListing.devices() else { return }
         setLinkedDevices(count: devices.count)
     }
 

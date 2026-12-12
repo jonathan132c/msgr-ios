@@ -27,8 +27,16 @@ final class ScriptedListing: DeviceListing, @unchecked Sendable {
         failuresLeft = failFirst
     }
 
+    /// How many times `GET /devices` was asked.
+    var reads: Int {
+        lock.withLock { readCount }
+    }
+
+    private var readCount = 0
+
     func devices() async throws -> [LinkedDeviceInfo] {
         let answer: [LinkedDeviceInfo]? = lock.withLock {
+            readCount += 1
             if failing {
                 return nil
             }

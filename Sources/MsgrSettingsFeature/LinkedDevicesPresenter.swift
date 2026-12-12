@@ -95,10 +95,11 @@ public enum LinkedDevicesPresenter {
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> [LinkedDeviceRow] {
-        devices
+        let formatters = Formatters(calendar: calendar, locale: locale)
+        return devices
             .filter { !$0.isPrimary }
             .sorted { $0.id < $1.id }
-            .map { row($0, now: now, calendar: calendar, locale: locale) }
+            .map { row($0, now: now, formatters: formatters) }
     }
 
     /// The row for one `device` (MSGR-32.15-IOS: a linked device's own status card reads the same text).
@@ -108,17 +109,32 @@ public enum LinkedDevicesPresenter {
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> LinkedDeviceRow {
-        let dateFormatter = DateFormatter()
-        dateFormatter.calendar = calendar
-        dateFormatter.locale = locale
-        dateFormatter.timeZone = calendar.timeZone
-        dateFormatter.dateStyle = .medium
-        dateFormatter.timeStyle = .none
-        let relative = RelativeDateTimeFormatter()
-        relative.calendar = calendar
-        relative.locale = locale
-        relative.unitsStyle = .full
-        relative.dateTimeStyle = .named
+        row(device, now: now, formatters: Formatters(calendar: calendar, locale: locale))
+    }
+
+    /// The two formatters a row reads, built once per `rows` call rather than once per device.
+    private struct Formatters {
+        let date: DateFormatter
+        let relative: RelativeDateTimeFormatter
+
+        init(calendar: Calendar, locale: Locale) {
+            date = DateFormatter()
+            date.calendar = calendar
+            date.locale = locale
+            date.timeZone = calendar.timeZone
+            date.dateStyle = .medium
+            date.timeStyle = .none
+            relative = RelativeDateTimeFormatter()
+            relative.calendar = calendar
+            relative.locale = locale
+            relative.unitsStyle = .full
+            relative.dateTimeStyle = .named
+        }
+    }
+
+    private static func row(_ device: LinkedDeviceInfo, now: Date, formatters: Formatters) -> LinkedDeviceRow {
+        let dateFormatter = formatters.date
+        let relative = formatters.relative
         // A clock skewed ahead of ours never reads as "in 2 minutes".
         let lastActive = relative.localizedString(for: min(device.lastActive, now), relativeTo: now)
         return LinkedDeviceRow(

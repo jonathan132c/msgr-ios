@@ -53,49 +53,11 @@ struct LinkedDevicesThisDeviceView: View {
     }
 
     private var header: some View {
-        HStack(spacing: LinkedDevicesStyle.headerGap) {
-            Button(action: onBack) {
-                Image(systemName: "chevron.left")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: LinkedDevicesStyle.backIconSize, height: LinkedDevicesStyle.backIconSize)
-                    .foregroundStyle(LinkedDevicesStyle.headerForeground)
-                    .frame(width: LinkedDevicesStyle.minHitTarget, height: LinkedDevicesStyle.minHitTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(MsgrPressStyle())
-            .accessibilityLabel("Back to Privacy")
-            .accessibilityIdentifier("linked-devices-back")
-            Text(LinkedDevicesPresenter.title)
-                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.titleFace, LinkedDevicesStyle.titleSize))
-                .tracking(LinkedDevicesStyle.titleTracking)
-                .foregroundStyle(LinkedDevicesStyle.headerForeground)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("title-linked-devices")
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, LinkedDevicesStyle.headerInset)
-        .frame(minHeight: LinkedDevicesStyle.headerHeight)
+        LinkedDevicesHeaderBar(onBack: onBack)
     }
 
     private var retryButton: some View {
-        Button {
-            Task { await model.load() }
-        } label: {
-            Text(LinkedDevicesPresenter.retryButton)
-                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.buttonFace, LinkedDevicesStyle.buttonSize))
-                .foregroundStyle(LinkedDevicesStyle.retryText)
-                .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget)
-                .msgrPressFill(
-                    LinkedDevicesStyle.retryFill,
-                    in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(MsgrPressStyle(paintsLabel: false))
-        .padding(.horizontal, LinkedDevicesStyle.screenPadding)
-        .padding(.top, LinkedDevicesStyle.sectionGap)
-        .accessibilityIdentifier("linked-devices-retry")
+        LinkedDevicesRetryButton(model: model)
     }
 
     private func card(_ status: ThisDeviceStatus) -> some View {
@@ -124,5 +86,62 @@ struct LinkedDevicesThisDeviceView: View {
         .padding(.top, LinkedDevicesStyle.sectionGap)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("linked-devices-this-device")
+    }
+}
+
+/// The Linked devices header row (Back and the "Linked devices" title), shared by the phone's screen and a linked
+/// device's own-status screen so the two never drift apart.
+struct LinkedDevicesHeaderBar: View {
+    let onBack: @MainActor () -> Void
+
+    var body: some View {
+        HStack(spacing: LinkedDevicesStyle.headerGap) {
+            Button(action: onBack) {
+                Image(systemName: "chevron.left")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: LinkedDevicesStyle.backIconSize, height: LinkedDevicesStyle.backIconSize)
+                    .foregroundStyle(LinkedDevicesStyle.headerForeground)
+                    .frame(width: LinkedDevicesStyle.minHitTarget, height: LinkedDevicesStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MsgrPressStyle())
+            .accessibilityLabel("Back to Privacy")
+            .accessibilityIdentifier("linked-devices-back")
+            Text(LinkedDevicesPresenter.title)
+                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.titleFace, LinkedDevicesStyle.titleSize))
+                .tracking(LinkedDevicesStyle.titleTracking)
+                .foregroundStyle(LinkedDevicesStyle.headerForeground)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("title-linked-devices")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, LinkedDevicesStyle.headerInset)
+        .frame(minHeight: LinkedDevicesStyle.headerHeight)
+    }
+}
+
+/// "Try again" after a failed first load: the whole 44 pt pill is the tap area. Shared by both Linked devices screens.
+struct LinkedDevicesRetryButton: View {
+    let model: LinkedDevicesModel
+
+    var body: some View {
+        Button {
+            Task { await model.load() }
+        } label: {
+            Text(LinkedDevicesPresenter.retryButton)
+                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.buttonFace, LinkedDevicesStyle.buttonSize))
+                .foregroundStyle(LinkedDevicesStyle.retryText)
+                .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget)
+                .msgrPressFill(
+                    LinkedDevicesStyle.retryFill,
+                    in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .padding(.horizontal, LinkedDevicesStyle.screenPadding)
+        .padding(.top, LinkedDevicesStyle.sectionGap)
+        .accessibilityIdentifier("linked-devices-retry")
     }
 }
