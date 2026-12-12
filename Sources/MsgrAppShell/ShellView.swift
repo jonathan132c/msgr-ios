@@ -128,7 +128,7 @@ public struct ShellView: View {
             let lock = environment.makeAppLock()
             live?.appLock = lock
             _appLock = State(initialValue: lock)
-            let privacy = environment.makePrivacySettings(credential: credential, appLock: lock)
+            let privacy = environment.makePrivacySettings(credential: credential, appLock: lock, mode: .current)
             _privacy = State(initialValue: privacy)
             _initialSync = State(initialValue: environment.makeInitialSync(credential: credential, privacy: privacy))
             _onboarding = State(initialValue: environment.makeOnboarding(credential: credential, privacy: privacy))
@@ -290,7 +290,7 @@ public struct ShellView: View {
         let lock = environment.makeAppLock()
         live?.appLock = lock
         appLock = lock
-        let settings = environment.makePrivacySettings(credential: credential, appLock: lock)
+        let settings = environment.makePrivacySettings(credential: credential, appLock: lock, mode: .current)
         privacy = settings
         initialSync = environment.makeInitialSync(credential: credential, privacy: settings)
         onboarding = environment.makeOnboarding(credential: credential, privacy: settings)

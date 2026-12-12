@@ -176,6 +176,7 @@ final class BackupRunWiringTests: XCTestCase {
             attachmentTransport: URLSessionAttachmentTransport()
         )
         let privacy = PrivacySettingsModel(
+            accountMode: .phone,
             store: PrivacyPreferencesCache(database: launch),
             registrationLock: ClientRegistrationLock(client: harness.server.client),
             appLock: nil,

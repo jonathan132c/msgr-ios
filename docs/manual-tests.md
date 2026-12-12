@@ -2997,3 +2997,43 @@ audio and real video renderers (a flip re-creates the renderer views, so a one-f
 | Step 3: flips, duration / audio / camera uninterrupted | |
 | Step 4: Back to chat, bar, return, Leave call | |
 | Step 5: fold / unfold | |
+
+## MSGR-32.15-IOS — a linked iPad leaves account-level settings to the phone
+
+**Status: PENDING.** A real linked iPad and an unfolded iPhone Duo are observed only here (a UI destination cannot be an
+unfolded Duo; `make uitest-ipad` runs on the iPad Pro 11-inch simulator); a blank field means not observed, never passed.
+
+What is automated: SettingsRowBuilderTests (every control in both modes, mode only — no size-class input),
+LinkedBackupStatusModelTests, LinkedDevicesThisDeviceTests, PrivacySettingsModelTests, LinkedSettingsWiringTests and
+LinkedSettingsSizeClassTests (the real screens hosted at compact and regular width) on every `swift test`, and
+IPadSettingsSplitUITests' linked case on the iPad simulator (`-msgr-ui-test-keychain registered-linked`).
+What only this check shows: a real linked iPad's own entry in the real account's device list, and the unfolded Duo
+keeping every phone control. Change number and Delete account have no screen in the app yet: they are inert rows after
+the Privacy Account section, present on the phone (Duo included) and absent on the iPad.
+
+**Actions**
+
+1. Link a real iPad to a real phone (the MSGR-32.2-IOS procedure). On the iPad open **Settings > Privacy**.
+2. Scroll the Account section; open **Secure backups**, then **Linked devices**.
+3. On the phone, open the same three screens, then unlink the iPad from **Linked devices** and reopen the iPad's
+   **Linked devices** screen.
+4. On an iPhone Duo (or its iOS 27 simulator) signed in as a phone, repeat step 2 folded (compact) and unfolded (regular).
+
+**Expected observation**
+
+- Step 2 (iPad): no **Registration lock PIN** row; **Secure backups** reads "Managed on your phone" and opens a read-only
+  status with no key, no setup and no restore; **Linked devices** reads "This iPad" and opens one card with this iPad's
+  name, "Linked <date>" and "Last active <relative>", with no Link new device button and no list.
+- Step 3: the phone keeps the PIN row, recovery-key setup and the device list; after the unlink the iPad's card says it
+  is no longer linked to the account.
+- Step 4: every phone control is present at both widths.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: iPad rows and screens | |
+| Step 3: phone rows; iPad after the unlink | |
+| Step 4: Duo folded / unfolded | |

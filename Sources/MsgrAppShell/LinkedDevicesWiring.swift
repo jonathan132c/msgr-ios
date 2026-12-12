@@ -52,6 +52,9 @@ extension AppEnvironment {
     /// `DELETE /devices/{id}` over an authenticated `MsgrClient`, linking through `LiveDeviceLinking`, and every count
     /// change reported to `privacy`'s Linked devices row. A DEBUG UI-test launch lists the fixture's five devices and
     /// never reaches a server.
+    /// MSGR-32.15-IOS: the screen's scope comes from `SettingsRowBuilder.linkedDevicesSurface`, the one account-mode
+    /// gate: the phone lists the account's devices, a linked device (an iPad) shows only its own status, found by the
+    /// credential's device id. The DEBUG and live branches share it.
     @MainActor
     func makeLinkedDevices(
         credential: DeviceCredential,
@@ -61,12 +64,20 @@ extension AppEnvironment {
         let onCountChanged: @MainActor (Int) -> Void = { [weak privacy] count in
             privacy?.setLinkedDevices(count: count)
         }
+        let scope: LinkedDevicesScope = switch SettingsRowBuilder.linkedDevicesSurface(
+            in: privacy.accountMode,
+            ownDeviceId: credential.deviceId
+        ) {
+        case .accountDevices: .account
+        case let .thisDevice(id): .thisDevice(id: id)
+        }
         #if DEBUG
             if UITestLaunchMode.isActive() {
                 return LinkedDevicesModel(
                     listing: Self.uiTestDevices,
                     linking: Self.uiTestDevices,
                     history: UITestHistoryTransfer.make(),
+                    scope: scope,
                     onCountChanged: onCountChanged
                 )
             }
@@ -77,6 +88,7 @@ extension AppEnvironment {
             listing: ClientDeviceList(client: client),
             linking: LiveDeviceLinking(database: database, keychain: keychain, client: client, sessions: sessions),
             history: makeHistoryTransfer(client: client, sessions: sessions),
+            scope: scope,
             thisDevice: thisDevice,
             onCountChanged: onCountChanged
         )

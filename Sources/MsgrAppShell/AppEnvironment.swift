@@ -258,11 +258,15 @@ struct AppEnvironment: Sendable {
 
     /// The Privacy screen's model (MSGR-4.8-IOS) for the registered `credential`: preferences through the shared cache,
     /// the registration lock through an authenticated `MsgrClient`, App lock through the shell's `appLock`. A DEBUG
-    /// UI-test launch shows the artboard's account values and never reaches a server. The live Username row starts from
-    /// the stored username (MSGR-4.9-IOS); one that cannot be read shows Not set. The Secure backups row starts from
-    /// the stored backup state (MSGR-9.3-IOS); one that cannot be read shows Off.
+    /// UI-test launch shows the artboard's account values and never reaches a server. The live Username and Secure
+    /// backups rows start from the stored username (MSGR-4.9-IOS) and backup state (MSGR-9.3-IOS); an unreadable one
+    /// shows Not set / Off. MSGR-32.15-IOS: `mode` (no default) is the account mode `SettingsRowBuilder` gates on.
     @MainActor
-    func makePrivacySettings(credential: DeviceCredential, appLock: AppLockController) -> PrivacySettingsModel {
+    func makePrivacySettings(
+        credential: DeviceCredential,
+        appLock: AppLockController,
+        mode: SettingsAccountMode
+    ) -> PrivacySettingsModel {
         #if DEBUG
             if UITestLaunchMode.isActive() {
                 // MSGR-9.7-IOS: `-msgr-ui-test-backups info-on` shows an On backup verified 2 hours before the
@@ -274,13 +278,10 @@ struct AppEnvironment: Sendable {
                     linkedDevices: fixture.linkedDevices,
                     backupState: infoOn ? .on : fixture.backupState
                 )
-                var info: (any BackupInfoReading)?
-                var now: @Sendable () -> Date = { Date() }
-                if infoOn {
-                    info = PrivacySettingsFixture.BackupInfo()
-                    now = { PrivacySettingsFixture.now }
-                }
+                let info: (any BackupInfoReading)? = infoOn ? PrivacySettingsFixture.BackupInfo() : nil
+                let now: @Sendable () -> Date = { infoOn ? PrivacySettingsFixture.now : Date() }
                 return PrivacySettingsModel(
+                    accountMode: mode,
                     store: preferences,
                     registrationLock: UITestLaunchMode.RegistrationLock(),
                     appLock: appLock,
@@ -295,6 +296,7 @@ struct AppEnvironment: Sendable {
         let username = try? UsernamePreferenceStore(database: database).loadUsername()
         let client = makeDeviceClient(credential: credential)
         return PrivacySettingsModel(
+            accountMode: mode,
             store: preferences,
             registrationLock: ClientRegistrationLock(client: client),
             appLock: appLock,
@@ -359,8 +361,7 @@ struct AppEnvironment: Sendable {
             let launchDatabase = database
             let fixture = UITestLaunchMode.chatsFixture()
             // MSGR-8.3/8.4-IOS: `-msgr-ui-test-call` places Voice and Video call through the fixture call
-            // presentation.
-            // MSGR-18.2-IOS: so does `-msgr-ui-test-contact-profile`, whose verified flag is the store's too.
+            // presentation, and MSGR-18.2-IOS `-msgr-ui-test-contact-profile` too (its verified flag is the store's).
             let (fixtureMessaging, fixtureSafetyNumbers) = UITestLaunchMode.conversationSeams(
                 database: launchDatabase,
                 attachmentStore: attachmentStore

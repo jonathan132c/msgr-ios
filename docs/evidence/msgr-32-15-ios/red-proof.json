@@ -1,0 +1,116 @@
+{
+  "ticket": "MSGR-32.15-IOS",
+  "generatedBy": "scripts/linked-settings-red-proof.sh",
+  "generator": {
+    "sha256": "bd93e17e9b33979fa7d0695790ea3c4243be0bdbf0dfa71f7cb738e5a1f6ebc9"
+  },
+  "sources": [
+    {
+      "file": "Sources/MsgrAppShell/AppEnvironment.swift",
+      "sha256": "12fb0ba18d1b6be53c3850b8da276ac037b4b3ad391bb8f95d1ffea6989efb98"
+    },
+    {
+      "file": "Sources/MsgrSettingsFeature/LinkedDevicesModel.swift",
+      "sha256": "5a61467b3d8fe98229c2c9d8ee4faa902c7fb1e2cfda2b91439f8d0ba6575a14"
+    },
+    {
+      "file": "Sources/MsgrSettingsFeature/SettingsRowBuilder.swift",
+      "sha256": "b39008513d776a4505002321eb98b1724ab3fdf9892f8dc92f7d5f7090901bf9"
+    }
+  ],
+  "mutations": [
+    {
+      "mutation": "the gate allows every control in every mode",
+      "file": "Sources/MsgrSettingsFeature/SettingsRowBuilder.swift",
+      "suite": "MsgrSettingsFeatureTests.SettingsRowBuilderTests",
+      "exit": 1,
+      "failedTests": [
+        "testEveryPhoneOnlyControlIsGatedByModeAlone",
+        "testLinkedModeHasNoChangeNumberOrDeleteAccountRow",
+        "testLinkedModeSecureBackupsRowOpensPhoneStatusNotRecoveryKeySetup",
+        "testLinkedModeSettingsListHasNoRegistrationLockRow"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "the Privacy list ignores the gate",
+      "file": "Sources/MsgrSettingsFeature/SettingsRowBuilder.swift",
+      "suite": "MsgrSettingsFeatureTests.SettingsRowBuilderTests",
+      "exit": 1,
+      "failedTests": [
+        "testLinkedModeSettingsListHasNoRegistrationLockRow"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "Secure backups always opens recovery-key setup",
+      "file": "Sources/MsgrSettingsFeature/SettingsRowBuilder.swift",
+      "suite": "MsgrSettingsFeatureTests.SettingsRowBuilderTests",
+      "exit": 1,
+      "failedTests": [
+        "testLinkedModeSecureBackupsRowOpensPhoneStatusNotRecoveryKeySetup"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "a linked device lists the phone's devices",
+      "file": "Sources/MsgrSettingsFeature/LinkedDevicesModel.swift",
+      "suite": "MsgrSettingsFeatureTests.LinkedDevicesThisDeviceTests",
+      "exit": 1,
+      "failedTests": [
+        "testLinkedModeShowsThisIPadsOwnStatusNotThePhonesList"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "the shell ignores the mode it was given",
+      "file": "Sources/MsgrAppShell/AppEnvironment.swift",
+      "suite": "MsgrAppShellTests.LinkedSettingsWiringTests",
+      "exit": 1,
+      "failedTests": [
+        "testMakePrivacySettingsCarriesTheMode"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "linking ignores the scope",
+      "file": "Sources/MsgrSettingsFeature/LinkedDevicesModel.swift",
+      "suite": "MsgrSettingsFeatureTests.LinkedDevicesThisDeviceTests",
+      "exit": 1,
+      "failedTests": [
+        "testLinkedModeRefusesLinkAndUnlink"
+      ],
+      "expected": "red",
+      "holds": true
+    }
+  ],
+  "realTree": [
+    {
+      "suite": "MsgrAppShellTests.LinkedSettingsWiringTests",
+      "exit": 0,
+      "passed": 5,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrSettingsFeatureTests.LinkedDevicesThisDeviceTests",
+      "exit": 0,
+      "passed": 5,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrSettingsFeatureTests.SettingsRowBuilderTests",
+      "exit": 0,
+      "passed": 7,
+      "expected": "green",
+      "holds": true
+    }
+  ],
+  "allHold": true
+}
