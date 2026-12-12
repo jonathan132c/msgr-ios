@@ -8,7 +8,8 @@ import Observation
 ///
 /// Invariants:
 /// - The overlay's ONLY dismissal is `.complete`, reached by the importer's `.completed` event or by the store already
-///   holding the marker (a relaunch): not by the request being sent, some chunks arriving or a rejected response.
+///   holding the marker (a relaunch): not by the request being sent, some chunks arriving or a rejected response. A
+///   rejected response sends the progress line back to the waiting line (its parts are gone) and changes nothing else.
 /// - The request is sent once on `resume()`, then re-sent when no chunk arrived for the current delay: 60 s after the
 ///   last request or chunk, doubling to a 1 h cap, at most 8 unanswered expiries; a chunk resets the count and the
 ///   delay. This mirrors msgr-desktop's reference consumer (`src/main/sync.ts`).
@@ -23,7 +24,8 @@ import Observation
 @Observable
 final class InitialSyncModel {
     enum State: Equatable {
-        /// The store has not been read yet: nothing is drawn.
+        /// The store has not been read yet: an opaque cover with no content hides the root while it is read
+        /// (MSGR-11.255-IOS).
         case checking
         /// The import has not completed; `total` is 0 until the first chunk names it.
         case syncing(received: Int, total: Int)
@@ -164,8 +166,14 @@ final class InitialSyncModel {
         case .completed:
             finish()
         case .rejected:
-            // Nothing was applied and no marker exists: the overlay stays and the timer asks again.
-            break
+            // Nothing was applied and no marker exists: the overlay stays and the timer asks again (neither it, the
+            // unanswered count, the delay nor `isStalled` is touched). The refused response's parts are gone, so a
+            // "Received N of M parts" line they left behind goes back to the waiting line; a rejection while
+            // `.checking` leaves `.checking`. The importer is not changed to publish more: its completing chunk
+            // publishes no `.receiving`, and one there would only turn the stale line into "M of M".
+            if case .syncing = state {
+                state = .syncing(received: 0, total: 0)
+            }
         }
     }
 

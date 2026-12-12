@@ -223,6 +223,33 @@ final class InitialSyncModelTests: XCTestCase {
         XCTAssertEqual(rig.completed.count, 1, "privacy preferences are reloaded exactly once")
     }
 
+    /// MSGR-11.255-IOS: a refused response applied nothing, so the "Received N of M parts" line it left behind goes
+    /// back to the waiting line; the overlay stays and the timer, the unanswered count and the delay are untouched.
+    func testARejectedResponseReturnsTheLineToWaitingAndKeepsTheOverlayAndTheTimer() async {
+        let rig = rig()
+        await resumed(rig)
+        rig.feed.publish(.receiving(received: 2, total: 3))
+        await fulfillment(of: [rig.sleeper.expectation(sleepsReaching: 2, in: self)], timeout: 10)
+        XCTAssertEqual(InitialSyncPresenter.progress(rig.model.state), "Received 2 of 3 parts")
+        let requests = rig.model.requestCount
+        let sleeps = rig.sleeper.sleeps
+        let cancellations = rig.sleeper.cancellations
+
+        rig.feed.publish(.rejected)
+        await awaitLinkState("the rejection cleared the stale line", timeout: 5) {
+            rig.model.state == .syncing(received: 0, total: 0)
+        }
+
+        XCTAssertEqual(rig.model.state, .syncing(received: 0, total: 0), "the stale line stayed")
+        XCTAssertEqual(InitialSyncPresenter.progress(rig.model.state), InitialSyncPresenter.waiting)
+        XCTAssertTrue(rig.model.isSyncing, "a rejection dismissed the overlay")
+        XCTAssertEqual(rig.model.requestCount, requests, "a rejection sent a request")
+        XCTAssertEqual(rig.sleeper.sleeps, sleeps, "a rejection re-armed the timer")
+        XCTAssertEqual(rig.sleeper.cancellations, cancellations, "a rejection cancelled the timer")
+        XCTAssertFalse(rig.model.isStalled)
+        XCTAssertEqual(rig.completed.count, 0, "a rejection was treated as completion")
+    }
+
     // MARK: - Timer expiry
 
     func testTimerExpiryRequestsAgainWithADoublingDelayCappedAtAnHourAndStopsAfterEightUnanswered() async {

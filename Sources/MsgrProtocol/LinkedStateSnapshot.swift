@@ -115,13 +115,19 @@ public struct LinkedStateSnapshot: Codable, Equatable, Sendable {
 
     /// The snapshot `data` holds; `.malformed` for anything but a v1 document with unique merge keys.
     public static func decode(_ data: Data) throws(Failure) -> LinkedStateSnapshot {
-        guard let snapshot = try? JSONDecoder().decode(LinkedStateSnapshot.self, from: data),
-              snapshot.v == version,
-              Set(snapshot.contacts.map(\.aci)).count == snapshot.contacts.count,
-              Set(snapshot.groups.map(\.groupId)).count == snapshot.groups.count,
-              Set(snapshot.conversations.map(\.id)).count == snapshot.conversations.count
+        guard let snapshot = try? JSONDecoder().decode(LinkedStateSnapshot.self, from: data) else { throw .malformed }
+        return try snapshot.validated()
+    }
+
+    /// This snapshot, if it is a v1 document with unique merge keys: the checks `decode` runs after the typed parse. A
+    /// reader that does the typed parse itself (`LinkedInitialStateDecoder`, MSGR-11.255-IOS) runs them on its result.
+    func validated() throws(Failure) -> LinkedStateSnapshot {
+        guard v == Self.version,
+              Set(contacts.map(\.aci)).count == contacts.count,
+              Set(groups.map(\.groupId)).count == groups.count,
+              Set(conversations.map(\.id)).count == conversations.count
         else { throw .malformed }
-        return snapshot
+        return self
     }
 }
 

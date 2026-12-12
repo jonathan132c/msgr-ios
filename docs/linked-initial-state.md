@@ -147,7 +147,10 @@ the producer's bytes.
   nothing and writes no marker.
 - **Overlay and retry.** "Syncing with your phone" covers the whole adaptive root (the split view included) from the
   first frame of a device without the marker until the importer publishes `.completed`; the request, partial
-  responses and a refused response never dismiss it. With no chunk for 60 s the request is sent again, the delay
+  responses and a refused response never dismiss it. While the store is still being read (before it is known whether
+  the marker exists) a blank, content-free cover of the same fill hides the root (`initial-sync-checking`), and is
+  gone at once for a device that already imported. A refused response sends the "Received N of M parts" line back to
+  "Waiting for your phone" (its parts are gone); nothing else changes. With no chunk for 60 s the request is sent again, the delay
   doubling to a 1 h cap, at most 8 unanswered expiries (a chunk resets both; msgr-desktop's `src/main/sync.ts` does the
   same). Backgrounding or re-registering stops the timer and sends nothing; the next foreground re-arms it for what
   is left of the current delay since the last request or chunk, keeping the backoff (it never re-sends at once), unless
@@ -156,6 +159,7 @@ the producer's bytes.
   With the phone offline the overlay therefore stays up, by design.
 - **Pinned by** LinkedInitialStateDecoderTests, LinkedStateImporterOrderTests, LinkedStateImportStoreTests,
   LinkedStateImportFlowTests, MessageSenderSnapshotRequestTests, LinkedStateImportPrivacyTests, InitialSyncModelTests,
+  InitialSyncHostRenderTests (what the host draws over the root in each state, measured as pixels),
   InitialSyncWiringTests, InitialSyncPresenterTests, UITestInitialSyncTests, IPadInitialSyncUITests and
   LinkedStateContractReceiptsTests (contracts/msgr-32-4-ios.yaml, `scripts/linked_state_contract_receipts.py`);
   `scripts/initial-sync-red-proof.sh` writes the pre-fix red proof (docs/evidence/msgr-32-13-ios/red-proof.json).
