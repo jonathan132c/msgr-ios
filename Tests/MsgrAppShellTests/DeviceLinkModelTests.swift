@@ -26,6 +26,26 @@ final class DeviceLinkModelTests: XCTestCase {
         }
     }
 
+    /// An exchange whose `PUT /devices/link` leg ends in `failure`.
+    private final class ThrowingExchange: DeviceLinkExchanging, @unchecked Sendable {
+        private let lock = NSLock()
+        private var calls = 0
+        private let failure: DeviceLinkExchangeFailure
+
+        init(_ failure: DeviceLinkExchangeFailure) {
+            self.failure = failure
+        }
+
+        var callCount: Int {
+            lock.withLock { calls }
+        }
+
+        func link(_: ValidatedProvisioning) async throws(DeviceLinkExchangeFailure) -> DeviceCredential {
+            lock.withLock { calls += 1 }
+            throw failure
+        }
+    }
+
     private final class SleepLog: @unchecked Sendable {
         private let lock = NSLock()
         private var asked: [Duration] = []
@@ -160,6 +180,50 @@ final class DeviceLinkModelTests: XCTestCase {
         XCTAssertFalse(model.canShowNewCode)
     }
 
+    /// MSGR-11.239-IOS: a rollback that failed is NOT the clean refusal ("That code didn't work"): the iPad may still
+    /// hold the phone's profile key, so it ends in its own state with its own line. Written against existing API only,
+    /// so it is red on the pre-fix mapping (`.couldNotRollBack` -> `.refused`).
+    func testAFailedRollbackIsNotShownAsACleanRefusal() async throws {
+        let exchange = ThrowingExchange(.couldNotRollBack)
+        let connector = FakeProvisioningConnector()
+        let model = DeviceLinkModel(
+            connector: connector, provisioner: NewDeviceProvisioner(), exchange: exchange, sleep: Self.never
+        ) { _ in }
+        model.start()
+        let shown = await showing(model, address: "AAAAAAAAAAAAAAAAAAAAAA")
+        let code = try XCTUnwrap(shown)
+
+        try XCTUnwrap(connector.channels.first)
+            .complete(.success(DeviceLinkTestSupport.sealed(for: code.publicKey, identity: IdentityKeyPair.generate())))
+
+        await awaitLinkState("a failure") {
+            if case .failed = model.state {
+                return true
+            }
+            return false
+        }
+        XCTAssertNotEqual(model.state, .failed(.refused))
+        XCTAssertNotEqual(DeviceLinkPresenter.failureLine(model.state), DeviceLinkPresenter.failure(.refused))
+    }
+
+    func testAFailedRollbackFailsAsIncomplete() async throws {
+        let exchange = ThrowingExchange(.couldNotRollBack)
+        let connector = FakeProvisioningConnector()
+        let model = DeviceLinkModel(
+            connector: connector, provisioner: NewDeviceProvisioner(), exchange: exchange, sleep: Self.never
+        ) { _ in }
+        model.start()
+        let shown = await showing(model, address: "AAAAAAAAAAAAAAAAAAAAAA")
+        let code = try XCTUnwrap(shown)
+
+        try XCTUnwrap(connector.channels.first)
+            .complete(.success(DeviceLinkTestSupport.sealed(for: code.publicKey, identity: IdentityKeyPair.generate())))
+
+        await awaitLinkState("incomplete") { model.state == .failed(.incomplete) }
+        XCTAssertEqual(exchange.callCount, 1, "the code was spent once")
+        XCTAssertTrue(model.canShowNewCode, "a retry is offered")
+    }
+
     func testAfterAFailureShowNewCodeStartsAgain() async throws {
         let connector = FakeProvisioningConnector()
         let model = model(connector)
@@ -175,8 +239,9 @@ final class DeviceLinkModelTests: XCTestCase {
 
     func testThePresenterKeepsEveryFailureApartAndTheDeviceLimitCopy() {
         XCTAssertEqual(DeviceLinkPresenter.failure(.deviceLimit), "This account already has 5 linked devices")
-        let lines = [DeviceLinkFailureReason.deviceLimit, .expired, .network, .refused].map(DeviceLinkPresenter.failure)
-        XCTAssertEqual(Set(lines).count, 4)
+        let reasons: [DeviceLinkFailureReason] = [.deviceLimit, .expired, .network, .refused, .incomplete]
+        let lines = reasons.map(DeviceLinkPresenter.failure)
+        XCTAssertEqual(Set(lines).count, 5)
         XCTAssertEqual(DeviceLinkPresenter.title, "Link this iPad to your phone")
         XCTAssertEqual(DeviceLinkPresenter.status(.showing(qrText: "x")), "Waiting for your phone")
         XCTAssertEqual(DeviceLinkPresenter.newCode, "Show a new code")

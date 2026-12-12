@@ -278,4 +278,21 @@ final class DeviceLinkExchangeTests: XCTestCase {
         let account = LinkedAccount(aci: "A", identityKeyPair: Data(), linkCode: "c", profileKey: nil)
         XCTAssertEqual(String(describing: account), "LinkedAccount(<redacted>)")
     }
+
+    /// MSGR-11.239-IOS: `dump` walks the mirror, not `description`, so the account printed its aci, link code and keys.
+    func testALinkedAccountNeverDumpsItsSecrets() {
+        let identity = Data(repeating: 0x42, count: 69)
+        let profileKey = Data(repeating: 0x5A, count: 32)
+        let account = LinkedAccount(
+            aci: Self.aci, identityKeyPair: identity, linkCode: Self.linkCode, profileKey: profileKey
+        )
+
+        var dumped = ""
+        dump(account, to: &dumped)
+        for secret in [Self.aci, Self.linkCode, identity.base64EncodedString(), profileKey.base64EncodedString()] {
+            XCTAssertFalse(dumped.contains(secret), "the dump printed a secret")
+        }
+        XCTAssertTrue(Mirror(reflecting: account).children.isEmpty)
+        XCTAssertEqual(String(reflecting: account), "LinkedAccount(<redacted>)")
+    }
 }

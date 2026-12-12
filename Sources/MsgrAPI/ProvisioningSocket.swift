@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 
 /// Why the new device's provisioning socket ended without an envelope (MSGR-32.2-IOS). Payload-free: no case carries
 /// the address or a frame.
@@ -89,7 +90,8 @@ public final class ProvisioningSocket: Sendable {
     /// The address frame's address, or nil unless it is exactly `{"address": <22 base64url characters>}`.
     static func decodeAddress(_ text: String) -> String? {
         guard text.utf8.count <= 256, let object = jsonObject(text), Set(object.keys) == ["address"],
-              let address = object["address"] as? String, address.count == addressLength, isBase64URL(address)
+              let address = object["address"] as? String, address.count == addressLength,
+              StrictBase64.isBase64URL(address)
         else { return nil }
         return address
     }
@@ -98,32 +100,16 @@ public final class ProvisioningSocket: Sendable {
     static func decodeEnvelope(_ text: String) -> ProvisioningEnvelopeBody? {
         guard text.utf8.count <= ProvisioningEnvelopeBody.maxEncodedSize, let object = jsonObject(text),
               Set(object.keys) == ["ephemeralPublicKey", "nonce", "ciphertext"],
-              let ephemeral = canonicalBase64(object["ephemeralPublicKey"]),
-              let nonce = canonicalBase64(object["nonce"]), nonce.count == 12,
-              let ciphertext = canonicalBase64(object["ciphertext"]), ciphertext.count > 16
+              let ephemeral = (object["ephemeralPublicKey"] as? String).flatMap(StrictBase64.canonicalDecode),
+              let nonce = (object["nonce"] as? String).flatMap(StrictBase64.canonicalDecode), nonce.count == 12,
+              let ciphertext = (object["ciphertext"] as? String).flatMap(StrictBase64.canonicalDecode),
+              ciphertext.count > 16
         else { return nil }
         return ProvisioningEnvelopeBody(ephemeralPublicKey: ephemeral, nonce: nonce, ciphertext: ciphertext)
     }
 
-    /// The bytes of a canonical padded standard base64 string (re-encoding gives the same text), else nil.
-    static func canonicalBase64(_ value: Any?) -> Data? {
-        guard let text = value as? String, !text.isEmpty, let data = Data(base64Encoded: text),
-              data.base64EncodedString() == text
-        else { return nil }
-        return data
-    }
-
     private static func jsonObject(_ text: String) -> [String: Any]? {
         (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
-    }
-
-    private static func isBase64URL(_ text: String) -> Bool {
-        text.unicodeScalars.allSatisfy { scalar in
-            switch scalar {
-            case "A" ... "Z", "a" ... "z", "0" ... "9", "-", "_": true
-            default: false
-            }
-        }
     }
 
     private static func text(of frame: WebSocketFrame) -> String? {

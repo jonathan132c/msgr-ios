@@ -123,6 +123,27 @@ final class NewDeviceProvisionerTests: XCTestCase {
         XCTAssertEqual(String(describing: delivered), "ValidatedProvisioning(<redacted>)")
     }
 
+    /// MSGR-11.239-IOS: `dump` (and `po`) walk the mirror, not `description`, so a plain struct printed the aci, the
+    /// link code and both keys. The validated plaintext has no children and one redacted reflection.
+    func testValidatedProvisioningNeverDumpsItsSecrets() throws {
+        let provisioner = provisioner()
+        let code = provisioner.begin(address: Self.addressA)
+        let (plain, identity) = plaintext()
+        let body = try ProvisioningEnvelope.seal(plain, to: code.publicKey)
+        let delivered = try provisioner.receive(body, at: Self.addressA)
+
+        var dumped = ""
+        dump(delivered, to: &dumped)
+        for secret in [
+            Self.aci.lowercased(), Self.linkCode, identity.base64EncodedString(),
+            Data(repeating: 0x5A, count: 32).base64EncodedString(),
+        ] {
+            XCTAssertFalse(dumped.contains(secret), "the dump printed a secret")
+        }
+        XCTAssertTrue(Mirror(reflecting: delivered).children.isEmpty)
+        XCTAssertEqual(String(reflecting: delivered), "ValidatedProvisioning(<redacted>)")
+    }
+
     func testAPlaintextWithoutAProfileKeyDeliversNone() throws {
         let provisioner = provisioner()
         let code = provisioner.begin(address: Self.addressA)

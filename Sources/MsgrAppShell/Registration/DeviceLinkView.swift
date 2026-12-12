@@ -177,10 +177,16 @@ struct DeviceLinkView: View {
         .accessibilityIdentifier("device-link-card")
     }
 
+    /// The QR symbol while a code is showing and drawable, else nil (the plate is then an empty tile).
+    private var qrSymbol: CGImage? {
+        guard case let .showing(text) = model.state else { return nil }
+        return UsernameQRCode.image(for: text)
+    }
+
     private var qrPlate: some View {
         ZStack {
             DeviceLinkStyle.qrTile
-            if case let .showing(text) = model.state, let symbol = UsernameQRCode.image(for: text) {
+            if let symbol = qrSymbol {
                 Image(decorative: symbol, scale: 1)
                     .renderingMode(.template)
                     .interpolation(.none)
@@ -197,5 +203,7 @@ struct DeviceLinkView: View {
         .accessibilityLabel(DeviceLinkPresenter.qrLabel)
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("device-link-qr")
+        // An empty plate (connecting, failed, linking) is no image: the status / error line says what is happening.
+        .accessibilityHidden(qrSymbol == nil)
     }
 }
