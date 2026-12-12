@@ -34,7 +34,6 @@ struct AdaptiveShellView: View {
                     state: state,
                     makeConversation: destinations.makeConversation,
                     privacy: destinations.privacy,
-                    inAppBanner: inAppBanner,
                     stories: destinations.stories
                 ))
         } else {
@@ -43,8 +42,15 @@ struct AdaptiveShellView: View {
         }
     }
 
-    @ViewBuilder
+    /// The layout under the one in-app banner visibility rule (MSGR-32.10-IOS), applied here, outside the switch, so
+    /// it holds at either width and with the external routes on or off.
     private var layout: some View {
+        layoutSwitch
+            .modifier(InAppBannerVisibilitySync(state: state, inAppBanner: inAppBanner))
+    }
+
+    @ViewBuilder
+    private var layoutSwitch: some View {
         if horizontalSizeClass == .regular {
             SplitShellView(state: state, destinations: destinations)
         } else {

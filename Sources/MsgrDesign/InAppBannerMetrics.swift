@@ -1,9 +1,15 @@
 import SwiftUI
 
-/// Phone card values from design/msgr/InAppNotification.dc.html, left 390 pt pane.
+/// Phone card values from design/msgr/InAppNotification.dc.html, left 390 pt pane. MSGR-32.10-IOS: the regular-width
+/// card (`regularWidth`, `regularTop`) comes from design/msgr/TabletInAppNotification.dc.html, "In-app message banner
+/// (tablet)": the same card, 440 wide, centred, 28 from the top.
 public enum InAppBannerMetric {
     public static let sideInset: CGFloat = 10
     public static let top: CGFloat = 54
+    /// Tablet artboard: `width: 440px; margin-left: -220px; left: 50%`.
+    public static let regularWidth: CGFloat = 440
+    /// Tablet artboard: `top: 28px`.
+    public static let regularTop: CGFloat = 28
     public static let corner: CGFloat = 22
     public static let border: CGFloat = 1
     public static let shadowRadius: CGFloat = 34
