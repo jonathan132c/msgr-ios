@@ -71,6 +71,12 @@ public enum LinkedDevicesPresenter {
     /// The button that retries a failed first load.
     public static let retryButton = "Try again"
 
+    /// MSGR-32.15-IOS: a linked device's own-status card title, and what it says when the account no longer lists it.
+    public static let thisDeviceTitle = "This iPad"
+    public static let thisDeviceNotListedText = "This iPad is no longer linked to your account."
+    /// Why a linked device offers no Link new device or Unlink.
+    public static let thisDeviceNote = "Linking and unlinking devices is done on your phone."
+
     /// "Linked devices N of 5", the header line under the title.
     public static func countText(_ count: Int) -> String {
         "\(count) of \(LinkedDevicesModel.limit)"
@@ -89,6 +95,19 @@ public enum LinkedDevicesPresenter {
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> [LinkedDeviceRow] {
+        devices
+            .filter { !$0.isPrimary }
+            .sorted { $0.id < $1.id }
+            .map { row($0, now: now, calendar: calendar, locale: locale) }
+    }
+
+    /// The row for one `device` (MSGR-32.15-IOS: a linked device's own status card reads the same text).
+    public static func row(
+        _ device: LinkedDeviceInfo,
+        now: Date,
+        calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> LinkedDeviceRow {
         let dateFormatter = DateFormatter()
         dateFormatter.calendar = calendar
         dateFormatter.locale = locale
@@ -100,18 +119,13 @@ public enum LinkedDevicesPresenter {
         relative.locale = locale
         relative.unitsStyle = .full
         relative.dateTimeStyle = .named
-        return devices
-            .filter { !$0.isPrimary }
-            .sorted { $0.id < $1.id }
-            .map { device in
-                // A clock skewed ahead of ours never reads as "in 2 minutes".
-                let lastActive = relative.localizedString(for: min(device.lastActive, now), relativeTo: now)
-                return LinkedDeviceRow(
-                    id: device.id,
-                    name: displayName(device),
-                    linkedText: "Linked \(dateFormatter.string(from: device.linkedAt))",
-                    lastActiveText: "Last active \(lastActive)"
-                )
-            }
+        // A clock skewed ahead of ours never reads as "in 2 minutes".
+        let lastActive = relative.localizedString(for: min(device.lastActive, now), relativeTo: now)
+        return LinkedDeviceRow(
+            id: device.id,
+            name: displayName(device),
+            linkedText: "Linked \(dateFormatter.string(from: device.linkedAt))",
+            lastActiveText: "Last active \(lastActive)"
+        )
     }
 }

@@ -19,6 +19,7 @@ final class RegistrationLockRowTests: XCTestCase {
         let (client, host) = StubURLProtocol.makeClient(responding: StubResponse(status: 204), credential: credential)
         let store = InMemoryPreferences()
         let model = PrivacySettingsModel(
+            accountMode: .phone,
             store: store,
             registrationLock: ClientRegistrationLock(client: client),
             appLock: nil
@@ -53,6 +54,7 @@ final class RegistrationLockRowTests: XCTestCase {
     func testAServerRefusalKeepsTheRowOff() async {
         let (client, host) = StubURLProtocol.makeClient(responding: StubResponse(status: 500), credential: credential)
         let model = PrivacySettingsModel(
+            accountMode: .phone,
             store: InMemoryPreferences(),
             registrationLock: ClientRegistrationLock(client: client),
             appLock: nil
@@ -72,6 +74,7 @@ final class RegistrationLockRowTests: XCTestCase {
     func testMismatchedOrShortEntriesSendNothing() async {
         let (client, host) = StubURLProtocol.makeClient(responding: StubResponse(status: 204), credential: credential)
         let model = PrivacySettingsModel(
+            accountMode: .phone,
             store: InMemoryPreferences(),
             registrationLock: ClientRegistrationLock(client: client),
             appLock: nil
@@ -93,6 +96,7 @@ final class RegistrationLockRowTests: XCTestCase {
         stored.registrationLockOn = true
         let store = InMemoryPreferences(stored)
         let model = PrivacySettingsModel(
+            accountMode: .phone,
             store: store,
             registrationLock: ClientRegistrationLock(client: client),
             appLock: nil

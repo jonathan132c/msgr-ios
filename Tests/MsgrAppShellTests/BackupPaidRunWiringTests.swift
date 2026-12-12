@@ -25,6 +25,7 @@ final class BackupPaidRunWiringTests: XCTestCase {
 
     private func privacy(_ environment: AppEnvironment) -> PrivacySettingsModel {
         PrivacySettingsModel(
+            accountMode: .phone,
             store: environment.preferences,
             registrationLock: ClientRegistrationLock(client: environment.registrationClient),
             appLock: nil, account: AccountSummary(username: nil, linkedDevices: nil, backupState: .off)

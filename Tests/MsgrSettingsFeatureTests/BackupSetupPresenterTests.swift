@@ -121,6 +121,7 @@ final class BackupSetupPresenterTests: XCTestCase {
     @MainActor
     func testSetBackupStateMovesOnlyTheSecureBackupsRow() throws {
         let model = PrivacySettingsModel(
+            accountMode: .phone,
             store: InMemoryPreferences(),
             registrationLock: NoRegistrationLock(),
             appLock: nil,

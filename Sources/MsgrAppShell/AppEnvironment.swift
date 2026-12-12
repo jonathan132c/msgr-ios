@@ -256,8 +256,13 @@ struct AppEnvironment: Sendable {
     /// UI-test launch shows the artboard's account values and never reaches a server. The live Username row starts from
     /// the stored username (MSGR-4.9-IOS); one that cannot be read shows Not set. The Secure backups row starts from
     /// the stored backup state (MSGR-9.3-IOS); one that cannot be read shows Off.
+    /// MSGR-32.15-IOS: `mode` (no default) is the account mode the Settings screens gate on, via `SettingsRowBuilder`.
     @MainActor
-    func makePrivacySettings(credential: DeviceCredential, appLock: AppLockController) -> PrivacySettingsModel {
+    func makePrivacySettings(
+        credential: DeviceCredential,
+        appLock: AppLockController,
+        mode: SettingsAccountMode
+    ) -> PrivacySettingsModel {
         #if DEBUG
             if UITestLaunchMode.isActive() {
                 // MSGR-9.7-IOS: `-msgr-ui-test-backups info-on` shows an On backup verified 2 hours before the
@@ -276,6 +281,7 @@ struct AppEnvironment: Sendable {
                     now = { PrivacySettingsFixture.now }
                 }
                 return PrivacySettingsModel(
+                    accountMode: mode,
                     store: preferences,
                     registrationLock: UITestLaunchMode.RegistrationLock(),
                     appLock: appLock,
@@ -290,6 +296,7 @@ struct AppEnvironment: Sendable {
         let username = try? UsernamePreferenceStore(database: database).loadUsername()
         let client = MsgrClient(baseURL: baseURL, credential: credential)
         return PrivacySettingsModel(
+            accountMode: mode,
             store: preferences,
             registrationLock: ClientRegistrationLock(client: client),
             appLock: appLock,

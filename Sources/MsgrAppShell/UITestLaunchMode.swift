@@ -290,11 +290,13 @@
             switch arguments[index + 1] {
             case "empty":
                 return InMemoryKeychain()
-            case "registered", "locked-registered":
+            case "registered", "locked-registered", "registered-linked":
                 let keychain = InMemoryKeychain()
+                // MSGR-32.15-IOS: `registered-linked` is a LINKED device's credential: device 4, the fixture's
+                // "iPad", so the iPad's own-status card finds itself in the Linked devices fixture, not the phone (1).
                 let credential = DeviceCredential(
                     aci: "00000000-0000-4000-8000-000000000001",
-                    deviceId: 1,
+                    deviceId: arguments[index + 1] == "registered-linked" ? 4 : 1,
                     password: "ui-test"
                 )
                 guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {

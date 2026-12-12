@@ -87,6 +87,25 @@ struct PrivacyValueRow: View {
     }
 }
 
+/// MSGR-32.15-IOS: a phone-only account row (Change number, Delete account) the gate allows. Neither has a screen
+/// yet, so it is inert like the Privacy screen's other inert rows: no button trait, no chevron.
+struct PrivacyAccountControlRowView: View {
+    let row: SettingsRowBuilder.AccountControlRow
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Text(row.label)
+            .font(PrivacySettingsStyle.font(PrivacySettingsStyle.labelFace, PrivacySettingsStyle.labelSize))
+            .foregroundStyle(PrivacySettingsStyle.labelForeground)
+            .padding(.horizontal, PrivacySettingsStyle.screenPadding)
+            .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.rowHeight, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(row.label)
+            .accessibilityIdentifier(row.accessibilityIdentifier)
+    }
+}
+
 /// A switch row: the whole row is the toggle, so its label is the switch's accessibility label and tapping anywhere
 /// on the row flips it.
 struct PrivacyToggleRow: View {

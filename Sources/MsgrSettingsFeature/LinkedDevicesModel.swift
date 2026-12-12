@@ -23,6 +23,9 @@ import Observation
 ///   slow `GET /devices` cannot stretch the budget (MSGR-11.37-IOS). The waits go through the injected `sleep` and
 ///   the clock through `now`, so tests never wait on a real clock.
 /// - A first load that failed can be retried on screen (`shouldOfferRetry`).
+/// - MSGR-32.15-IOS: in `.thisDevice` scope (a linked device) the model is read-only: `linkedDevices` is empty (the
+///   phone's list is never shown), `canLinkNewDevice` is false and scanning, linking and unlinking send nothing
+///   (`LinkedDevicesModel+Scope.swift` holds this device's own status).
 /// - Nothing here logs; no key or code passes through this model (the `DeviceLinking` seam takes the parsed payload).
 @MainActor
 @Observable
@@ -94,6 +97,8 @@ public final class LinkedDevicesModel {
     /// Cancel. Survives the dialog's own dismissal (which runs before its button's task).
     @ObservationIgnored var historyCandidateId: Int?
 
+    /// MSGR-32.15-IOS: whose list this screen shows (the shell derives it from `SettingsRowBuilder`).
+    @ObservationIgnored let scope: LinkedDevicesScope
     @ObservationIgnored private let listing: any DeviceListing
     @ObservationIgnored private let linking: any DeviceLinking
     @ObservationIgnored let history: (any HistoryTransferring)?
@@ -110,6 +115,7 @@ public final class LinkedDevicesModel {
         listing: any DeviceListing,
         linking: any DeviceLinking,
         history: (any HistoryTransferring)? = nil,
+        scope: LinkedDevicesScope = .account,
         pollInterval: Duration = .seconds(2),
         pollTimeout: Duration = .seconds(60),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
@@ -119,6 +125,7 @@ public final class LinkedDevicesModel {
         self.listing = listing
         self.linking = linking
         self.history = history
+        self.scope = scope
         self.pollInterval = pollInterval
         self.pollTimeout = pollTimeout
         self.sleep = sleep
@@ -133,7 +140,8 @@ public final class LinkedDevicesModel {
 
     /// The listed rows: every device but this phone, in id order.
     public var linkedDevices: [LinkedDeviceInfo] {
-        devices.filter { !$0.isPrimary }.sorted { $0.id < $1.id }
+        guard !isThisDeviceScope else { return [] }
+        return devices.filter { !$0.isPrimary }.sorted { $0.id < $1.id }
     }
 
     /// Whether the account is at the device limit.
@@ -144,12 +152,12 @@ public final class LinkedDevicesModel {
     /// Whether Link new device can be tapped. Not while a history decision is carried out (MSGR-7.6-IOS): a link
     /// finishing then would raise a decision for its device that could not run until the transfer ended.
     public var canLinkNewDevice: Bool {
-        hasLoaded && !isAtLimit && !isLinking && !isTransferringHistory
+        !isThisDeviceScope && hasLoaded && !isAtLimit && !isLinking && !isTransferringHistory
     }
 
-    /// The limit copy while at the limit (shown beside the disabled button), else nil.
+    /// The limit copy while at the limit (shown beside the disabled button), else nil. A linked device never links.
     public var limitMessage: String? {
-        isAtLimit ? Notice.limitReached.message : nil
+        isAtLimit && !isThisDeviceScope ? Notice.limitReached.message : nil
     }
 
     /// Whether the first `GET /devices` is still in flight (the screen shows its loading row).
@@ -164,7 +172,7 @@ public final class LinkedDevicesModel {
 
     /// Whether the loaded account has no device but this phone (the screen shows its empty state).
     public var showsEmptyState: Bool {
-        hasLoaded && linkedDevices.isEmpty
+        !isThisDeviceScope && hasLoaded && linkedDevices.isEmpty
     }
 
     // MARK: Loading
@@ -187,6 +195,7 @@ public final class LinkedDevicesModel {
 
     /// A swipe asked to unlink `deviceId`: the confirmation comes up. The phone itself is never offered.
     public func requestUnlink(deviceId: Int) {
+        guard !isThisDeviceScope else { return }
         pendingUnlink = devices.first { $0.id == deviceId && !$0.isPrimary }
     }
 
@@ -207,7 +216,9 @@ public final class LinkedDevicesModel {
     /// runs. Only a listed, non-primary device is unlinked; the row goes only after a 2xx. Returns whether it went.
     @discardableResult
     public func confirmUnlink(_ device: LinkedDeviceInfo) async -> Bool {
-        guard !device.isPrimary, devices.contains(where: { $0.id == device.id }) else { return false }
+        guard !isThisDeviceScope, !device.isPrimary, devices.contains(where: { $0.id == device.id }) else {
+            return false
+        }
         pendingUnlink = nil
         do {
             try await listing.unlink(deviceId: device.id)
@@ -230,6 +241,7 @@ public final class LinkedDevicesModel {
 
     /// Link new device was tapped: the scanner comes up (only while under the limit).
     public func beginScanning() {
+        guard !isThisDeviceScope else { return }
         guard canLinkNewDevice else {
             if isAtLimit {
                 notice = .limitReached
@@ -244,6 +256,7 @@ public final class LinkedDevicesModel {
     /// confirmation. Nothing is sent here — linking exports the identity key pair, so it waits for `confirmLink`.
     public func scanned(_ text: String) {
         isScanning = false
+        guard !isThisDeviceScope else { return }
         do {
             pendingLink = try LinkingQRPayload(text)
         } catch {
@@ -272,7 +285,7 @@ public final class LinkedDevicesModel {
 
     /// Links the device that showed `payload`, then waits for it to appear in `GET /devices`.
     public func link(_ payload: LinkingQRPayload) async {
-        guard !isLinking, !isTransferringHistory else { return }
+        guard !isThisDeviceScope, !isLinking, !isTransferringHistory else { return }
         guard !isAtLimit else {
             notice = .limitReached
             return
@@ -334,7 +347,7 @@ public final class LinkedDevicesModel {
         let previous = hasLoaded ? count : nil
         self.devices = devices
         hasLoaded = true
-        if previous != count {
+        if previous != count, !isThisDeviceScope {
             onCountChanged(count)
         }
     }

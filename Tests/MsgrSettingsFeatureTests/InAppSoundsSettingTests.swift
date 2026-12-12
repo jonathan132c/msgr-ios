@@ -55,6 +55,7 @@ final class InAppSoundsSettingTests: XCTestCase {
         store: InMemoryPreferences = InMemoryPreferences()
     ) -> PrivacySettingsModel {
         PrivacySettingsModel(
+            accountMode: .phone,
             store: store,
             registrationLock: RecordingRegistrationLock(),
             appLock: nil,

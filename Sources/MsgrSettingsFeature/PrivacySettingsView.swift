@@ -66,6 +66,9 @@ public struct PrivacySettingsView: View {
                         if section.id == InAppSoundsRow.followsSection, model.showsInAppSounds {
                             InAppSoundsRowView(row: model.inAppSoundsRow, isOn: inAppSoundsBinding)
                         }
+                        if section.id == SettingsRowBuilder.AccountControlRow.followsSection {
+                            ForEach(model.accountControlRows) { PrivacyAccountControlRowView(row: $0) }
+                        }
                     }
                 }
             }

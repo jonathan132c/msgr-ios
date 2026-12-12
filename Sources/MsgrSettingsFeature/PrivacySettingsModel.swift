@@ -21,33 +21,14 @@ import Observation
 /// - In-app sounds (MSGR-20.5-IOS) saves through its own `InAppSoundsStoring` the moment it changes, like a switch: a
 ///   failed save reverts it and sets `.couldNotSave`. An unreadable stored choice reads Off (the cue gate is silent
 ///   then too) without failing the screen's load. Without the seam the row is not shown.
+/// - MSGR-32.15-IOS: `accountMode` (required, no default) is the one gate input: `sections` come from
+///   `SettingsRowBuilder`, and on a linked device the registration-lock entry points refuse, so a stale view or an
+///   accessibility action cannot open the PIN sheet or reach the server.
 @MainActor
 @Observable
 public final class PrivacySettingsModel {
-    /// What a failed action says. Static per case: never interpolates a PIN.
-    public enum Failure: Equatable, Sendable {
-        case couldNotLoad
-        case couldNotSave
-        case pinMismatch
-        case pinTooShort
-        case couldNotSetPin
-        case couldNotClearPin
-        case discoverabilityPending
-
-        public var message: String {
-            switch self {
-            case .couldNotLoad: "Could not read your privacy settings."
-            case .couldNotSave: "Could not save that setting. Try again."
-            case .pinMismatch: "The PINs do not match."
-            case .pinTooShort: "Use at least \(RegistrationLockPin.minLength) digits."
-            case .couldNotSetPin: "Could not set the PIN. Check your connection and try again."
-            case .couldNotClearPin: "Could not turn off the registration lock. Try again."
-            case .discoverabilityPending:
-                "Saved on this phone. msgr will tell the server when you are back online."
-            }
-        }
-    }
-
+    /// MSGR-32.15-IOS: whose account authority this device holds (the shell maps its `AccountMode` to it).
+    public let accountMode: SettingsAccountMode
     public private(set) var hasDiscoverabilityChoice = false
     public private(set) var preferences: PrivacyPreferences
     /// The account facts the rows show; the username changes when the Username screen confirms or deletes one.
@@ -92,7 +73,9 @@ public final class PrivacySettingsModel {
     /// `deviceListing` (MSGR-7.3-IOS) is where the Linked devices row reads its count (nil: the row keeps `account`'s);
     /// `inAppSounds` (MSGR-20.5-IOS) stores In-app sounds (nil: the row is not shown); `backupInfo` (MSGR-9.7-IOS)
     /// reads the last verified backup for the Secure backups row, its relative time measured from `now`.
+    /// `accountMode` (MSGR-32.15-IOS) decides which account-level rows exist; it has no default.
     public init(
+        accountMode: SettingsAccountMode,
         store: any PrivacyPreferencesStoring,
         registrationLock: any RegistrationLockSetting,
         appLock: AppLockController?,
@@ -103,6 +86,7 @@ public final class PrivacySettingsModel {
         backupInfo: (any BackupInfoReading)? = nil,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.accountMode = accountMode
         self.backupInfo = backupInfo
         self.now = now
         self.store = store
@@ -128,10 +112,15 @@ public final class PrivacySettingsModel {
 
     /// The four sections and fourteen rows the screen draws.
     public var sections: [PrivacySection] {
-        PrivacyRowPresenter.sections(
-            preferences: preferences, account: account, hasDiscoverabilityChoice: hasDiscoverabilityChoice,
-            backupLastVerified: backupLastVerified, now: now()
+        SettingsRowBuilder.sections(
+            preferences: preferences, account: account, mode: accountMode,
+            hasDiscoverabilityChoice: hasDiscoverabilityChoice, backupLastVerified: backupLastVerified, now: now()
         )
+    }
+
+    /// MSGR-32.15-IOS: the Change number and Delete account rows after the Account section, through the gate.
+    public var accountControlRows: [SettingsRowBuilder.AccountControlRow] {
+        SettingsRowBuilder.accountControlRows(in: accountMode)
     }
 
     /// Whether the current PIN entries could be submitted (the button's enabled state).
@@ -251,6 +240,7 @@ public final class PrivacySettingsModel {
 
     /// The row was tapped: when the lock is on, offer Change PIN / Turn off; when off, open the PIN sheet.
     public func registrationLockTapped() {
+        guard registrationLockAllowed else { return }
         if preferences.registrationLockOn {
             isChoosingRegistrationLockAction = true
         } else {
@@ -260,6 +250,7 @@ public final class PrivacySettingsModel {
 
     /// Opens the PIN sheet with both fields empty.
     public func beginPinEntry() {
+        guard registrationLockAllowed else { return }
         clearPinEntries()
         if failure?.isPinFailure == true {
             failure = nil
@@ -277,7 +268,7 @@ public final class PrivacySettingsModel {
     /// cleared before the request, whatever the outcome.
     @discardableResult
     public func submitPin() async -> Bool {
-        guard !isSubmittingPin else { return false }
+        guard registrationLockAllowed, !isSubmittingPin else { return false }
         let entry = pinEntry
         let confirmation = pinConfirmation
         clearPinEntries()
@@ -306,7 +297,7 @@ public final class PrivacySettingsModel {
     /// Clears the registration lock on the server; the row reads Off only after it answered 2xx.
     @discardableResult
     public func clearRegistrationLock() async -> Bool {
-        guard !isSubmittingPin else { return false }
+        guard registrationLockAllowed, !isSubmittingPin else { return false }
         isSubmittingPin = true
         defer { isSubmittingPin = false }
         do {
@@ -321,6 +312,11 @@ public final class PrivacySettingsModel {
     }
 
     // MARK: Private
+
+    /// MSGR-32.15-IOS: the registration lock exists only where `SettingsRowBuilder` allows it.
+    private var registrationLockAllowed: Bool {
+        SettingsRowBuilder.allows(.registrationLock, in: accountMode)
+    }
 
     private func clearPinEntries() {
         pinEntry = ""
@@ -383,14 +379,4 @@ public extension PrivacySettingsModel {
 /// `PrivacySettingsModel.setDefaultTimer` could not store the timer (the model's `failure` says so on screen).
 public struct DefaultTimerNotSaved: Error, Equatable, Sendable {
     public init() {}
-}
-
-extension PrivacySettingsModel.Failure {
-    /// Failures the PIN sheet shows rather than the screen.
-    var isPinFailure: Bool {
-        switch self {
-        case .pinMismatch, .pinTooShort, .couldNotSetPin: true
-        case .couldNotLoad, .couldNotSave, .couldNotClearPin, .discoverabilityPending: false
-        }
-    }
 }

@@ -1,0 +1,128 @@
+import Foundation
+import MsgrDesign
+import SwiftUI
+
+/// MSGR-32.15-IOS: the Linked devices screen of a linked device — a header (Back and the title), then ONE "This iPad"
+/// card with this device's own name, "Linked <date>" and "Last active <relative>" (`linked-devices-this-device`), or
+/// "no longer linked" when the account's list does not contain it. No Link new device, no list, no scanner and no
+/// swipe to unlink: only the phone links and unlinks. Every visual value comes from `LinkedDevicesStyle`, every string
+/// from `LinkedDevicesPresenter` and the model.
+struct LinkedDevicesThisDeviceView: View {
+    let model: LinkedDevicesModel
+    let onBack: @MainActor () -> Void
+    let now: () -> Date
+    let calendar: Calendar
+    let locale: Locale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            if let notice = model.notice {
+                Text(notice.message)
+                    .font(LinkedDevicesStyle.font(LinkedDevicesStyle.noticeFace, LinkedDevicesStyle.noticeSize))
+                    .foregroundStyle(LinkedDevicesStyle.failureForeground)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, LinkedDevicesStyle.screenPadding)
+                    .padding(.top, LinkedDevicesStyle.sectionGap)
+                    .accessibilityIdentifier("linked-devices-notice")
+            }
+            if model.shouldOfferRetry {
+                retryButton
+            }
+            if model.showsLoading {
+                Text(LinkedDevicesPresenter.loadingText)
+                    .font(LinkedDevicesStyle.font(LinkedDevicesStyle.progressFace, LinkedDevicesStyle.progressSize))
+                    .foregroundStyle(LinkedDevicesStyle.progressForeground)
+                    .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget, alignment: .leading)
+                    .padding(.horizontal, LinkedDevicesStyle.screenPadding)
+                    .accessibilityIdentifier("linked-devices-loading")
+            }
+            if let status = model.thisDeviceStatus {
+                card(status)
+            }
+            Text(LinkedDevicesPresenter.thisDeviceNote)
+                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.detailFace, LinkedDevicesStyle.detailSize))
+                .foregroundStyle(LinkedDevicesStyle.detailForeground)
+                .padding(LinkedDevicesStyle.screenPadding)
+                .accessibilityIdentifier("linked-devices-phone-note")
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(LinkedDevicesStyle.screenBackground.ignoresSafeArea())
+        .task { await model.load() }
+    }
+
+    private var header: some View {
+        HStack(spacing: LinkedDevicesStyle.headerGap) {
+            Button(action: onBack) {
+                Image(systemName: "chevron.left")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: LinkedDevicesStyle.backIconSize, height: LinkedDevicesStyle.backIconSize)
+                    .foregroundStyle(LinkedDevicesStyle.headerForeground)
+                    .frame(width: LinkedDevicesStyle.minHitTarget, height: LinkedDevicesStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MsgrPressStyle())
+            .accessibilityLabel("Back to Privacy")
+            .accessibilityIdentifier("linked-devices-back")
+            Text(LinkedDevicesPresenter.title)
+                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.titleFace, LinkedDevicesStyle.titleSize))
+                .tracking(LinkedDevicesStyle.titleTracking)
+                .foregroundStyle(LinkedDevicesStyle.headerForeground)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("title-linked-devices")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, LinkedDevicesStyle.headerInset)
+        .frame(minHeight: LinkedDevicesStyle.headerHeight)
+    }
+
+    private var retryButton: some View {
+        Button {
+            Task { await model.load() }
+        } label: {
+            Text(LinkedDevicesPresenter.retryButton)
+                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.buttonFace, LinkedDevicesStyle.buttonSize))
+                .foregroundStyle(LinkedDevicesStyle.retryText)
+                .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget)
+                .msgrPressFill(
+                    LinkedDevicesStyle.retryFill,
+                    in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .padding(.horizontal, LinkedDevicesStyle.screenPadding)
+        .padding(.top, LinkedDevicesStyle.sectionGap)
+        .accessibilityIdentifier("linked-devices-retry")
+    }
+
+    private func card(_ status: ThisDeviceStatus) -> some View {
+        VStack(alignment: .leading, spacing: LinkedDevicesStyle.rowGap) {
+            Text(LinkedDevicesPresenter.thisDeviceTitle)
+                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.nameFace, LinkedDevicesStyle.nameSize))
+                .foregroundStyle(LinkedDevicesStyle.nameForeground)
+            switch status {
+            case .linked:
+                if let row = model.thisDeviceRow(now: now(), calendar: calendar, locale: locale) {
+                    Text(row.name)
+                        .font(LinkedDevicesStyle.font(LinkedDevicesStyle.detailFace, LinkedDevicesStyle.detailSize))
+                        .foregroundStyle(LinkedDevicesStyle.detailForeground)
+                    Text("\(row.linkedText) · \(row.lastActiveText)")
+                        .font(LinkedDevicesStyle.font(LinkedDevicesStyle.detailFace, LinkedDevicesStyle.detailSize))
+                        .foregroundStyle(LinkedDevicesStyle.detailForeground)
+                }
+            case .notListed:
+                Text(LinkedDevicesPresenter.thisDeviceNotListedText)
+                    .font(LinkedDevicesStyle.font(LinkedDevicesStyle.detailFace, LinkedDevicesStyle.detailSize))
+                    .foregroundStyle(LinkedDevicesStyle.failureForeground)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.rowHeight, alignment: .leading)
+        .padding(.horizontal, LinkedDevicesStyle.screenPadding)
+        .padding(.top, LinkedDevicesStyle.sectionGap)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("linked-devices-this-device")
+    }
+}

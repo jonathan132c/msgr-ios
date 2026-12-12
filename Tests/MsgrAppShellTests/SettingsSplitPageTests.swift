@@ -30,6 +30,7 @@ final class SettingsSplitPageTests: XCTestCase {
 
     private func privacy(linked: Int?, backup: BackupState = .off) -> PrivacySettingsModel {
         PrivacySettingsModel(
+            accountMode: .phone,
             store: MemoryPreferences(),
             registrationLock: NoRegistrationLock(),
             appLock: nil,

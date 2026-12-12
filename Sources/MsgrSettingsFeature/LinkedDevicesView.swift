@@ -37,6 +37,15 @@ public struct LinkedDevicesView: View {
     }
 
     public var body: some View {
+        if model.isThisDeviceScope {
+            // MSGR-32.15-IOS: a linked device sees only its own status (LinkedDevicesView+ThisDevice.swift).
+            LinkedDevicesThisDeviceView(model: model, onBack: onBack, now: now, calendar: calendar, locale: locale)
+        } else {
+            accountBody
+        }
+    }
+
+    private var accountBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             if let notice = model.notice {
@@ -218,33 +227,6 @@ public struct LinkedDevicesView: View {
         .accessibilityIdentifier(id)
     }
 
-    /// What the list area says when this phone is the account's only device.
-    private var emptyState: some View {
-        Text(LinkedDevicesPresenter.emptyText)
-            .font(LinkedDevicesStyle.font(LinkedDevicesStyle.emptyFace, LinkedDevicesStyle.emptySize))
-            .foregroundStyle(LinkedDevicesStyle.emptyForeground)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(LinkedDevicesStyle.screenPadding)
-            .accessibilityIdentifier("linked-devices-empty")
-    }
-
-    private var list: some View {
-        List {
-            ForEach(LinkedDevicesPresenter.rows(model.devices, now: now(), calendar: calendar, locale: locale)) { row in
-                SwipeableLinkedDeviceRow(
-                    row: row,
-                    revealedDeviceID: $revealedDeviceID,
-                    onUnlink: { model.requestUnlink(deviceId: row.id) }
-                )
-                .listRowBackground(LinkedDevicesStyle.rowBackground)
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .accessibilityIdentifier("linked-devices-list")
-    }
-
     private var footer: some View {
         VStack(alignment: .leading, spacing: LinkedDevicesStyle.sectionGap) {
             if let limit = model.limitMessage, model.notice != .limitReached {
@@ -280,6 +262,36 @@ public struct LinkedDevicesView: View {
             .accessibilityIdentifier("linked-devices-link")
         }
         .padding(LinkedDevicesStyle.screenPadding)
+    }
+}
+
+/// The list area (moved out of the struct body to keep it within SwiftLint's type-body length).
+private extension LinkedDevicesView {
+    /// What the list area says when this phone is the account's only device.
+    var emptyState: some View {
+        Text(LinkedDevicesPresenter.emptyText)
+            .font(LinkedDevicesStyle.font(LinkedDevicesStyle.emptyFace, LinkedDevicesStyle.emptySize))
+            .foregroundStyle(LinkedDevicesStyle.emptyForeground)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(LinkedDevicesStyle.screenPadding)
+            .accessibilityIdentifier("linked-devices-empty")
+    }
+
+    var list: some View {
+        List {
+            ForEach(LinkedDevicesPresenter.rows(model.devices, now: now(), calendar: calendar, locale: locale)) { row in
+                SwipeableLinkedDeviceRow(
+                    row: row,
+                    revealedDeviceID: $revealedDeviceID,
+                    onUnlink: { model.requestUnlink(deviceId: row.id) }
+                )
+                .listRowBackground(LinkedDevicesStyle.rowBackground)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .accessibilityIdentifier("linked-devices-list")
     }
 }
 

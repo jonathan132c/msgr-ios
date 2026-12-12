@@ -495,11 +495,15 @@
       "paths": [
         "Sources/MsgrAppShell/SettingsSplit*.swift",
         "Sources/MsgrAppShell/SettingsTab.swift",
+        "Sources/MsgrAppShell/SettingsTab+Linked.swift",
+        "Sources/MsgrAppShell/AccountMode+Settings.swift",
         "Sources/MsgrDesign/Tokens+SettingsSplit.swift",
         "UITests/MsgrUITests/IPadSettingsSplitUITests.swift"
       ],
       "tests": [
         "MsgrUITests/PrivacyUITests",
+        "MsgrUITests/LinkedDevicesUITests",
+        "MsgrUITests/BackupSetupUITests",
         "MsgrUITests/AppearanceSettingUITests",
         "MsgrUITests/IPadSettingsSplitUITests",
         "MsgrUITests/IPadShellUITests"

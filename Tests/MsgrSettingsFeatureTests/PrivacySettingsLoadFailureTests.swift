@@ -9,7 +9,9 @@ final class PrivacySettingsLoadFailureTests: XCTestCase {
     func testAFailedLoadNeverWritesTheFallbackOnAnUnrelatedToggle() {
         let store = InMemoryPreferences()
         store.failLoads()
-        let model = PrivacySettingsModel(store: store, registrationLock: RecordingRegistrationLock(), appLock: nil)
+        let model = PrivacySettingsModel(
+            accountMode: .phone, store: store, registrationLock: RecordingRegistrationLock(), appLock: nil
+        )
         XCTAssertFalse(model.preferences.stories)
         XCTAssertEqual(model.failure, .couldNotLoad)
 

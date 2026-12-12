@@ -37,6 +37,7 @@ final class BackupLifecycleTests: XCTestCase {
         func privacy(backupState: BackupState = .on, info: (any BackupInfoReading)? = nil) -> PrivacySettingsModel {
             let launch = environment.database
             return PrivacySettingsModel(
+                accountMode: .phone,
                 store: PrivacyPreferencesCache(database: launch),
                 registrationLock: ClientRegistrationLock(client: server.client),
                 appLock: nil,
