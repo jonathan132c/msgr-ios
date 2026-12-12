@@ -1,6 +1,7 @@
 #if DEBUG
     import Foundation
     import MsgrConversationFeature
+    import MsgrProtocol
     import MsgrStorage
 
     /// MSGR-33.10-IOS: `-msgr-ui-test-screenshot-lock direct|group` launches the seeded Conversation artboard
@@ -23,6 +24,16 @@
             guard let index = arguments.firstIndex(of: screenshotLockArgument), arguments.indices.contains(index + 1)
             else { return nil }
             return ScreenshotLock(rawValue: arguments[index + 1])
+        }
+
+        /// The conversation-messaging seed, then the lock: after `seedConversation` (the chat it locks) and before the
+        /// banner / press-probe screenshot preferences, which run later in `database(...)`.
+        static func seedMessagingAndScreenshotLock(
+            _ database: MsgrDatabase,
+            attachmentStore: EncryptedAttachmentStore
+        ) throws(MsgrStorageError) {
+            try UITestConversationMessaging.seed(database, attachmentStore: attachmentStore)
+            try seedScreenshotLock(into: database, arguments: ProcessInfo.processInfo.arguments)
         }
 
         /// Seeds the lock the launch asks for into `database`; nothing for any other launch.
