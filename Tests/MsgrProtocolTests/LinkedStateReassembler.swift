@@ -1,8 +1,11 @@
 import Foundation
 @testable import MsgrProtocol
 
-/// The CONSUMER algorithm docs/linked-initial-state.md publishes for MSGR-12.7-DESKTOP, written test-side (iOS never
-/// imports a snapshot): it is what the convergence and flow tests reassemble the phone's real chunks with.
+/// The CONSUMER algorithm docs/linked-initial-state.md publishes for MSGR-12.7-DESKTOP, written test-side: an
+/// independent copy the MSGR-7.4-IOS convergence and flow tests reassemble the phone's real chunks with. Since
+/// MSGR-32.13-IOS the linked iPad ships its own implementation (`Sources/MsgrProtocol/LinkedStateReassembly.swift`),
+/// pinned by LinkedStateImporterOrderTests; this copy deliberately stays separate so the producer proofs never depend
+/// on the consumer under test.
 ///
 /// 1. A chunk of a response already completed or superseded is ignored (replay-safe).
 /// 2. Responses are ordered by (`timestamp`, `snapshotId`): a chunk of a NEWER response than the one being assembled

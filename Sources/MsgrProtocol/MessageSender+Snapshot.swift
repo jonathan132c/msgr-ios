@@ -63,7 +63,8 @@ extension MessageSender {
     }
 
     /// The chunk for `requester`, the filler for every other device of `devices`, in device order, all typed `sync`.
-    private func snapshotBatch(
+    /// Also the shape of a linked device's snapshot request (MessageSender+SnapshotRequest, MSGR-32.13-IOS).
+    func snapshotBatch(
         payload: Data,
         requester: Int,
         devices: [Int],

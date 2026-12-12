@@ -48,12 +48,12 @@ public final class PrivacySettingsModel {
         }
     }
 
-    public private(set) var hasDiscoverabilityChoice = false
-    public private(set) var preferences: PrivacyPreferences
+    public internal(set) var hasDiscoverabilityChoice = false // internal(set): PrivacySettingsModel+Reload
+    public internal(set) var preferences: PrivacyPreferences
     /// The account facts the rows show; the username changes when the Username screen confirms or deletes one.
     public private(set) var account: AccountSummary
     /// The last failed action, shown under the screen's header (screen-level) or in the PIN sheet (PIN failures).
-    public private(set) var failure: Failure?
+    public internal(set) var failure: Failure?
 
     /// Whether the Who can see my number picker is up.
     public var isPickingVisibility = false
@@ -75,14 +75,14 @@ public final class PrivacySettingsModel {
     /// (`refreshBackupInfo`, PrivacySettingsModel+Refresh.swift).
     public internal(set) var backupLastVerified: Date?
 
-    @ObservationIgnored private let store: any PrivacyPreferencesStoring
+    @ObservationIgnored let store: any PrivacyPreferencesStoring
     @ObservationIgnored private let registrationLock: any RegistrationLockSetting
     @ObservationIgnored private let appLock: AppLockController?
     @ObservationIgnored private let discoverability: (any DiscoverabilitySetting)?
     @ObservationIgnored let deviceListing: (any DeviceListing)?
     /// The stored preferences could not be read: `preferences` is the fail-closed fallback (Stories Off), which must
     /// never be written back — a whole-struct save would store Stories Off and clear every story.
-    @ObservationIgnored private var loadFailed = false
+    @ObservationIgnored var loadFailed = false
     @ObservationIgnored private let inAppSounds: (any InAppSoundsStoring)?
     @ObservationIgnored let backupInfo: (any BackupInfoReading)?
     @ObservationIgnored private let now: @Sendable () -> Date

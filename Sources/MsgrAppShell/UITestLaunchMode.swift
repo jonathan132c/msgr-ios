@@ -294,7 +294,7 @@
                 let keychain = InMemoryKeychain()
                 let credential = DeviceCredential(
                     aci: "00000000-0000-4000-8000-000000000001",
-                    deviceId: 1,
+                    deviceId: UITestInitialSync.deviceId(arguments), // 2 for a linked iPad (MSGR-32.13-IOS)
                     password: "ui-test"
                 )
                 guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {
