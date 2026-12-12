@@ -13,11 +13,19 @@ public extension ConversationModel {
         isGroup ? GroupInfoPresenter.mentionCandidates(draft: draft, names: rosterNames) : []
     }
 
-    /// The Group info screen's model for this group conversation, on the same seam, avatar tint and clock.
+    /// The Group info screen's model for this group conversation, on the same seam, avatar tint and clock. Its Mute
+    /// reads this conversation's observed snapshot (`header.contact.isMuted`) and writes through
+    /// `ConversationMessaging.setMuted` (MSGR-32.5-IOS), like the contact profile's.
     func makeGroupInfoModel() -> GroupInfoModel {
-        GroupInfoModel(
+        let messaging = messaging
+        let conversationID = conversationID
+        return GroupInfoModel(
             conversationID: conversationID,
             groups: groups,
+            mute: GroupInfoMute(
+                isMuted: { [weak self] in self?.header.contact.isMuted ?? false },
+                setMuted: { muted in try await messaging.setMuted(conversationID: conversationID, muted: muted) }
+            ),
             tintIndex: header.tintIndex,
             now: now,
             calendar: presenter.calendar

@@ -45,7 +45,7 @@ public struct ConversationView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// Passed on to the view-once viewer's SecureContainer (MSGR-4.8-IOS's Block screenshots).
-    @Environment(\.msgrBlockScreenshots) private var blockScreenshots
+    @Environment(\.msgrBlockScreenshots) var blockScreenshots
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// MSGR-32.12-IOS: the screen's look (the compact screen, or the iPad conversation column).
@@ -78,6 +78,14 @@ public struct ConversationView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(ConversationStyle.screenBackground.ignoresSafeArea())
+        // MSGR-32.5-IOS: with the iPad's Chat info on and the width to spare, the info is the 360 pt inspector beside
+        // everything above (inside the sensitive registration below, so it is hidden like the rest).
+        .modifier(ConversationInspectorHost(
+            model: model,
+            chrome: chrome,
+            onBack: onBack,
+            onSeeAll: { groupInfo = model.makeGroupInfoModel() }
+        ))
         .msgrSensitiveScreen(.conversation)
         .modifier(ChatBackgroundFlow(model: model))
         .onAppear {
@@ -144,18 +152,34 @@ public struct ConversationView: View {
             }
         }
         .modifier(ConversationChatInfoSync(
-            chatInfo: chrome.chatInfo,
+            // MSGR-32.5-IOS: the switch pushes the info screen only for `.push`; for `.inspector` the host draws it.
+            chatInfo: chrome.infoPlacement == .push ? chrome.chatInfo : nil,
             isShowingInfo: contactProfile != nil || groupInfo != nil,
-            open: openHeaderDestination,
+            isReady: model.phase == .ready,
+            open: {
+                if groupInfo == nil, contactProfile == nil {
+                    openHeaderDestination()
+                }
+            },
             close: closeHeaderDestination
         ))
-        // DEBUG probe (MSGR-32.12-IOS): which info screen THIS conversation's stack has pushed.
+        // DEBUG probe (MSGR-32.12-IOS): which info this conversation shows — the screen its stack has pushed, or
+        // (MSGR-32.5-IOS) the inspector beside it, which can never read as a push.
         .msgrTestValue("conversation-info-screen", infoScreen)
     }
 
-    /// Which info screen this conversation's stack has pushed, for the DEBUG probe above.
+    /// Which info this conversation shows, for the DEBUG probe above.
     private var infoScreen: String {
-        groupInfo != nil ? "group" : contactProfile != nil ? "contact" : "none"
+        if groupInfo != nil {
+            return "group"
+        }
+        if contactProfile != nil {
+            return "contact"
+        }
+        if chrome.showsInspector {
+            return model.isGroup ? "inspector-group" : "inspector-contact"
+        }
+        return "none"
     }
 
     private var isShowingTimer: Binding<Bool> {
@@ -167,61 +191,6 @@ public struct ConversationView: View {
                 }
             }
         )
-    }
-
-    /// Swiping away cancels a pick or dismisses an in-flight send's preview.
-    private var previewingAttachment: Binding<Bool> {
-        Binding(
-            get: { model.attachmentPreviewDraft != nil },
-            set: { presented in
-                if !presented, model.attachmentPreviewDraft != nil {
-                    model.cancelAttachment()
-                }
-            }
-        )
-    }
-
-    /// The view-once viewer is up while a photo is shown; however it is dismissed, the photo is consumed.
-    private var viewingOnce: Binding<Bool> {
-        Binding(
-            get: { model.viewOnce != nil },
-            set: { presented in
-                if !presented {
-                    model.closeViewOnce()
-                }
-            }
-        )
-    }
-
-    @ViewBuilder
-    private var viewOnceViewer: some View {
-        if let presentation = model.viewOnce {
-            ViewOnceViewer(presentation: presentation, blockScreenshots: blockScreenshots) {
-                model.closeViewOnce()
-            }
-        }
-    }
-
-    /// MSGR-5.9-IOS: the image viewer is up while a photo is presented; however it is dismissed, its bytes are
-    /// dropped. A cover leaves the message list in place, so closing it returns to the same position.
-    private var viewingImage: Binding<Bool> {
-        Binding(get: { model.imageViewer != nil }, set: {
-            if !$0 {
-                model.closeImageViewer()
-            }
-        })
-    }
-
-    @ViewBuilder
-    private var imageViewer: some View {
-        if model.imageViewer != nil {
-            ImageViewer(
-                content: model.imageViewerContent,
-                blockScreenshots: blockScreenshots,
-                onRetry: { model.retryImage() },
-                onClose: { model.closeImageViewer() }
-            )
-        }
     }
 
     private var isShowingGroupInfo: Binding<Bool> {

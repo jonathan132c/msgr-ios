@@ -12,6 +12,8 @@ import SwiftUI
 /// `ConversationChatInfoSync` turns into the info screen in this column; with no switch it opens the same destination
 /// directly. The artboard has no Disappearing messages button and no More menu, so neither is drawn: Disappearing
 /// messages and Block stay reachable from the info screen, and Change chat background from a press held on the list.
+/// MSGR-32.5-IOS: while the info inspector shows (`inspectorShown`) the header is the inspector artboard's — Voice call
+/// is not drawn, and Chat info reads "Hide chat info", selected, on the accent fade.
 /// Every value comes from `ConversationStyle`'s column members.
 struct ConversationColumnHeader: View {
     let content: ConversationHeaderContent
@@ -19,6 +21,10 @@ struct ConversationColumnHeader: View {
     var onVoiceCall: (() -> Void)?
     var onVideoCall: (() -> Void)?
     var chatInfo: Binding<Bool>?
+    /// MSGR-32.5-IOS: the inspector is showing beside the conversation. As the inspector artboard's header, Voice call
+    /// is not drawn then (it keeps Video call and Hide chat info) and Chat info reads "Hide chat info" on the accent
+    /// fade, selected.
+    var inspectorShown = false
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -48,12 +54,18 @@ struct ConversationColumnHeader: View {
             ColumnHeaderButton(
                 systemName: "video", label: "Video call", identifier: "conversation-video-call", action: onVideoCall
             )
+            if !inspectorShown {
+                ColumnHeaderButton(
+                    systemName: "phone", label: "Voice call", identifier: "conversation-voice-call",
+                    action: onVoiceCall
+                )
+            }
             ColumnHeaderButton(
-                systemName: "phone", label: "Voice call", identifier: "conversation-voice-call", action: onVoiceCall
-            )
-            ColumnHeaderButton(
-                systemName: "info.circle", label: "Chat info", identifier: "conversation-chat-info",
-                action: toggleChatInfo
+                systemName: "info.circle",
+                label: inspectorShown ? GroupInfoPresenter.hideChatInfo : "Chat info",
+                identifier: "conversation-chat-info",
+                action: toggleChatInfo,
+                isSelected: inspectorShown
             )
         }
         .padding(ConversationStyle.columnHeaderPadding)
@@ -143,6 +155,15 @@ private struct ColumnHeaderButton: View {
     let label: String
     let identifier: String
     let action: (() -> Void)?
+    /// MSGR-32.5-IOS: a pressed toggle (Hide chat info) fills with the accent fade under `onAccent` ink.
+    var isSelected = false
+
+    private var fill: any ShapeStyle {
+        if isSelected {
+            return ConversationStyle.columnButtonActiveFill
+        }
+        return ConversationStyle.columnButtonFill
+    }
 
     var body: some View {
         Button {
@@ -152,16 +173,17 @@ private struct ColumnHeaderButton: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: ConversationStyle.columnButtonIconSize, height: ConversationStyle.columnButtonIconSize)
-                .foregroundStyle(ConversationStyle.headerForeground)
-                .frame(width: ConversationStyle.columnButtonSize, height: ConversationStyle.columnButtonSize)
-                .msgrPressFill(
-                    ConversationStyle.columnButtonFill, in: ConversationStyle.columnButtonShape, traceID: identifier
+                .foregroundStyle(
+                    isSelected ? ConversationStyle.columnButtonActiveInk : ConversationStyle.headerForeground
                 )
+                .frame(width: ConversationStyle.columnButtonSize, height: ConversationStyle.columnButtonSize)
+                .msgrPressFill(fill, in: ConversationStyle.columnButtonShape, traceID: identifier)
                 .contentShape(ConversationStyle.columnButtonShape)
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(action == nil)
         .accessibilityLabel(label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
         .msgrTestAction(identifier) { action?() }
     }

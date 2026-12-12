@@ -62,7 +62,9 @@ final class IPadChatSelectionUITests: XCTestCase {
         wait(until: "Dad's draft is back", composer, matches: "value == 'hello'")
     }
 
-    /// Chat info opens the chat's info screen in the conversation column, and its Back returns to the chat.
+    /// MSGR-32.5-IOS replaced MSGR-32.12-IOS's push: in landscape Chat info opens the chat's info as the inspector
+    /// beside the conversation (IPadInspectorUITests measures it on a group), not inside the chat list column, and its
+    /// Close returns to the chat.
     @MainActor
     func testChatInfoOpensTheChatsInfoInTheConversationColumn() throws {
         let app = try Self.splitApp()
@@ -77,10 +79,18 @@ final class IPadChatSelectionUITests: XCTestCase {
         info.tap()
 
         let list = element(in: app, "split-chat-list-column")
-        let back = element(in: app, "contact-profile-back")
-        XCTAssertTrue(back.waitForExistence(timeout: UIWait.standard), "Chat info opened no info screen")
-        XCTAssertGreaterThanOrEqual(back.frame.minX, list.frame.maxX, "the info screen opened inside the list column")
+        let inspector = element(in: app, "conversation-inspector")
+        XCTAssertTrue(inspector.waitForExistence(timeout: UIWait.standard), "Chat info opened no info")
+        XCTAssertGreaterThanOrEqual(inspector.frame.minX, list.frame.maxX, "the info opened inside the list column")
+        XCTAssertEqual(inspector.frame.width, 360, accuracy: 0.5)
+        XCTAssertFalse(element(in: app, "contact-profile-back").exists, "the info was pushed, not drawn beside")
         XCTAssertTrue(mara.exists, "the chat list column went away")
+
+        let close = element(in: app, "conversation-inspector-close")
+        XCTAssertEqual(close.label, "Close contact info")
+        close.tap()
+        XCTAssertTrue(inspector.waitForNonExistence(timeout: UIWait.standard), "Close left the inspector open")
+        XCTAssertTrue(element(in: app, "conversation-title").exists, "the conversation went away with the inspector")
     }
 
     // MARK: - Helpers

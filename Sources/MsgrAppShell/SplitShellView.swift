@@ -41,7 +41,13 @@ struct SplitShellView: View {
                 SettingsSplitView(state: state, destinations: destinations)
             } else {
                 GeometryReader { proxy in
-                    columns(SidebarStyle.columns(width: proxy.size.width, sidebarVisible: state.isSidebarVisible))
+                    columns(
+                        SidebarStyle.columns(
+                            width: proxy.size.width, sidebarVisible: state.isSidebarVisible,
+                            chatInfoOpen: state.isChatInfoOpen
+                        ),
+                        inspectorFits: SidebarStyle.inspectorFits(width: proxy.size.width)
+                    )
                 }
             }
         }
@@ -53,16 +59,18 @@ struct SplitShellView: View {
 
     /// The sidebar, the content column at `layout.contentWidth`, then the detail column only while it fits.
     /// Collapsed, the content column's own stack shows the open conversation (`SplitChatsColumns`), as compact does.
-    private func columns(_ layout: SidebarStyle.Columns) -> some View {
+    private func columns(_ layout: SidebarStyle.Columns, inspectorFits: Bool) -> some View {
         HStack(spacing: 0) {
-            if state.isSidebarVisible {
+            if layout.showsSidebar(requested: state.isSidebarVisible) {
                 ShellSidebar(state: state, destinations: destinations)
                     .frame(width: SidebarStyle.width)
                     .transition(.move(edge: .leading))
             }
             if state.selection == .chats {
                 // MSGR-32.12-IOS's chat list and conversation columns, laid out by the same MSGR-32.11-IOS rule.
-                SplitChatsColumns(state: state, destinations: destinations, layout: layout)
+                SplitChatsColumns(
+                    state: state, destinations: destinations, layout: layout, inspectorFits: inspectorFits
+                )
             } else {
                 destinations.screen(state.selection, state: state)
                     .safeAreaInset(edge: .top, spacing: 0) {
@@ -268,9 +276,11 @@ private struct SidebarRowLabelStyle: LabelStyle {
 /// shows it in `SidebarToggleBar`.
 struct SidebarToggleButton: View {
     let state: ShellState
+    /// MSGR-32.5-IOS: the info inspector has closed the sidebar; the button then closes it and shows the sidebar.
+    var inspectorShown = false
 
     var body: some View {
-        Button(action: state.toggleSidebar) {
+        Button { state.toggleSidebar(inspectorShown: inspectorShown) } label: {
             Image(systemName: SidebarStyle.toggleSymbol)
                 .resizable()
                 .scaledToFit()
@@ -284,7 +294,7 @@ struct SidebarToggleButton: View {
             #endif
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
-        .accessibilityLabel(state.sidebarToggleLabel)
+        .accessibilityLabel(state.sidebarToggleLabel(inspectorShown: inspectorShown))
         .accessibilityIdentifier("sidebar-toggle")
     }
 }

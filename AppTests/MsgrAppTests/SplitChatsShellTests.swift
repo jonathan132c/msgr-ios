@@ -101,7 +101,8 @@ final class SplitChatsShellTests: XCTestCase {
         }
     }
 
-    func testChatInfoOpensTheChatsInfo() async throws {
+    /// MSGR-32.5-IOS replaced MSGR-32.12-IOS's push at this width (1180 pt): Chat info is the 360 pt inspector.
+    func testChatInfoOpensTheContactInspector() async throws {
         let harness = try await started()
         XCTAssertTrue(MsgrTestProbe.activate("chat-row-mara-okafor"))
         await waitForProbe("Mara's header is drawn") { MsgrTestProbe.actions["conversation-chat-info"] != nil }
@@ -109,32 +110,40 @@ final class SplitChatsShellTests: XCTestCase {
         XCTAssertTrue(MsgrTestProbe.activate("conversation-chat-info"))
 
         XCTAssertEqual(harness.state.chatInfoConversationID, "mara-okafor")
-        await waitForProbe("the contact profile is pushed by the conversation column's stack") {
-            MsgrTestProbe.values["conversation-info-screen"] == "contact"
+        await waitForProbe("the contact inspector is drawn beside the chat") {
+            MsgrTestProbe.values["conversation-info-screen"] == "inspector-contact"
+                && MsgrTestProbe.frames["conversation-inspector"] != nil
         }
-        // The chat list column was not navigated: it keeps its rows and sits left of the conversation column. (The
-        // profile's own measured placement is IPadChatSelectionUITests'.)
+        // The chat list column was not navigated: it keeps its rows and sits left of the conversation column.
         let list = try XCTUnwrap(MsgrTestProbe.frames["split-chat-list-column"])
         let conversation = try XCTUnwrap(MsgrTestProbe.frames["split-conversation-column"])
+        let inspector = try XCTUnwrap(MsgrTestProbe.frames["conversation-inspector"])
         XCTAssertGreaterThanOrEqual(conversation.minX, list.maxX - 0.5)
-        XCTAssertNotNil(MsgrTestProbe.frames["chat-row-mara-okafor"], "the info screen replaced the chat list")
-        XCTAssertEqual(harness.state.chatsColumnPath, [], "the info screen was pushed onto the chat list column")
+        XCTAssertEqual(inspector.width, 360, accuracy: 0.5)
+        XCTAssertEqual(list.width, 320, accuracy: 0.5)
+        XCTAssertNotNil(MsgrTestProbe.frames["chat-row-mara-okafor"], "the info replaced the chat list")
+        XCTAssertEqual(harness.state.chatsColumnPath, [], "the info was pushed onto the chat list column")
     }
 
-    func testChatInfoOnAGroupOpensGroupInfoInTheConversationColumn() async throws {
+    func testChatInfoOnAGroupOpensTheGroupInspectorInTheConversationColumn() async throws {
         let harness = try await started()
         XCTAssertTrue(MsgrTestProbe.activate("chat-row-tenants-union"))
-        await waitForProbe("the group's header is drawn") { MsgrTestProbe.actions["conversation-chat-info"] != nil }
+        await waitForProbe("the group's header is drawn") {
+            MsgrTestProbe.actions["conversation-chat-info"] != nil
+                && MsgrTestProbe.values["conversation-title"] == "Tenants Union"
+        }
 
         XCTAssertTrue(MsgrTestProbe.activate("conversation-chat-info"))
 
         XCTAssertEqual(harness.state.chatInfoConversationID, "tenants-union")
-        await waitForProbe("Group info is pushed in the conversation column") {
-            MsgrTestProbe.frames["group-info-screen"] != nil
+        await waitForProbe("the group inspector is drawn") {
+            MsgrTestProbe.frames["conversation-inspector"] != nil
+                && MsgrTestProbe.values["conversation-info-screen"] == "inspector-group"
         }
         let list = try XCTUnwrap(MsgrTestProbe.frames["split-chat-list-column"])
-        let info = try XCTUnwrap(MsgrTestProbe.frames["group-info-screen"])
-        XCTAssertGreaterThanOrEqual(info.minX, list.maxX - 0.5, "Group info opened inside the chat list column")
+        let info = try XCTUnwrap(MsgrTestProbe.frames["conversation-inspector"])
+        XCTAssertGreaterThanOrEqual(info.minX, list.maxX - 0.5, "the inspector opened inside the chat list column")
+        XCTAssertNil(MsgrTestProbe.frames["group-info-screen"], "the info was pushed, not drawn beside the chat")
     }
 
     func testLinkedFooterAppearsOnlyOnALinkedPad() async throws {
