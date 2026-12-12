@@ -296,7 +296,9 @@
                 // "iPad", so the iPad's own-status card finds itself in the Linked devices fixture, not the phone (1).
                 let credential = DeviceCredential(
                     aci: "00000000-0000-4000-8000-000000000001",
-                    deviceId: arguments[index + 1] == "registered-linked" ? 4 : 1,
+                    // MSGR-32.13-IOS: `-msgr-ui-test-initial-sync` links an iPad as device 2.
+                    deviceId: arguments[index + 1] == "registered-linked"
+                        ? 4 : UITestInitialSync.deviceId(arguments),
                     password: "ui-test"
                 )
                 guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {

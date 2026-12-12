@@ -52,7 +52,8 @@ enum DeviceLinkState: Equatable {
     case showing(qrText: String)
     /// The envelope arrived: opening it and spending the link code.
     case linking
-    /// Linked and stored; the shell installs the registration and the initial sync follows (MSGR-32.4-IOS).
+    /// Linked and stored; the shell installs the registration and the initial sync follows: MSGR-32.13-IOS's
+    /// `InitialSyncModel` requests the phone's state and shows "Syncing with your phone" until it is imported.
     case readyForInitialSync(DeviceCredential)
     case failed(DeviceLinkFailureReason)
 }

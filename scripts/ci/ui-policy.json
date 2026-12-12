@@ -346,6 +346,16 @@
         "Sources/MsgrAppShell/ShellView+AccountMode.swift",
         "Sources/MsgrAppShell/UITestLaunchMode+DeviceLink.swift",
         "Sources/MsgrAppShell/OnboardingWiring.swift",
+        "Sources/MsgrAppShell/InitialSync*.swift",
+        "Sources/MsgrAppShell/AppEnvironment+InitialSync.swift",
+        "Sources/MsgrAppShell/ShellView+InitialSync.swift",
+        "Sources/MsgrAppShell/UITestInitialSync.swift",
+        "Sources/MsgrProtocol/LinkedInitialStateDecoder.swift",
+        "Sources/MsgrProtocol/LinkedStateImporter.swift",
+        "Sources/MsgrProtocol/LinkedStateReassembly.swift",
+        "Sources/MsgrProtocol/MessageSender+SnapshotRequest.swift",
+        "Sources/MsgrStorage/LinkedStateImportStore.swift",
+        "Sources/MsgrSettingsFeature/PrivacySettingsModel+Reload.swift",
         "Sources/MsgrDesign/Tokens+DeviceLink.swift",
         "Sources/MsgrAPI/ProvisioningSocket.swift",
         "Sources/MsgrAPI/MsgrClient+Devices.swift",
@@ -354,13 +364,15 @@
         "Sources/MsgrProtocol/ProvisioningEnvelope*.swift",
         "Sources/MsgrStorage/ProfileStore.swift",
         "UITests/MsgrUITests/RegistrationUITests.swift",
-        "UITests/MsgrUITests/IPadLinkUITests.swift"
+        "UITests/MsgrUITests/IPadLinkUITests.swift",
+        "UITests/MsgrUITests/IPadInitialSyncUITests.swift"
       ],
       "tests": [
         "MsgrUITests/RegistrationUITests",
         "MsgrUITests/RegistrationRestoreUITests",
         "MsgrUITests/LinkedDevicesUITests",
-        "MsgrUITests/IPadLinkUITests"
+        "MsgrUITests/IPadLinkUITests",
+        "MsgrUITests/IPadInitialSyncUITests"
       ]
     },
     {
@@ -462,6 +474,7 @@
         "Sources/MsgrAppShell/MainTabView.swift",
         "Sources/MsgrAppShell/TabScreens.swift",
         "Sources/MsgrAppShell/ShellView.swift",
+        "Sources/MsgrAppShell/ShellView+Factories.swift",
         "Sources/MsgrAppShell/ShellState+Split.swift",
         "Sources/MsgrAppShell/SplitShellView+Chats.swift",
         "Sources/MsgrAppShell/Sidebar*.swift",
@@ -528,6 +541,8 @@
     "scripts/appearance-evidence.sh",
     "scripts/device_link_contract_receipts.py",
     "scripts/device-link-red-proof.sh",
+    "scripts/linked_state_contract_receipts.py",
+    "scripts/initial-sync-red-proof.sh",
     "scripts/split-view-red-proof.sh",
     ".gitignore",
     ".github/testflight/test_*.py"

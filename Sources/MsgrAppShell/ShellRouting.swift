@@ -5,14 +5,14 @@ import SwiftUI
 
 /// Everything outside the shell that moves its navigation — a notification tap (MSGR-2.9-IOS `NotificationRoute`),
 /// the Inbox notification, the share extension's hand-off (MSGR-28.4-IOS `ShareInbox`), the story viewer's Go to chat
-/// (MSGR-23.12-IOS `StoryChatRoute`) — plus the in-app banner's visible conversation (MSGR-19.2-IOS), written to the
-/// ONE `ShellState` (MSGR-32.1-IOS). Applied once, outside the compact / regular switch, so each route is handled
-/// exactly once whichever layout is showing, and a size-class flip neither drops nor repeats one.
+/// (MSGR-23.12-IOS `StoryChatRoute`) — written to the ONE `ShellState` (MSGR-32.1-IOS). Applied once, outside the
+/// compact / regular switch, so each route is handled exactly once whichever layout is showing, and a size-class flip
+/// neither drops nor repeats one. (The in-app banner's visible conversation, MSGR-19.2-IOS, reads the state instead:
+/// `InAppBannerVisibilitySync`, MSGR-32.10-IOS.)
 struct ShellRouting: ViewModifier {
     @Bindable var state: ShellState
     let makeConversation: ConversationFactory?
     let privacy: PrivacySettingsModel?
-    let inAppBanner: InAppBannerModel?
     let stories: StoriesModel?
     /// A tap is delivered before the scene is active, while storage is still suspended (rollback-journal mode refuses
     /// every read then); its lookup waits for `.active`, which ShellView's scene handler resumes storage on first.
@@ -22,12 +22,6 @@ struct ShellRouting: ViewModifier {
         content
             .onChange(of: visibleTabs, initial: true) { _, tabs in
                 state.repairSelection(visible: tabs)
-            }
-            .onChange(of: state.visibleConversationID, initial: true) { _, id in
-                guard let inAppBanner else { return }
-                var context = inAppBanner.context
-                context.visibleConversationID = id
-                inAppBanner.updateContext(context)
             }
             // MSGR-23.12-IOS: the story viewer's More options › Go to chat, once its cover finished dismissing (a push
             // while the cover is still leaving draws an empty destination).
