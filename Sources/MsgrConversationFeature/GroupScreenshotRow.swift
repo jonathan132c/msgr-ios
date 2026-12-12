@@ -18,7 +18,7 @@ struct GroupScreenshotRow: View {
             ))
             .toggleStyle(GroupInfoStyle.switchStyle)
             .font(GroupInfoStyle.bodyFont)
-            .foregroundStyle(GroupInfoStyle.rowLabel)
+            .foregroundStyle(GroupInfoStyle.rowLabelColor(isDisabled: !model.canChangeScreenshotRequirement))
             .disabled(!model.canChangeScreenshotRequirement)
             .padding(.horizontal, GroupInfoStyle.rowPadding)
             .frame(minHeight: max(GroupInfoStyle.permissionRowHeight, GroupInfoStyle.minHitTarget))

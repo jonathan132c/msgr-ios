@@ -34,6 +34,22 @@ final class ScreenshotPolicyWiringTests: XCTestCase {
         XCTAssertFalse(LiveConversationMessaging.info(snapshot(blocks: false), baseURL: base).blockScreenshotters)
     }
 
+    /// Opening a group refreshes it at most once per window, per group; a failed refresh is retried on the next open.
+    func testTheGroupOpenRefreshIsThrottledPerGroup() {
+        var gate = GroupOpenRefreshGate()
+        let start = ContinuousClock.now
+        XCTAssertTrue(gate.isDue(groupID: "g", now: start))
+
+        gate.record(groupID: "g", at: start)
+        XCTAssertFalse(gate.isDue(groupID: "g", now: start), "a reopen refreshed the group again")
+        XCTAssertFalse(gate.isDue(groupID: "g", now: start + GroupOpenRefreshGate.staleAfter - .seconds(1)))
+        XCTAssertTrue(gate.isDue(groupID: "other", now: start), "one group's refresh throttled another")
+        XCTAssertTrue(gate.isDue(groupID: "g", now: start + GroupOpenRefreshGate.staleAfter))
+
+        gate.forget(groupID: "g")
+        XCTAssertTrue(gate.isDue(groupID: "g", now: start), "a failed refresh was not retried")
+    }
+
     func testTheEnvironmentDefaultsFailSafe() {
         let environment = EnvironmentValues()
 

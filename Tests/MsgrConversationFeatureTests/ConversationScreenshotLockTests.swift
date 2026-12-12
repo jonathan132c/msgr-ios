@@ -116,19 +116,48 @@ final class ConversationScreenshotLockTests: XCTestCase {
     }
 
     /// While the card replaces the messages nothing is on screen to be read: no read receipt is reported, and
-    /// unlocking reports what was missed.
+    /// unlocking (the view confirming Block screenshots is on) reports what was missed.
     func testNoReadReportWhileLockedAndOneOnceUnlocked() async throws {
         let model = try await open()
-        model.isContentLocked = true
+        try peerPolicy(true, at: 100)
+        await waitUntil("the requirement reaches the model") { model.screenshotRequirementApplies }
         model.isVisible = true
         model.isAppActive = true
 
+        XCTAssertTrue(model.isContentLocked)
         XCTAssertTrue(model.reportedUnread.isEmpty, "a locked chat reported its messages read")
         XCTAssertFalse(messaging.calls.contains(.viewed))
 
-        model.isContentLocked = false
+        model.deviceBlocksScreenshots = true
+        XCTAssertFalse(model.isContentLocked, "Block screenshots on must unlock the chat")
         let viewed = expectation(description: "the viewed report")
         messaging.fulfill(viewed, when: { $0.contains(.viewed) })
         await fulfillment(of: [viewed], timeout: 5)
+    }
+
+    /// The first snapshot of a locked chat opened while visible reports nothing read: the model decides the lock from
+    /// the same snapshot it reports from, failing closed until the view confirms Block screenshots is on.
+    func testALockedChatsFirstSnapshotReportsNothingRead() async throws {
+        try peerPolicy(true, at: 100)
+        let messages = try XCTUnwrap(messages)
+        let clock = clock
+        let model = ConversationModel(
+            conversationID: ConversationFixture.conversationID,
+            makeStore: { messages },
+            messaging: messaging,
+            now: { clock.now },
+            calendar: Self.calendar,
+            locale: Locale(identifier: "en_GB"),
+            sleep: sleeper.sleeper
+        )
+        conversation = model
+        model.isAppActive = true
+        model.start()
+        model.isVisible = true
+        await waitUntil("the conversation loads") { model.phase == .ready }
+
+        XCTAssertTrue(model.screenshotRequirementApplies)
+        XCTAssertTrue(model.reportedUnread.isEmpty, "a locked chat's first snapshot reported its messages read")
+        XCTAssertFalse(messaging.calls.contains(.viewed))
     }
 }

@@ -162,7 +162,7 @@ public final class ConversationModel {
         didSet { reportViewedIfNeeded() }
     }
 
-    public var isContentLocked = false {
+    public var deviceBlocksScreenshots = false {
         didSet { reportViewedIfNeeded() }
     }
 

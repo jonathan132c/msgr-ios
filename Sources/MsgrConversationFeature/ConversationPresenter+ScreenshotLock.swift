@@ -33,4 +33,12 @@ public extension ConversationModel {
     func isScreenshotLocked(blockScreenshots: Bool) -> Bool {
         screenshotRequirementApplies && !blockScreenshots
     }
+
+    /// Whether the lock card replaces the messages, decided by the model from the SAME header the snapshot apply sets
+    /// before it reports read, and from `deviceBlocksScreenshots` (the device's Block screenshots, fed by the view, and
+    /// `false` until the view confirms it is on — fail closed). So even a locked chat's first snapshot reports nothing
+    /// read.
+    var isContentLocked: Bool {
+        isScreenshotLocked(blockScreenshots: deviceBlocksScreenshots)
+    }
 }

@@ -21,8 +21,9 @@ extension ConversationStyle {
 
 /// The conversation's content under its header (MSGR-33.10-IOS): the message list and the composer, or — while the
 /// other side requires screenshot blocking and this device's Block screenshots is off — only the lock card. Neither the
-/// messages nor the composer are instantiated while locked, and the model is told (`isContentLocked`), so no viewer or
-/// sheet over them can be presented and no read receipt is reported.
+/// messages nor the composer are instantiated while locked. The model is told the device's Block screenshots
+/// (`deviceBlocksScreenshots`) and decides the lock itself (`isContentLocked`), so no viewer or sheet over them can be
+/// presented and no read receipt is reported — not even from the first snapshot.
 struct ConversationLockSwitch<Messages: View>: View {
     let model: ConversationModel
     let onCamera: (@MainActor () -> Void)?
@@ -43,8 +44,8 @@ struct ConversationLockSwitch<Messages: View>: View {
                 ComposerView(model: model, onCamera: onCamera)
             }
         }
-        .onChange(of: isLocked, initial: true) { _, locked in
-            model.isContentLocked = locked
+        .onChange(of: blockScreenshots, initial: true) { _, blocks in
+            model.deviceBlocksScreenshots = blocks
         }
     }
 }

@@ -82,6 +82,8 @@ actor LiveConversationMessaging: ConversationMessaging {
     let openSettings: @MainActor @Sendable () -> Void
     /// Add members' opaque handles, both ways (MSGR-6.5-IOS): the screen only ever sees the handle.
     var memberHandles = AddMemberHandles()
+    /// When opening each group last refreshed it (MSGR-33.10-IOS, `refreshGroupOnOpen`).
+    var groupOpenRefresh = GroupOpenRefreshGate()
 
     /// `profiles` (MSGR-2.9-IOS) supplies the profile key every outgoing text carries and refreshes a stale peer
     /// profile when the conversation opens; nil sends without a key.
@@ -120,11 +122,7 @@ actor LiveConversationMessaging: ConversationMessaging {
     }
 
     func conversationOpened(conversationID: String) async {
-        // MSGR-33.10-IOS: a member learns an admin's screenshot-requirement change (a group has no push for it) when
-        // the conversation opens; best effort (offline keeps the stored flag).
-        if let parts = try? resolve(), let group = try? parts.groups.group(conversationID: conversationID) {
-            _ = try? await parts.manager.refresh(groupID: group.id)
-        }
+        await refreshGroupOnOpen(conversationID: conversationID) // MSGR-33.10-IOS, throttled per group
         guard let refresher = try? profiles?.parts(for: credential).refresher else { return }
         await refresher.refresh(conversationID: conversationID, ifOlderThan: ProfileHub.staleAfter)
     }

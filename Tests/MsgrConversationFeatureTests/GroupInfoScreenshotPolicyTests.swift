@@ -1,5 +1,6 @@
 import Foundation
 @testable import MsgrConversationFeature
+import MsgrDesign
 import MsgrStorage
 import XCTest
 
@@ -24,6 +25,9 @@ final class GroupInfoScreenshotPolicyTests: XCTestCase {
         XCTAssertEqual(GroupInfoPresenter.screenshotToggleTitle, "Require screenshot blocking")
         XCTAssertEqual(GroupInfoPresenter.screenshotToggleIdentifier, "group-screenshot-requirement")
         XCTAssertEqual(GroupInfoPresenter.screenshotFootnoteIdentifier, "group-screenshot-requirement-footnote")
+        // The shared switch style never dims, so the disabled row's label is what shows it is read-only.
+        XCTAssertEqual(GroupInfoStyle.rowLabelColor(isDisabled: true), MsgrColor.muted)
+        XCTAssertEqual(GroupInfoStyle.rowLabelColor(isDisabled: false), MsgrColor.text)
     }
 
     func testAPendingAdminCannotChangeIt() async {
