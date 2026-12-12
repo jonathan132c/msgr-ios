@@ -41,7 +41,8 @@ final class GroupPhotoTests: XCTestCase {
         info.picture = picture
         let model = GroupInfoModel(
             conversationID: "group",
-            groups: FixtureGroupManaging(info: info)
+            groups: FixtureGroupManaging(info: info),
+            mute: .unused
         )
         await model.load()
         return model

@@ -2954,6 +2954,60 @@ real touch, the system keyboard and the physical fold on devices.
 | Step 7: request banner above the rows, request opens | |
 | Step 8: compact layout unchanged | |
 
+## MSGR-32.5-IOS — the group and contact info inspector, rotated and resized on a real iPad
+
+**Status: PENDING.** A real rotation, Split View / Stage Manager resize and touch on a physical iPad are observed only
+here; a blank field means not observed, never passed. (Step 5 of MSGR-32.12-IOS's section above is replaced by this one
+wherever the window is at least 904 pt wide: Chat info is the inspector there, the pushed screen below that.)
+
+What is automated: TokensInspectorTests, SidebarStyleInspectorTests (the 904 pt rule), ShellStateInspectorTests,
+GroupInfoMuteTests, GroupInfoInspectorPresenterTests, ConversationInspectorStyleTests and ConversationInspectorRenderTests
+on every `swift test`; ChatInfoInspectorHostTests (the production shell in an AppKit window: measured 360 / 320 pt
+frames, the sidebar going and returning, the push kept at 834 pt, the size-class flip); ChatInfoInspectorFlipTests
+(app-hosted `window.traitOverrides` regular -> compact, the proof of record for the flip); IPadInspectorUITests (the iPad
+UI pass, `make uitest-ipad`, landscape); GroupInfoUITests and ContactProfileUITests (compact, unchanged).
+`scripts/group-inspector-red-proof.sh` proves each turns red on its reverted behavior. What only this check shows: a
+real rotation, a real Split View resize and touch.
+
+**Actions**
+
+1. Use a real iPad (or the iPad Pro 11-inch simulator on iOS 26.0) with a build of this commit and an account holding a
+   group you administer and at least one 1:1 chat.
+2. Landscape, sidebar shown: open the group, tap **Chat info** in the conversation header.
+3. Read the layout, tap **Mute** in the inspector, then tap **Hide chat info** (the header button, now filled).
+4. Reopen it and tap **Close group info**. Repeat the open on the 1:1 chat (**Close contact info**).
+5. With the group's inspector open, rotate to portrait (834 pt on an iPad Pro 11-inch).
+6. Rotate back to landscape. Then, with the inspector open, drag the iPad into a Split View / Stage Manager width that is
+   compact (a third of the screen) and tap the screen's **Back** button.
+7. In landscape, hide the sidebar first (**Hide sidebar**), open the inspector, close it.
+
+**Expected observation**
+
+- Step 2: a 360 pt panel on the trailing edge titled "Group info"; the chat list narrows to 320 pt, the sidebar is gone
+  and the conversation (header, messages, composer) stays visible beside it; the header shows Video call and **Hide chat
+  info** only.
+- Step 3: the Mute tile reads "Muted" on the filled fade; Hide chat info closes the panel and the sidebar and the 340 pt
+  list return.
+- Step 4: Close hides it the same way; the contact's panel is titled "Contact info" with no Back row of its own.
+- Step 5: 834 pt cannot hold the panel (320 + 360 leaves the conversation 154 pt): the info becomes the pushed screen with
+  its Back, and the chat list is 340 pt again. Step 6 (first half): rotating back shows the panel again.
+- Step 6 (second half): the conversation is shown and the group's info is the pushed screen, not lost; Back returns to
+  the conversation.
+- Step 7: closing the inspector leaves the sidebar hidden, as it was.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: 360 pt panel, list 320 pt, sidebar gone, conversation visible | |
+| Step 3: Mute reads "Muted"; Hide chat info restores the layout | |
+| Step 4: Close group info / Close contact info | |
+| Step 5: portrait falls back to the pushed screen | |
+| Step 6: compact flip keeps the info; Back returns to the conversation | |
+| Step 7: a hidden sidebar stays hidden | |
+
 ## MSGR-32.9-IOS — resize a live call between regular and compact width
 
 **Status: PENDING.** A real Split View, Stage Manager or foldable size-class flip during a call is observed only here

@@ -99,16 +99,41 @@ enum SidebarStyle {
         /// The content column's width: the artboard's 340 pt beside a detail column, else everything the sidebar
         /// leaves.
         let contentWidth: CGFloat
+        /// MSGR-32.5-IOS: the info inspector is laid out inside the detail column; the sidebar is closed meanwhile.
+        var showsInspector = false
+
+        /// Whether the sidebar is drawn: asked for (`requested`) and not given up for the inspector.
+        func showsSidebar(requested: Bool) -> Bool {
+            requested && !showsInspector
+        }
     }
 
     /// Three columns while the detail column keeps at least `detailMinWidth`; otherwise the sidebar (when shown) and a
     /// content column filling the rest. Decided from the width the regular layout is given, never the device.
-    static func columns(width: CGFloat, sidebarVisible: Bool) -> Columns {
+    ///
+    /// MSGR-32.5-IOS: while `chatInfoOpen` and `inspectorFits(width:)`, the sidebar gives way — the chat list column
+    /// narrows to 320 pt, the detail column holds the conversation and the 360 pt inspector, and `showsInspector` is
+    /// set. Otherwise the result is exactly the MSGR-32.11-IOS one (Chat info then pushes inside the column).
+    static func columns(width: CGFloat, sidebarVisible: Bool, chatInfoOpen: Bool = false) -> Columns {
+        if chatInfoOpen, inspectorFits(width: width) {
+            return Columns(showsDetail: true, contentWidth: inspectorChatListWidth, showsInspector: true)
+        }
         let besideSidebar = max(0, width - (sidebarVisible ? self.width : 0))
         if besideSidebar - contentColumnWidth >= detailMinWidth {
             return Columns(showsDetail: true, contentWidth: contentColumnWidth)
         }
         return Columns(showsDetail: false, contentWidth: besideSidebar)
+    }
+
+    /// The chat list column's width beside the inspector (the artboard's 320 pt).
+    static let inspectorChatListWidth = MsgrMetric.inspectorChatListWidth
+    /// The inspector's width (the artboard's 360 pt).
+    static let inspectorWidth = MsgrMetric.inspectorWidth
+
+    /// Whether a window `width` wide keeps the conversation at least `detailMinWidth` wide beside the 320 pt chat list
+    /// and the 360 pt inspector (from 904 pt). Decided from the width alone, never the device or the orientation.
+    static func inspectorFits(width: CGFloat) -> Bool {
+        width - inspectorChatListWidth - inspectorWidth >= detailMinWidth
     }
 
     /// The toggle bar above the content column's screen: the artboard's header row padding (`0 16px 0 12px`), mapped

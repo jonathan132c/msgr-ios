@@ -20,11 +20,18 @@ struct SplitChatsColumns: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
     let layout: SidebarStyle.Columns
+    /// MSGR-32.5-IOS: whether the window is wide enough for the info inspector (`SidebarStyle.inspectorFits`). It
+    /// decides how Chat info shows its info — the 360 pt inspector, or the MSGR-32.12-IOS push screen — and nothing
+    /// else, so the placement is settled before Chat info is tapped.
+    let inspectorFits: Bool
 
     var body: some View {
         HStack(spacing: 0) {
-            SplitChatListColumn(state: state, destinations: destinations, showsConversation: !layout.showsDetail)
-                .frame(width: layout.contentWidth)
+            SplitChatListColumn(
+                state: state, destinations: destinations, showsConversation: !layout.showsDetail,
+                inspectorShown: layout.showsInspector
+            )
+            .frame(width: layout.contentWidth)
             #if DEBUG
                 .adaptiveFrameProbe(.contentColumn)
             #endif
@@ -37,7 +44,7 @@ struct SplitChatsColumns: View {
                 .accessibilityIdentifier("split-chat-list-column")
                 .msgrTestFrame("split-chat-list-column")
             if layout.showsDetail {
-                SplitConversationColumn(state: state, destinations: destinations)
+                SplitConversationColumn(state: state, destinations: destinations, inspectorFits: inspectorFits)
                 #if DEBUG
                     .adaptiveFrameProbe(.detailColumn)
                 #endif
@@ -55,6 +62,8 @@ private struct SplitChatListColumn: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
     let showsConversation: Bool
+    /// MSGR-32.5-IOS: the info inspector closed the sidebar; the toggle then reads "Show sidebar" and closes it.
+    let inspectorShown: Bool
 
     var body: some View {
         NavigationStack(path: showsConversation ? $state.chatPath : $state.chatsColumnPath) {
@@ -64,7 +73,7 @@ private struct SplitChatListColumn: View {
                 onOpen: state.selectConversation,
                 onOpenRequests: openRequests,
                 onNewMessage: { state.chatsSheet = .newMessage },
-                leading: { SidebarToggleButton(state: state) }
+                leading: { SidebarToggleButton(state: state, inspectorShown: inspectorShown) }
             )
             .task { destinations.chatList?.start() }
             #if os(iOS)
@@ -117,6 +126,8 @@ private struct SplitChatListColumn: View {
 private struct SplitConversationColumn: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
+    /// MSGR-32.5-IOS: Chat info shows as the 360 pt inspector when the window fits it, else as the pushed screen.
+    let inspectorFits: Bool
 
     var body: some View {
         Group {
@@ -128,7 +139,12 @@ private struct SplitConversationColumn: View {
                     )
                 }
                 .id(conversationID)
-                .environment(\.conversationChrome, .column(chatInfo: chatInfoBinding(conversationID)))
+                .environment(
+                    \.conversationChrome,
+                    .column(
+                        chatInfo: chatInfoBinding(conversationID), infoPlacement: inspectorFits ? .inspector : .push
+                    )
+                )
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("split-conversation-column")
                 .msgrTestFrame("split-conversation-column")
