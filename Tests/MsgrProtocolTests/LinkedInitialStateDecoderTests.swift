@@ -221,4 +221,62 @@ final class LinkedInitialStateDecoderTests: XCTestCase {
         assertRefused(Data("not json".utf8), "text")
         assertRefused(Data(), "nothing")
     }
+
+    // MARK: - One parse, same refusals (MSGR-11.255-IOS)
+
+    /// The snapshot can be 32 MiB, so it is parsed once, by the typed decoder. The parse count is not observable
+    /// through the API, so this sweeps the decoder's source for the untyped parse that used to run first.
+    func testTheDocumentIsParsedOnceByTheTypedDecoder() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/MsgrProtocol/LinkedInitialStateDecoder.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertFalse(
+            source.contains("JSONSerialization"),
+            "the decoder parses the document a second time; walk the keys inside the typed decode"
+        )
+        XCTAssertTrue(source.contains("JSONDecoder()"), "the decoder no longer reads the bytes with JSONDecoder")
+    }
+
+    func testAnUnknownKeyInAGroupAMemberOrAConversationRefusesTheDocument() throws {
+        try assertRefused(mutated {
+            var groups = $0["groups"] as? [[String: Any]] ?? []
+            groups[0]["color"] = "blue"
+            $0["groups"] = groups
+        }, "group")
+        try assertRefused(mutated {
+            var groups = $0["groups"] as? [[String: Any]] ?? []
+            var members = groups[0]["members"] as? [[String: Any]] ?? []
+            members[0]["name"] = "Alice"
+            groups[0]["members"] = members
+            $0["groups"] = groups
+        }, "group member")
+        try assertRefused(mutated {
+            var conversations = $0["conversations"] as? [[String: Any]] ?? []
+            conversations[0]["lastMessage"] = "hi"
+            $0["conversations"] = conversations
+        }, "conversation")
+    }
+
+    func testANullOptionalAtAnyLevelRefusesTheDocument() throws {
+        try assertRefused(mutated {
+            var contacts = $0["contacts"] as? [[String: Any]] ?? []
+            contacts[0]["profileKey"] = NSNull()
+            $0["contacts"] = contacts
+        }, "contact profileKey")
+        try assertRefused(mutated {
+            var groups = $0["groups"] as? [[String: Any]] ?? []
+            groups[0]["name"] = NSNull()
+            $0["groups"] = groups
+        }, "group name")
+        try assertRefused(mutated {
+            var conversations = $0["conversations"] as? [[String: Any]] ?? []
+            conversations[0]["title"] = NSNull()
+            $0["conversations"] = conversations
+        }, "conversation title")
+        try assertRefused(mutated {
+            var settings = $0["settings"] as? [String: Any] ?? [:]
+            settings["username"] = NSNull()
+            $0["settings"] = settings
+        }, "settings username")
+    }
 }

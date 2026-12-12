@@ -58,6 +58,8 @@ public final class ConversationModel {
     /// The gap above each row (`ConversationStyle.topGaps(rows:)`), derived once per snapshot alongside `rows` so the
     /// message list's body never rebuilds the whole-history dictionary on a re-render (MSGR-11.47-IOS).
     public internal(set) var rowTopGaps: [ConversationRow.ID: CGFloat] = [:]
+    /// The day-and-time label above a row after a long pause or first (MSGR-34.2-IOS), derived with `rowTopGaps`.
+    public internal(set) var rowTimeLabels: [ConversationRow.ID: ConversationTimeLabel] = [:]
     /// "Mara is typing" while the peer's last `started` is under 15 s old; nil otherwise.
     public internal(set) var typingText: String?
     /// The reply the next send quotes (set by swiping a bubble), or nil.
@@ -179,6 +181,7 @@ public final class ConversationModel {
     @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored let presenter: ConversationPresenter
+    @ObservationIgnored let timeLabels: ConversationTimeLabelFormatter
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored var typingExpiry: Task<Void, Never>?
     @ObservationIgnored private var idleStop: Task<Void, Never>?
@@ -231,6 +234,7 @@ public final class ConversationModel {
         self.now = now
         self.sleep = sleep
         presenter = ConversationPresenter(calendar: calendar, locale: locale)
+        timeLabels = ConversationTimeLabelFormatter(calendar: calendar, locale: locale)
     }
 
     // MARK: - Lifecycle
@@ -333,7 +337,7 @@ public final class ConversationModel {
         header = presenter.header(for: snapshot)
         chatBackground = snapshot.chatBackground
         rows = reconcilePendingTexts(with: snapshot)
-        rowTopGaps = ConversationStyle.topGaps(rows: rows)
+        refreshRowSpacing()
         isSendBlocked = snapshot.safetyNumberChanged
         if !snapshot.safetyNumberChanged {
             acceptFailed = false

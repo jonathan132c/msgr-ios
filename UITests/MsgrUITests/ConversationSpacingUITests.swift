@@ -2,7 +2,8 @@ import XCTest
 
 /// MSGR-4.14-IOS: the measured vertical gaps of the seeded Conversation artboard (`-msgr-ui-test-chats conversation`,
 /// `ConversationFixture`): two adjacent bubbles sit about 3 pt apart, while the deliberate structure around them —
-/// the system row above the first bubble, the typing line under the last — keeps the pre-change 10 pt. The seeded
+/// the typing line under the last bubble — keeps the pre-change 10 pt (the system row above the first bubble now has
+/// the first message's time label under it, MSGR-34.2-IOS). The seeded
 /// rows carry no reactions and draw their time / status inside the bubble, so a bubble's frame is its whole row and
 /// the frame gap is exactly the list's gap. The ticket's "date headers or unread markers" do not exist on this
 /// screen; the system row and the typing line are the deliberate structure it has.
@@ -17,7 +18,11 @@ final class ConversationSpacingUITests: XCTestCase {
     /// Frames can land on pixel, not point, boundaries.
     private static let accuracy: CGFloat = 0.75
 
+    /// The gap above a day-and-time label (`MsgrMetric.timeGapLabelSpacing`, MSGR-34.2-IOS).
+    private static let labelGap: CGFloat = 20
+
     private static let system = "message-system-mara-okafor-system"
+    private static let questionLabel = "message-time-label-mara-okafor-1358"
     private static let question = "message-bubble-mara-okafor-1358"
     private static let reply = "message-bubble-mara-okafor-1402"
     private static let callMe = "message-bubble-mara-okafor-1406"
@@ -60,19 +65,25 @@ final class ConversationSpacingUITests: XCTestCase {
         XCTAssertEqual(callMe.minY - voice.maxY, Self.bubbleGap, accuracy: Self.accuracy, "voice -> text")
     }
 
-    /// AC2: system row -> first bubble and last bubble -> typing line keep the pre-change 10 pt. Changing the list's
-    /// one spacing to 3 pt would fail this.
+    /// AC2: last bubble -> typing line keeps the pre-change 10 pt. Changing the list's one spacing to 3 pt would fail
+    /// this. MSGR-34.2-IOS: the first message now has its day-and-time label between the system row and the 13:58
+    /// bubble: system row -> label is the artboard's 20 pt (10 pt column gap + 10 pt margin), label -> bubble the
+    /// default 3 pt.
     @MainActor
     func testStructuralSeparationsKeepTheirGap() throws {
         let app = Self.openConversation(fixture: "conversation")
         let frames = try Self.settledFrames(
             in: app,
-            requiring: [Self.system, Self.question, Self.callMe, Self.typing]
+            requiring: [Self.system, Self.questionLabel, Self.question, Self.callMe, Self.typing]
         )
 
         XCTAssertEqual(
-            Self.gap(frames, from: Self.system, to: Self.question), Self.structuralGap, accuracy: Self.accuracy,
-            "system -> bubble"
+            Self.gap(frames, from: Self.system, to: Self.questionLabel), Self.labelGap, accuracy: Self.accuracy,
+            "system -> time label"
+        )
+        XCTAssertEqual(
+            Self.gap(frames, from: Self.questionLabel, to: Self.question), Self.bubbleGap, accuracy: Self.accuracy,
+            "time label -> bubble"
         )
         XCTAssertEqual(
             Self.gap(frames, from: Self.callMe, to: Self.typing), Self.structuralGap, accuracy: Self.accuracy,
@@ -139,7 +150,7 @@ final class ConversationSpacingUITests: XCTestCase {
         for node in ConversationTree.nodes(root) {
             let identifier = node.identifier
             let tracked = identifier.hasPrefix("message-bubble-") || identifier.hasPrefix("message-system-")
-                || identifier == typing
+                || identifier.hasPrefix("message-time-label-") || identifier == typing
             if tracked, frames[identifier] == nil {
                 frames[identifier] = node.frame
             }
