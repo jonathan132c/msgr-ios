@@ -75,8 +75,29 @@ final class ChatRowPresenterTests: XCTestCase {
         XCTAssertEqual(presenter.timeLabel(for: entry(at: at(1, 23, 59))), "Yesterday")
         XCTAssertEqual(presenter.timeLabel(for: entry(at: at(2, 9, 0))), "Mon")
         XCTAssertEqual(presenter.timeLabel(for: entry(at: at(6, 9, 0))), "Thu")
-        XCTAssertEqual(presenter.timeLabel(for: entry(at: at(7, 9, 0))), "30 Sep")
+        XCTAssertEqual(presenter.timeLabel(for: entry(at: at(7, 9, 0))), "Sep 30")
         XCTAssertEqual(presenter.timeLabel(for: entry(at: nil)), "")
+    }
+
+    /// MSGR-34.2-IOS: the conversation label's cutoffs in short form, at the ticket's pinned now (Thursday 2026-12-10
+    /// 15:00 UTC): today the time, yesterday, 2 to 6 days the short weekday, 7 or more "MMM d", another year with it.
+    func testTimeLabelsFollowTheTicketsCutoffsInShortForm() throws {
+        let utc = Self.calendar
+        let now = try XCTUnwrap(utc.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 15)))
+        let pinned = ChatRowPresenter(now: now, calendar: utc, locale: Locale(identifier: "en_US_POSIX"))
+        func label(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) throws -> String {
+            let components = DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)
+            let sent = try XCTUnwrap(utc.date(from: components))
+            return pinned.timeLabel(for: entry(at: Int64(sent.timeIntervalSince1970 * 1000)))
+        }
+
+        XCTAssertEqual(try label(2026, 12, 10, 14, 2), "14:02")
+        XCTAssertEqual(try label(2026, 12, 9, 23, 30), "Yesterday")
+        XCTAssertEqual(try label(2026, 12, 7, 14, 2), "Mon")
+        XCTAssertEqual(try label(2026, 12, 4, 14, 2), "Fri", "6 days ago is still a weekday")
+        XCTAssertEqual(try label(2026, 12, 3, 14, 2), "Dec 3", "7 days ago is month and day")
+        XCTAssertEqual(try label(2025, 12, 6, 14, 2), "Dec 6, 2025")
+        XCTAssertEqual(pinned.timeLabel(for: entry(at: nil)), "")
     }
 
     /// MSGR-11.13-IOS: the presenter's formatters are built once and shared by every row, so formatting one pattern
@@ -85,10 +106,10 @@ final class ChatRowPresenterTests: XCTestCase {
         let entries = [at(0, 14, 6), at(2, 9, 0), at(7, 9, 0), at(0, 0, 1), at(6, 9, 0), at(0, 14, 6)]
             .map { entry(at: $0) }
 
-        XCTAssertEqual(entries.map(presenter.timeLabel(for:)), ["14:06", "Mon", "30 Sep", "00:01", "Thu", "14:06"])
+        XCTAssertEqual(entries.map(presenter.timeLabel(for:)), ["14:06", "Mon", "Sep 30", "00:01", "Thu", "14:06"])
         XCTAssertEqual(
             entries.reversed().map(presenter.timeLabel(for:)),
-            ["14:06", "Thu", "00:01", "30 Sep", "Mon", "14:06"]
+            ["14:06", "Thu", "00:01", "Sep 30", "Mon", "14:06"]
         )
     }
 

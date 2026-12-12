@@ -31,6 +31,9 @@ protocol NewMessageNotifying: Sendable {
 ///   foreground-banner fixture substitutes transport and uses this same model and coordinator.
 /// - 4409 (another connection for this device) is terminal for the process: `state` becomes `.signedInElsewhere` and
 ///   nothing reconnects.
+/// - MSGR-32.8-IOS: 4403 (this device was unlinked) is terminal too: `state` becomes `.unlinked` and the notice goes to
+///   the ONE `DeviceUnlink` (`unlink`), which stops this model through `signOut`, erases the device and shows the link
+///   screen; no banner.
 /// - MSGR-20.8-IOS: while the app is active an eligible new message plays the in-app incoming cue (`MessageSounding`,
 ///   at most once per second; DeliveryModel+Sounds.swift) — never a local notification; MSGR-19.2-IOS shows the
 ///   in-app banner (`inAppBanner`, DeliveryModel+InAppBanner.swift) beside it.
@@ -84,6 +87,8 @@ final class DeliveryModel {
     /// The shell's app lock (MSGR-4.10-IOS: a preview is hidden while it requires authentication); nil on a background
     /// launch, where `storedAppLock` decides.
     @ObservationIgnored weak var appLock: AppLockController?
+    /// MSGR-32.8-IOS: the coordinator the unlink notice (close 4403) goes to; nil on a launch that builds none.
+    @ObservationIgnored weak var unlink: DeviceUnlink?
 
     @ObservationIgnored private let client: MsgrClient
     @ObservationIgnored let messagePreviews: @Sendable () -> Bool?
@@ -302,9 +307,13 @@ final class DeliveryModel {
     }
 
     /// Signing out (re-registering): unregister the push token (best-effort) and stop delivery for good.
-    func signOut() async {
+    /// MSGR-32.8-IOS: `clearingPushToken` false (the unlink path: the server already dropped this device, so the
+    /// request could only be answered 401) skips the server call.
+    func signOut(clearingPushToken: Bool = true) async {
         endBannerSession()
-        try? await client.clearPushToken()
+        if clearingPushToken {
+            try? await client.clearPushToken()
+        }
         await parts?.coordinator.disconnect()
         parts = nil
         if DeliveryHub.current === self {
@@ -323,7 +332,8 @@ final class DeliveryModel {
             onNewText: { [weak self] messageID in await self?.newText(messageID: messageID) },
             onReplaced: { [weak self] in await self?.replaced() },
             onAttachmentAcked: { [weak self] in await self?.downloadAttachments() },
-            onReaction: { [weak self] notice in await self?.reaction(notice) }
+            onReaction: { [weak self] notice in await self?.reaction(notice) },
+            onUnlinked: { [weak self] in await self?.unlinked() }
         )
         parts = try? makeParts(hooks)
         if let downloader = parts?.downloader {
@@ -346,6 +356,13 @@ final class DeliveryModel {
 
     private func replaced() {
         state = .signedInElsewhere
+    }
+
+    /// MSGR-32.8-IOS: the unlink notice (close 4403) goes to the ONE `DeviceUnlink`, which stops this model, erases the
+    /// device and shows the link screen. Without a coordinator (a phone, a UI-test launch) nothing is erased.
+    func unlinked() async {
+        state = .unlinked
+        await unlink?.noticeArrived()
     }
 
     /// A text was stored (the coordinator's `onNewText`): show the in-app banner while active (MSGR-19.2-IOS),

@@ -33,6 +33,8 @@ import MsgrStorage
 ///   the peer's own message never is.
 /// - Foreground connects; background disconnects after a 10 s grace (cancelled by a return to the foreground). Close
 ///   code 4409 (signed in elsewhere) is terminal: the coordinator stays disconnected and calls `onReplaced`.
+///   MSGR-32.8-IOS: code 4403 (this device was unlinked) is terminal the same way: `onUnlinked` once, then `connect`
+///   refuses.
 /// - MSGR-4.21-IOS: the app and its Notification Service Extension drain the same mailbox into the same database. With
 ///   an `envelopeLock` (the App Group's `CrossProcessLock`) every envelope is processed — duplicate check, decrypt,
 ///   commit — while holding it, so the two processes never decrypt the same envelope; it is released as soon as the
@@ -64,6 +66,7 @@ public actor DeliveryCoordinator {
     private let onNewText: @Sendable (String) async -> Void
     private let onReaction: @Sendable (ReactionNotice) async -> Void
     private let onReplaced: @Sendable () async -> Void
+    private let onUnlinked: @Sendable () async -> Void
     private let profiles: ProfileRefresher?
     private let onAttachmentAcked: @Sendable () async -> Void
     /// The cross-process lock every envelope is processed under (MSGR-4.21-IOS); nil processes without one.
@@ -77,6 +80,8 @@ public actor DeliveryCoordinator {
     var connected = false
     /// True once the server closed with 4409.
     public private(set) var isReplaced = false
+    /// True once the server closed with 4403: this device was unlinked (MSGR-32.8-IOS).
+    public private(set) var isUnlinked = false
     var grace: Task<Bool, Never>?
     var graceGeneration = UUID()
     private var drainInFlight: Task<Result<DrainResult, DeliveryFailure>, Never>?
@@ -105,8 +110,10 @@ public actor DeliveryCoordinator {
         lockTimeout: Duration = .seconds(5),
         deferEnvelope: @escaping @Sendable (IncomingEnvelope) -> Bool = { _ in false },
         expirySettleBudget: Duration = DeliveryCoordinator.suspensionExpiryBudget,
-        onReaction: @escaping @Sendable (ReactionNotice) async -> Void = { _ in }
+        onReaction: @escaping @Sendable (ReactionNotice) async -> Void = { _ in },
+        onUnlinked: @escaping @Sendable () async -> Void = {}
     ) {
+        self.onUnlinked = onUnlinked
         self.onReaction = onReaction
         self.envelopeLock = envelopeLock
         self.lockTimeout = lockTimeout
@@ -131,7 +138,7 @@ public actor DeliveryCoordinator {
     /// Starts the socket (each of its connects runs a drain). Without a socket it runs one drain. A no-op once
     /// replaced or while connected.
     public func connect() async {
-        guard !isReplaced, !connected else { return }
+        guard !isReplaced, !isUnlinked, !connected else { return }
         suspension.socketQuiesced = false
         if socket == nil {
             socket = makeSocket { [weak self] event in await self?.socketEvent(event) }
@@ -210,6 +217,10 @@ public actor DeliveryCoordinator {
             isReplaced = true
             connected = false
             await onReplaced()
+        case .unlinked:
+            // MSGR-32.8-IOS: the server deleted this device (close 4403). Terminal like 4409; the owner erases.
+            (isUnlinked, connected) = (true, false)
+            await onUnlinked()
         }
     }
 

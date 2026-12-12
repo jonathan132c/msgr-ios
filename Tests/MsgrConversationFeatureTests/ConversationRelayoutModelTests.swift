@@ -148,7 +148,7 @@ final class ConversationRelayoutModelTests: XCTestCase {
         // Everything the message list's content reads: the rows and their gaps (MSGR-11.47-IOS), and in its closures
         // the composer mode (each row's menu), the phase and the pinned banner.
         withObservationTracking {
-            _ = (model.rows, model.rowTopGaps, model.composerMode, model.phase, model.pinnedBanner)
+            _ = (model.rows, model.rowTopGaps, model.rowTimeLabels, model.composerMode, model.phase, model.pinnedBanner)
         } onChange: {
             republished.set()
         }
@@ -170,27 +170,32 @@ final class ConversationRelayoutModelTests: XCTestCase {
     // MARK: - Row gaps (MSGR-11.47-IOS)
 
     /// The list reads each row's top gap from `ConversationModel.rowTopGaps`, derived once per snapshot instead of on
-    /// every body pass: it always equals `ConversationStyle.topGaps(rows:)` of the published rows, before and after an
-    /// in-place status change, so the 3 pt / 10 pt geometry MSGR-4.14-IOS pins is unchanged.
+    /// every body pass: it always equals `ConversationStyle.messageListSpacing(rows:)` of the published rows (the
+    /// MSGR-4.14-IOS kind gaps with the MSGR-34.2-IOS time rule over them), before and after an in-place status change.
     func testApplyingASnapshotPublishesTheRowGapsOnce() async throws {
         let model = try await started()
         let messages = try XCTUnwrap(messages)
         let history = try XCTUnwrap(history)
 
+        let spacing = ConversationStyle.messageListSpacing(rows: model.rows) { _ in "label" }
         XCTAssertEqual(model.rowTopGaps.count, model.rows.count, "a row has no published gap")
-        XCTAssertEqual(model.rowTopGaps, ConversationStyle.topGaps(rows: model.rows))
+        XCTAssertEqual(model.rowTopGaps, spacing.topGaps)
+        XCTAssertEqual(Set(model.rowTimeLabels.keys), Set(spacing.labels.keys))
         XCTAssertEqual(model.rowTopGaps[ConversationFixture.systemID], 0, "the first row gains no gap above it")
-        XCTAssertEqual(model.rowTopGaps[ConversationFixture.questionID], ConversationStyle.messageSpacing)
+        // MSGR-34.2-IOS: the first message sits under its day-and-time label, 20 pt below the system row.
+        XCTAssertEqual(model.rowTopGaps[ConversationFixture.questionID], ConversationStyle.bubbleGap)
+        XCTAssertEqual(
+            model.rowTimeLabels[ConversationFixture.questionID],
+            ConversationTimeLabel(text: "Today \u{00B7} 13:58", gapAbove: ConversationStyle.timeLabelGap)
+        )
 
         try messages.markSent(messageID: history.pendingOutgoingID)
         await waitUntil("the status line reads Sent") {
             model.rows.first { $0.id == history.pendingOutgoingID }?.caption.hasSuffix("Sent") == true
         }
-        XCTAssertEqual(
-            model.rowTopGaps,
-            ConversationStyle.topGaps(rows: model.rows),
-            "the published gaps drifted from the rows after a status change"
-        )
+        let after = ConversationStyle.messageListSpacing(rows: model.rows) { _ in "label" }
+        XCTAssertEqual(model.rowTopGaps, after.topGaps, "the published gaps drifted after a status change")
+        XCTAssertEqual(Set(model.rowTimeLabels.keys), Set(after.labels.keys))
     }
 
     // MARK: - Status and attachment changes

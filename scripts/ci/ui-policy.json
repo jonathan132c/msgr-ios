@@ -250,6 +250,24 @@
     },
     {
       "paths": [
+        "Sources/MsgrCore/CalendarDayBucket.swift",
+        "Sources/MsgrConversationFeature/ConversationTimeGap*.swift",
+        "Sources/MsgrConversationFeature/ConversationTimeLabel*.swift",
+        "Sources/MsgrConversationFeature/ConversationStyle+TimeGaps.swift",
+        "Sources/MsgrConversationFeature/ConversationModel+TimeGaps.swift",
+        "Sources/MsgrConversationFeature/ConversationFixture+TimeGaps.swift"
+      ],
+      "tests": [
+        "MsgrUITests/MessageTimeGapsUITests",
+        "MsgrUITests/ConversationSpacingUITests",
+        "MsgrUITests/ConversationScrollingUITests",
+        "MsgrUITests/ConversationNewMessageUITests",
+        "MsgrUITests/ConversationRelayoutUITests",
+        "MsgrUITests/ConversationOpenScrollingUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrChatsFeature/MessageRequests*.swift"
       ],
       "tests": [
@@ -373,6 +391,32 @@
         "MsgrUITests/LinkedDevicesUITests",
         "MsgrUITests/IPadLinkUITests",
         "MsgrUITests/IPadInitialSyncUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAPI/MessageSocket.swift",
+        "Sources/MsgrAPI/CredentialRejection.swift",
+        "Sources/MsgrProtocol/DeliveryCoordinator.swift",
+        "Sources/MsgrStorage/MsgrDatabase+Files.swift",
+        "Sources/MsgrDesign/MsgrAvatarView.swift",
+        "Sources/MsgrAppShell/DeviceUnlink*.swift",
+        "Sources/MsgrAppShell/DeviceWipe.swift",
+        "Sources/MsgrAppShell/SettingsRowGate.swift",
+        "Sources/MsgrAppShell/AppEnvironment.swift",
+        "Sources/MsgrAppShell/AppEnvironment+Delivery.swift",
+        "Sources/MsgrAppShell/DeliveryModel.swift",
+        "Sources/MsgrAppShell/DeliveryModel+Parts.swift",
+        "Sources/MsgrAppShell/DeliveryModel+Types.swift",
+        "Sources/MsgrAppShell/LaunchDatabase.swift",
+        "Sources/MsgrAppShell/LinkedDevicesWiring.swift",
+        "Sources/MsgrAppShell/PreKeySetupModel.swift",
+        "Sources/MsgrAppShell/PrivacyPreferencesCache.swift",
+        "Sources/MsgrAppShell/ProfileWiring.swift"
+      ],
+      "tests": [
+        "MsgrUITests/LinkedDevicesUITests",
+        "MsgrUITests/IPadLinkUITests"
       ]
     },
     {

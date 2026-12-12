@@ -32,6 +32,11 @@ public enum MsgrAvatarDecoder {
         return image
     }
 
+    /// Forgets every decoded picture (MSGR-32.8-IOS: an unlinked device keeps no peer's profile picture in memory).
+    public static func clearCache() {
+        cache.removeAll()
+    }
+
     /// Decodes a large picture with the same JPEG and size checks, bypassing the avatar cache.
     public static func uncachedImage(from data: Data, maxPixelSize: Int) -> CGImage? {
         guard !data.isEmpty, maxPixelSize > 0 else { return nil }
@@ -97,6 +102,10 @@ private final class DecodeCache: @unchecked Sendable {
 
     func store(_ image: CGImage, for key: DecodeKey) {
         cache.setObject(image, forKey: key)
+    }
+
+    func removeAll() {
+        cache.removeAllObjects()
     }
 }
 

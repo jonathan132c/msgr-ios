@@ -110,7 +110,10 @@ final class RouteStubURLProtocol: URLProtocol {
 
     /// A server whose client carries `credential` (nil for the no-auth registration routes); the `/keys` routes are
     /// device-auth, so the prekey suites pass one.
-    static func makeServer(credential: DeviceCredential? = nil) -> Server {
+    static func makeServer(
+        credential: DeviceCredential? = nil,
+        credentialRejection: CredentialRejectionSignal? = nil
+    ) -> Server {
         let host = "stub-\(UUID().uuidString.lowercased()).test"
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RouteStubURLProtocol.self]
@@ -118,7 +121,12 @@ final class RouteStubURLProtocol: URLProtocol {
             preconditionFailure("stub host did not form a URL")
         }
         let session = URLSession(configuration: configuration)
-        return Server(host: host, client: MsgrClient(baseURL: baseURL, credential: credential, session: session))
+        return Server(
+            host: host,
+            client: MsgrClient(
+                baseURL: baseURL, credential: credential, session: session, credentialRejection: credentialRejection
+            )
+        )
     }
 
     static func route(of request: URLRequest) -> String {

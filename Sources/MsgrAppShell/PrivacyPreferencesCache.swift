@@ -47,6 +47,22 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
         try? load()
     }
 
+    /// MSGR-32.8-IOS: drops what the cache remembers (the preferences and the In-app sounds choice), so an unlinked
+    /// device's next read starts from its store, never from the erased account's memory.
+    func forget() {
+        lock.lock()
+        defer { lock.unlock() }
+        cached = nil
+        cachedInAppSounds = nil
+    }
+
+    /// Whether the cache holds the preferences or the In-app sounds choice in memory (for the wipe's tests).
+    var remembersAnything: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cached != nil || cachedInAppSounds != nil
+    }
+
     func load() throws -> PrivacyPreferences {
         // Explicit lock/unlock rather than `NSLock.withLock` with a typed-throws closure: Swift 6.3's
         // LifetimeDependenceDiagnostics pass crashes on that reabstraction thunk.
