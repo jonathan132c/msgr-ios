@@ -91,6 +91,19 @@ final class ProfileWiringTests: XCTestCase {
         XCTAssertNil(try preferences.pendingDiscoverability())
     }
 
+    /// The live environment over `fixture`'s database and `hub`.
+    private static func environment(_ fixture: ShellFixture, hub: ProfileHub) -> AppEnvironment {
+        AppEnvironment(
+            baseURL: fixture.server.client.baseURL,
+            keychain: fixture.keychain,
+            database: fixture.launch,
+            preferences: PrivacyPreferencesCache(database: fixture.launch),
+            profiles: hub,
+            attachmentStore: EncryptedAttachmentStore(root: fixture.directory.appendingPathComponent("attachments")),
+            attachmentTransport: URLSessionAttachmentTransport()
+        )
+    }
+
     @MainActor
     func testLivePrivacyAndForegroundShareTheWriterAndFirstEveryoneIsExplicit() async throws {
         let fixture = try ShellFixture()
@@ -104,17 +117,10 @@ final class ProfileWiringTests: XCTestCase {
             baseURL: fixture.server.client.baseURL,
             session: URLSession(configuration: config)
         )
-        let cache = PrivacyPreferencesCache(database: fixture.launch)
-        let environment = AppEnvironment(
-            baseURL: fixture.server.client.baseURL,
-            keychain: fixture.keychain,
-            database: fixture.launch,
-            preferences: cache,
-            profiles: hub,
-            attachmentStore: EncryptedAttachmentStore(root: fixture.directory.appendingPathComponent("attachments")),
-            attachmentTransport: URLSessionAttachmentTransport()
+        let environment = Self.environment(fixture, hub: hub)
+        let model = environment.makePrivacySettings(
+            credential: fixture.credential, appLock: environment.makeAppLock(), mode: .phone
         )
-        let model = environment.makePrivacySettings(credential: fixture.credential, appLock: environment.makeAppLock())
         XCTAssertEqual(model.sections.flatMap(\.rows).first { $0.kind == .findByNumber }?.valueText, "Choose…")
         let sync = try hub.parts(for: fixture.credential).discoverability
         let firstArrived = expectation(description: "explicit Everyone parked")

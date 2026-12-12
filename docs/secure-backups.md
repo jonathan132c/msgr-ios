@@ -382,3 +382,20 @@ store copies, replays producer- and consumer-side breaks and rehearses publish /
 `docs/evidence/msgr-9-6-ios/contract-receipts.json`, pinned by `BackupRestoreContractReceiptsTests`. A restore on a
 physical device against the deployed server is the manual procedure in docs/manual-tests.md (MSGR-9.6-IOS); no local
 test claims it.
+
+## Linked devices (MSGR-32.15-IOS)
+
+A linked iPad never holds backup keys and never sets up, copies, prints, restores or turns off a backup: only the phone
+does. `SettingsRowBuilder.secureBackupsSurface(in:)` decides, from the account mode alone (never the size class), what
+the Secure backups row opens. On a linked device the Privacy row reads "Managed on your phone" and opens
+`LinkedBackupStatusScreen`: one status card and "Secure backups and your recovery key are set up and managed on your
+phone. This iPad can't change them." Its model (`LinkedBackupStatusModel`) is built from a `PhoneBackupStatus` and holds
+no enroller, pasteboard, printer, runner or restorer, so the shell's `SecureBackupsFactory` — and with it a recovery key,
+setup or restore — is never built there. It shows no key, so it is not a `.recoveryKey` sensitive screen.
+
+The status is `.unknown` today and reads only "Managed on your phone": the phone's backup state is never sent to a linked
+device (docs/linked-account-state.md lists "backup state" under "Never an event", and every `/v1/backups` route except
+`PUT /auth` is signed with the backup key, which never leaves the phone). Showing the iPad's own stored `backup_state`
+would be wrong (it is always Off there); a real On / Off needs a new account-state kind across the server, Android and
+desktop. The phone, an iPhone Duo included at any width, keeps the whole flow above. Pinned by
+`LinkedBackupStatusModelTests`, `SettingsRowBuilderTests`, `LinkedSettingsWiringTests` and `LinkedSettingsSizeClassTests`.

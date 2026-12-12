@@ -118,6 +118,7 @@ final class LinkedDevicesViewRenderTests: XCTestCase {
     func testThePrivacyRowReadsTheDeviceCountFromGetDevices() async {
         let service = PrivacySettingsFixture.DeviceService()
         let privacy = PrivacySettingsModel(
+            accountMode: .phone,
             store: InMemoryPreferences(),
             registrationLock: RecordingRegistrationLock(),
             appLock: nil,
@@ -136,6 +137,7 @@ final class LinkedDevicesViewRenderTests: XCTestCase {
 
     func testTheLinkedDevicesScreenKeepsThePrivacyRowInStep() async {
         let privacy = PrivacySettingsModel(
+            accountMode: .phone,
             store: InMemoryPreferences(),
             registrationLock: RecordingRegistrationLock(),
             appLock: nil,

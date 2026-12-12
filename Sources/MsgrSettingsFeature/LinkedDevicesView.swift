@@ -37,6 +37,15 @@ public struct LinkedDevicesView: View {
     }
 
     public var body: some View {
+        if model.isThisDeviceScope {
+            // MSGR-32.15-IOS: a linked device sees only its own status (LinkedDevicesView+ThisDevice.swift).
+            LinkedDevicesThisDeviceView(model: model, onBack: onBack, now: now, calendar: calendar, locale: locale)
+        } else {
+            accountBody
+        }
+    }
+
+    private var accountBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             if let notice = model.notice {
@@ -132,29 +141,7 @@ public struct LinkedDevicesView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: LinkedDevicesStyle.headerGap) {
-                Button(action: onBack) {
-                    Image(systemName: "chevron.left")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: LinkedDevicesStyle.backIconSize, height: LinkedDevicesStyle.backIconSize)
-                        .foregroundStyle(LinkedDevicesStyle.headerForeground)
-                        .frame(width: LinkedDevicesStyle.minHitTarget, height: LinkedDevicesStyle.minHitTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(MsgrPressStyle())
-                .accessibilityLabel("Back to Privacy")
-                .accessibilityIdentifier("linked-devices-back")
-                Text(LinkedDevicesPresenter.title)
-                    .font(LinkedDevicesStyle.font(LinkedDevicesStyle.titleFace, LinkedDevicesStyle.titleSize))
-                    .tracking(LinkedDevicesStyle.titleTracking)
-                    .foregroundStyle(LinkedDevicesStyle.headerForeground)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("title-linked-devices")
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, LinkedDevicesStyle.headerInset)
-            .frame(minHeight: LinkedDevicesStyle.headerHeight)
+            LinkedDevicesHeaderBar(onBack: onBack)
             if model.hasLoaded {
                 Text(LinkedDevicesPresenter.countText(model.count))
                     .font(LinkedDevicesStyle.font(LinkedDevicesStyle.countFace, LinkedDevicesStyle.countSize))
@@ -177,52 +164,9 @@ public struct LinkedDevicesView: View {
             .accessibilityIdentifier("linked-devices-notice")
     }
 
-    /// "Try again" after a failed first load: the whole 44 pt pill is the tap area.
+    /// "Try again" after a failed first load (shared with the own-status screen).
     private var retryButton: some View {
-        Button {
-            Task { await model.load() }
-        } label: {
-            Text(LinkedDevicesPresenter.retryButton)
-                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.buttonFace, LinkedDevicesStyle.buttonSize))
-                .foregroundStyle(LinkedDevicesStyle.retryText)
-                .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget)
-                .msgrPressFill(
-                    LinkedDevicesStyle.retryFill,
-                    in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(MsgrPressStyle(paintsLabel: false))
-        .padding(.horizontal, LinkedDevicesStyle.screenPadding)
-        .padding(.top, LinkedDevicesStyle.sectionGap)
-        .accessibilityIdentifier("linked-devices-retry")
-    }
-
-    /// What the list area says when this phone is the account's only device.
-    private var emptyState: some View {
-        Text(LinkedDevicesPresenter.emptyText)
-            .font(LinkedDevicesStyle.font(LinkedDevicesStyle.emptyFace, LinkedDevicesStyle.emptySize))
-            .foregroundStyle(LinkedDevicesStyle.emptyForeground)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(LinkedDevicesStyle.screenPadding)
-            .accessibilityIdentifier("linked-devices-empty")
-    }
-
-    private var list: some View {
-        List {
-            ForEach(LinkedDevicesPresenter.rows(model.devices, now: now(), calendar: calendar, locale: locale)) { row in
-                SwipeableLinkedDeviceRow(
-                    row: row,
-                    revealedDeviceID: $revealedDeviceID,
-                    onUnlink: { model.requestUnlink(deviceId: row.id) }
-                )
-                .listRowBackground(LinkedDevicesStyle.rowBackground)
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .accessibilityIdentifier("linked-devices-list")
+        LinkedDevicesRetryButton(model: model)
     }
 
     private var footer: some View {
@@ -265,6 +209,36 @@ public struct LinkedDevicesView: View {
             .accessibilityIdentifier("linked-devices-link")
         }
         .padding(LinkedDevicesStyle.screenPadding)
+    }
+}
+
+/// The list area (moved out of the struct body to keep it within SwiftLint's type-body length).
+private extension LinkedDevicesView {
+    /// What the list area says when this phone is the account's only device.
+    var emptyState: some View {
+        Text(LinkedDevicesPresenter.emptyText)
+            .font(LinkedDevicesStyle.font(LinkedDevicesStyle.emptyFace, LinkedDevicesStyle.emptySize))
+            .foregroundStyle(LinkedDevicesStyle.emptyForeground)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(LinkedDevicesStyle.screenPadding)
+            .accessibilityIdentifier("linked-devices-empty")
+    }
+
+    var list: some View {
+        List {
+            ForEach(LinkedDevicesPresenter.rows(model.devices, now: now(), calendar: calendar, locale: locale)) { row in
+                SwipeableLinkedDeviceRow(
+                    row: row,
+                    revealedDeviceID: $revealedDeviceID,
+                    onUnlink: { model.requestUnlink(deviceId: row.id) }
+                )
+                .listRowBackground(LinkedDevicesStyle.rowBackground)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .accessibilityIdentifier("linked-devices-list")
     }
 }
 

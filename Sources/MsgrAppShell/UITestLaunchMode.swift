@@ -291,11 +291,11 @@
             switch arguments[index + 1] {
             case "empty":
                 return InMemoryKeychain()
-            case "registered", "locked-registered":
+            case "registered", "locked-registered", "registered-linked":
                 let keychain = InMemoryKeychain()
                 let credential = DeviceCredential(
                     aci: "00000000-0000-4000-8000-000000000001",
-                    deviceId: UITestInitialSync.deviceId(arguments), // 2 for a linked iPad (MSGR-32.13-IOS)
+                    deviceId: registeredDeviceId(keychainMode: arguments[index + 1], arguments: arguments),
                     password: "ui-test"
                 )
                 guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {

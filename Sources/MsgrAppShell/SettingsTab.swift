@@ -216,7 +216,11 @@ struct SettingsRouteScreen: View {
                 LinkedDevicesScreen(makeModel: makeLinkedDevices, onBack: pop)
             }
         case .secureBackups:
-            if let makeSecureBackups {
+            // MSGR-32.15-IOS: the account mode, through the builder, decides which screen exists. A linked device
+            // never reaches `makeSecureBackups`, so no recovery key, setup or restore is ever built there.
+            if let privacy, SettingsRowBuilder.secureBackupsSurface(in: privacy.accountMode) == .phoneStatusReadOnly {
+                LinkedBackupStatusScreen(onBack: pop)
+            } else if let makeSecureBackups {
                 SecureBackupsScreen(makeModel: makeSecureBackups, onBack: pop)
             }
         default:
@@ -381,7 +385,7 @@ enum SettingsRoute: Hashable {
     case secureBackups
 }
 
-private extension View {
+extension View {
     /// A pushed settings screen draws its own header: the system navigation and tab bars are hidden.
     func pushedEdgeToEdge() -> some View {
         self

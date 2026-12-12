@@ -12,7 +12,7 @@ final class PrivacySettingsModelTests: XCTestCase {
         lock: RecordingRegistrationLock = RecordingRegistrationLock(),
         appLock: AppLockController? = nil
     ) -> PrivacySettingsModel {
-        PrivacySettingsModel(store: store, registrationLock: lock, appLock: appLock)
+        PrivacySettingsModel(accountMode: .phone, store: store, registrationLock: lock, appLock: appLock)
     }
 
     func testStoriesSavesAndFailedSaveKeepsPreviousTabChoice() {
@@ -236,6 +236,7 @@ final class PrivacySettingsModelTests: XCTestCase {
             backupsOn: true
         )
         let model = PrivacySettingsModel(
+            accountMode: .phone,
             store: InMemoryPreferences(),
             registrationLock: RecordingRegistrationLock(),
             appLock: nil,
@@ -256,6 +257,7 @@ final class PrivacySettingsModelTests: XCTestCase {
         let store = SyncRecordingPreferences()
         let discoverability = RecordingDiscoverability()
         let model = PrivacySettingsModel(
+            accountMode: .phone,
             store: store,
             registrationLock: RecordingRegistrationLock(),
             appLock: nil,
@@ -276,6 +278,7 @@ final class PrivacySettingsModelTests: XCTestCase {
         let store = SyncRecordingPreferences()
         let discoverability = RecordingDiscoverability(failures: 1)
         let model = PrivacySettingsModel(
+            accountMode: .phone,
             store: store,
             registrationLock: RecordingRegistrationLock(),
             appLock: nil,
@@ -298,6 +301,7 @@ final class PrivacySettingsModelTests: XCTestCase {
     func testPickingTheSameValueStillInvokesTheCoordinator() async {
         let discoverability = RecordingDiscoverability()
         let model = PrivacySettingsModel(
+            accountMode: .phone,
             store: SyncRecordingPreferences(),
             registrationLock: RecordingRegistrationLock(),
             appLock: nil,

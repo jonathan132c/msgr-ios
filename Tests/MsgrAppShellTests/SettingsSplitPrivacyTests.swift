@@ -45,6 +45,7 @@ final class SettingsSplitPrivacyTests: XCTestCase {
 
     private func makeModel(store: RecordingPreferences) -> PrivacySettingsModel {
         PrivacySettingsModel(
+            accountMode: .phone,
             store: store,
             registrationLock: NoRegistrationLock(),
             appLock: nil,

@@ -49,6 +49,7 @@ final class BackupSetupWiringTests: XCTestCase {
 
     private func privacyModel() -> PrivacySettingsModel {
         PrivacySettingsModel(
+            accountMode: .phone,
             store: MemoryPreferences(),
             registrationLock: NoRegistrationLock(),
             appLock: nil,

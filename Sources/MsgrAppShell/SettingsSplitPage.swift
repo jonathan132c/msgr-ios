@@ -70,7 +70,10 @@ enum SettingsSplitPresenter {
     ) -> String {
         switch page {
         case .linkedDevices:
-            destinations.privacy?.account.linkedDevices.map { String($0.linked) } ?? ""
+            // MSGR-32.15-IOS: a linked device never shows the phone's device count.
+            destinations.privacy.map {
+                SettingsRowBuilder.linkedDevicesMeta(in: $0.accountMode, count: $0.account.linkedDevices?.linked)
+            } ?? ""
         case .appearance:
             SettingsAppearanceGroup.title(for: appearance?.choice ?? .default)
         case .secureBackups:

@@ -85,14 +85,44 @@ final class IPadSettingsSplitUITests: XCTestCase {
         XCTAssertFalse(element(in: app, "settings-split-list").exists)
     }
 
+    /// MSGR-32.15-IOS: a LINKED iPad (`registered-linked`: device 4, the fixture's "iPad") leaves account-level
+    /// controls to the phone: no registration lock row, Secure backups shows the phone's status read-only with no
+    /// setup action, and Linked devices shows this iPad's own status with no Link new device button.
+    @MainActor
+    func testLinkedIPadSettingsHidePhoneOnlyControls() throws {
+        let app = try Self.settingsApp(keychain: "registered-linked")
+        XCTAssertTrue(
+            element(in: app, "privacy-row-read-receipts").waitForExistence(timeout: UIWait.standard),
+            "Privacy shows no Read receipts row"
+        )
+        XCTAssertFalse(
+            element(in: app, "privacy-row-registration-lock").exists, "a linked iPad shows the registration lock"
+        )
+
+        element(in: app, "settings-split-row-secure-backups").tap()
+        let status = element(in: app, "linked-backup-status")
+        XCTAssertTrue(status.waitForExistence(timeout: UIWait.standard), "Secure backups shows no read-only status")
+        XCTAssertEqual(element(in: app, "linked-backup-status-value").label, "Managed on your phone")
+        XCTAssertFalse(element(in: app, "backup-setup-title").exists, "recovery-key setup opened on a linked iPad")
+        XCTAssertFalse(element(in: app, "backup-setup-copy").exists, "a recovery key is offered on a linked iPad")
+
+        element(in: app, "settings-split-row-linked-devices").tap()
+        XCTAssertTrue(
+            element(in: app, "linked-devices-this-device").waitForExistence(timeout: UIWait.standard),
+            "Linked devices shows no own status"
+        )
+        XCTAssertFalse(element(in: app, "linked-devices-link").exists, "a linked iPad offers Link new device")
+        XCTAssertFalse(element(in: app, "linked-devices-list").exists, "a linked iPad lists the phone's devices")
+    }
+
     /// The signed-in launch on an iPad destination (skipped before launching anywhere else), on the Settings split.
     @MainActor
-    private static func settingsApp() throws -> XCUIApplication {
+    private static func settingsApp(keychain: String = "registered") throws -> XCUIApplication {
         try XCTSkipUnless(
             UIDevice.current.userInterfaceIdiom == .pad,
             "the regular Settings split is asserted on the iPad pass only"
         )
-        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered"])
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", keychain])
         let settings = app.descendants(matching: .any).matching(identifier: "sidebar-settings").firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: UIWait.standard), "the sidebar never appeared")
         settings.tap()
