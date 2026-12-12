@@ -359,14 +359,10 @@ public final class LinkedDevicesModel {
         return TimeInterval(components.seconds) + TimeInterval(components.attoseconds) / 1e18
     }
 
-    /// In `.thisDevice` scope only this device's own entry is kept: a linked device never holds the phone's list.
+    /// In `.thisDevice` scope only this device's own entry is kept (`scoped`).
     private func apply(_ devices: [LinkedDeviceInfo]) {
         let previous = hasLoaded ? count : nil
-        if case let .thisDevice(id) = scope {
-            self.devices = devices.filter { $0.id == id }
-        } else {
-            self.devices = devices
-        }
+        self.devices = scoped(devices)
         hasLoaded = true
         if previous != count, !isThisDeviceScope {
             onCountChanged(count)

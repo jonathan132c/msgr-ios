@@ -26,8 +26,16 @@ extension LinkedDevicesModel {
         return false
     }
 
+    /// What a `GET /devices` answer leaves in `devices`: in `.thisDevice` scope only this device's own entry, so a
+    /// linked device never holds the phone's list; the whole answer otherwise.
+    func scoped(_ devices: [LinkedDeviceInfo]) -> [LinkedDeviceInfo] {
+        guard case let .thisDevice(id) = scope else { return devices }
+        return devices.filter { $0.id == id }
+    }
+
     /// This device's own entry in the loaded list, in `.thisDevice` scope; nil otherwise or before it is listed.
-    public var thisDevice: LinkedDeviceInfo? {
+    /// (Not `thisDevice`: that name is MSGR-32.8-IOS's "Unlink this iPad" seam.)
+    public var ownDevice: LinkedDeviceInfo? {
         guard case let .thisDevice(id) = scope else { return nil }
         return devices.first { $0.id == id }
     }
@@ -36,7 +44,7 @@ extension LinkedDevicesModel {
     /// load stays `.couldNotLoad`, never `.notListed`), `.notListed` when the load succeeded without this device.
     public var thisDeviceStatus: ThisDeviceStatus? {
         guard isThisDeviceScope, hasLoaded else { return nil }
-        guard let device = thisDevice else { return .notListed }
+        guard let device = ownDevice else { return .notListed }
         return .linked(
             name: LinkedDevicesPresenter.displayName(device),
             linkedAt: device.linkedAt,
@@ -46,7 +54,7 @@ extension LinkedDevicesModel {
 
     /// The own-status card's text lines (name, "Linked <date>", "Last active <relative>"), nil unless `.linked`.
     func thisDeviceRow(now: Date, calendar: Calendar, locale: Locale) -> LinkedDeviceRow? {
-        guard let device = thisDevice else { return nil }
+        guard let device = ownDevice else { return nil }
         return LinkedDevicesPresenter.row(device, now: now, calendar: calendar, locale: locale)
     }
 }

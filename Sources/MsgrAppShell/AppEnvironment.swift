@@ -278,12 +278,8 @@ struct AppEnvironment: Sendable {
                     linkedDevices: fixture.linkedDevices,
                     backupState: infoOn ? .on : fixture.backupState
                 )
-                var info: (any BackupInfoReading)?
-                var now: @Sendable () -> Date = { Date() }
-                if infoOn {
-                    info = PrivacySettingsFixture.BackupInfo()
-                    now = { PrivacySettingsFixture.now }
-                }
+                let info: (any BackupInfoReading)? = infoOn ? PrivacySettingsFixture.BackupInfo() : nil
+                let now: @Sendable () -> Date = { infoOn ? PrivacySettingsFixture.now : Date() }
                 return PrivacySettingsModel(
                     accountMode: mode,
                     store: preferences,
