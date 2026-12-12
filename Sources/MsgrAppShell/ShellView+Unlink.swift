@@ -47,6 +47,14 @@ extension ShellView {
         CallPresentation.current = nil
     }
 
+    /// Finishes a wipe an earlier run left (the launch found its marker) OFF the main thread, then lets the launch
+    /// route: the placeholder stays up meanwhile, and `retryLaunch` reads the launch state only once the erase is done.
+    func resumeUnlinkWipe() async {
+        guard resumingUnlinkWipe else { return }
+        await Task.detached { AppEnvironment.launch.resumePendingUnlinkWipe() }.value
+        resumingUnlinkWipe = false
+    }
+
     /// Hands the ONE `DeviceUnlink` the two things only this view can do — stop every service of the account, then show
     /// the link screen (`route` goes to `.needsRegistration`, whose entry on an iPad is the link screen). Called when
     /// the view first appears and when a registration installs a new coordinator.

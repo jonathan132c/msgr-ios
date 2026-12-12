@@ -86,6 +86,8 @@ public struct ShellView: View {
     /// MSGR-32.8-IOS: the ONE coordinator that erases a linked iPad (notice, rejection, confirmed unlink); nil on a
     /// launch with nothing to erase (no App Group container, a UI-test launch).
     @State var unlink: DeviceUnlink?
+    /// MSGR-32.8-IOS: an interrupted wipe is being finished off the main thread; the launch routes only after it.
+    @State var resumingUnlinkWipe = false
     @Environment(\.scenePhase) private var scenePhase
     var uiTestStoriesEnabled: Bool { // Privacy's Stories toggle (MSGR-23.3-IOS), for ShellView+UITest's probe.
         privacy?.preferences.stories ?? false
@@ -104,8 +106,11 @@ public struct ShellView: View {
             UITestOpenURLProbe.installIfUITestLaunch()
             UITestLaunchMode.installStaticOverrides()
         #endif
-        environment.resumePendingUnlinkWipe() // MSGR-32.8-IOS: an interrupted wipe finishes before anything routes.
-        let route = DeliveryHub.lifecycle.isForeground ? environment.launchState() : .unavailable
+        // MSGR-32.8-IOS: an interrupted wipe finishes before anything routes — off the main thread, in `.task`
+        // (`resumeUnlinkWipe`), behind a placeholder, so a large erase never blocks the first frame.
+        let resuming = environment.hasPendingUnlinkWipe
+        _resumingUnlinkWipe = State(initialValue: resuming)
+        let route = !resuming && DeliveryHub.lifecycle.isForeground ? environment.launchState() : .unavailable
         _route = State(initialValue: route)
         if case let .registered(credential) = route {
             environment.prepareProfiles(credential: credential)
@@ -145,6 +150,8 @@ public struct ShellView: View {
                     AppEnvironment.launch.forgetOnboardingSettled()
                     installRegistration(credential)
                 }
+            case .unavailable where resumingUnlinkWipe:
+                ProgressView().accessibilityIdentifier("launch-resuming-unlink")
             case .unavailable:
                 ContentUnavailableView {
                     Label("Unlock to open msgr", systemImage: "lock")
@@ -217,6 +224,7 @@ public struct ShellView: View {
             }
         }
         .task {
+            await resumeUnlinkWipe()
             wireUnlink()
             if scenePhase == .active {
                 DeliveryHub.lifecycle.active()
@@ -241,7 +249,7 @@ public struct ShellView: View {
 
     /// Retry only an unreadable launch, never replace a live account or interrupt registration.
     private func retryLaunch() {
-        guard route == .unavailable, scenePhase == .active else { return }
+        guard route == .unavailable, scenePhase == .active, !resumingUnlinkWipe else { return }
         DeliveryHub.lifecycle.active()
         let next = AppEnvironment.launch.launchState()
         if case let .registered(credential) = next {

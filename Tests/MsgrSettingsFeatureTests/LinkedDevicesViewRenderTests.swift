@@ -103,6 +103,16 @@ final class LinkedDevicesViewRenderTests: XCTestCase {
         XCTAssertTrue(pad.offersUnlinkThisDevice)
     }
 
+    /// While the confirmed unlink is in flight the footer shows a progress line (the disabled row looks the same).
+    func testAnUnlinkInFlightDrawsItsProgressLine() async throws {
+        let model = await makeModel(Array(PrivacySettingsFixture.devices.prefix(1)), thisDevice: NoopThisDevice())
+        let idle = try draw(model)
+
+        model.isUnlinkingThisDevice = true
+
+        XCTAssertNotEqual(try draw(model), idle, "the unlink in flight drew nothing")
+    }
+
     // MARK: - The Privacy row
 
     func testThePrivacyRowReadsTheDeviceCountFromGetDevices() async {

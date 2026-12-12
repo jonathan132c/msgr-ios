@@ -119,10 +119,11 @@ final class UnlinkRig {
         let launch = fixture.launchDatabase
         let unlink = DeviceUnlink(
             mode: mode, client: server.client, deviceId: deviceId,
+            beginWipe: { wipe.begin() },
             wipe: {
                 log.add("wipe")
                 launch.retire()
-                return wipe.run()
+                return wipe.erase()
             }
         )
         self.unlink = unlink

@@ -54,9 +54,20 @@ extension AppEnvironment {
         MsgrClient(baseURL: baseURL, credential: credential, credentialRejection: unlinkRelay.signal)
     }
 
-    /// MSGR-32.8-IOS: finishes a wipe an earlier run did not (the marker is there). Runs before the launch routes,
-    /// so an interrupted erase never leaves a half-wiped store behind a registered-looking launch. Never in a
-    /// UI-test launch.
+    /// MSGR-32.8-IOS: whether an earlier wipe was interrupted (its marker is there), so the launch must finish it
+    /// before it routes. A file-existence check only; never true in a UI-test launch.
+    var hasPendingUnlinkWipe: Bool {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return false
+            }
+        #endif
+        return DeviceWipe.live(keychain: keychain, preferences: preferences, profiles: profiles)?.isPending ?? false
+    }
+
+    /// MSGR-32.8-IOS: finishes a wipe an earlier run did not (the marker is there). The shell runs it off the main
+    /// thread before the launch routes (`ShellView.resumeUnlinkWipe`), so an interrupted erase never leaves a
+    /// half-wiped store behind a registered-looking launch. Never in a UI-test launch.
     func resumePendingUnlinkWipe() {
         #if DEBUG
             if UITestLaunchMode.isActive() {
@@ -85,10 +96,11 @@ extension AppEnvironment {
             mode: mode,
             client: MsgrClient(baseURL: baseURL, credential: credential),
             deviceId: credential.deviceId,
+            beginWipe: { wipe.begin() },
             wipe: {
                 // Every consumer has stopped by now (`stopServices`): drop the open handle, then erase.
                 launchDatabase.retire()
-                return wipe.run()
+                return wipe.erase()
             }
         )
         unlinkRelay.attach(unlink)
@@ -99,7 +111,13 @@ extension AppEnvironment {
 extension DeviceUnlink {
     /// The production coordinator over `client` (which must carry the device credential and NO rejection signal): the
     /// probe is `GET /v1/devices`, the confirmed unlink `DELETE /v1/devices/{deviceId}`.
-    convenience init(mode: AccountMode, client: MsgrClient, deviceId: Int, wipe: @escaping @Sendable () -> Bool) {
+    convenience init(
+        mode: AccountMode,
+        client: MsgrClient,
+        deviceId: Int,
+        beginWipe: @escaping @Sendable () -> Bool,
+        wipe: @escaping @Sendable () -> DeviceWipe.Result
+    ) {
         self.init(
             mode: mode,
             deviceId: deviceId,
@@ -119,6 +137,7 @@ extension DeviceUnlink {
                     return DeviceUnlink.remoteDelete(error)
                 }
             },
+            beginWipe: beginWipe,
             wipe: wipe
         )
     }

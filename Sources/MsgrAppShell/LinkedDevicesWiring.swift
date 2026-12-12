@@ -112,6 +112,7 @@ struct LiveThisDeviceUnlinking: ThisDeviceUnlinking {
     let unlink: DeviceUnlink
 
     func unlinkThisDevice() async throws(ThisDeviceUnlinkError) {
-        guard await unlink.confirmedUnlinkThisDevice() != .notUnlinked else { throw .failed }
+        let outcome = await unlink.confirmedUnlinkThisDevice()
+        guard outcome != .notUnlinked, outcome != .notErased else { throw .failed }
     }
 }

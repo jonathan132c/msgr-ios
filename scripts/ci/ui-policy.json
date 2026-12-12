@@ -543,7 +543,6 @@
     "scripts/ci/no-direct-launch.py",
     "scripts/ci/layout_idiom.py",
     "scripts/ci/ui-policy-ipad.json",
-    "scripts/ci/ui-policy.json",
     "scripts/check_built_plist.sh",
     "scripts/check_plist_orientations.sh",
     "scripts/log-volume-evidence.sh",

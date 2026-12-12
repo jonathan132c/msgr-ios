@@ -70,17 +70,39 @@ struct DeviceWipe: Sendable {
         FileManager.default.fileExists(atPath: markerURL.path)
     }
 
-    /// Erases everything. True only when every item and file is gone and the marker was removed.
-    @discardableResult
-    func run() -> Bool {
-        _ = FileManager.default.createFile(atPath: markerURL.path, contents: Data())
+    /// How an erase ended.
+    enum Result: Equatable, Sendable {
+        /// Every item and file is gone and the marker was removed.
+        case complete
+        /// The erase ran (the credential and `dbKey` went first) but something is left: the marker stays.
+        case incomplete
+        /// The marker could not be written, so NOTHING was deleted: the device still holds its account.
+        case notStarted
+    }
+
+    /// Erases everything. A marker that cannot be written aborts before anything is deleted (`.notStarted`): an erase
+    /// without it could not be resumed, while the untouched credential lets a later trigger start the wipe again.
+    func erase() -> Result {
+        guard begin() else { return .notStarted }
         var complete = eraseKeychain()
         complete = eraseFiles() && complete
         eraseCaches()
         if complete {
             complete = remove(markerURL)
         }
-        return complete
+        return complete ? .complete : .incomplete
+    }
+
+    /// Writes the durable marker (again, when it is already there); false when it cannot be written, so nothing may be
+    /// stopped or deleted. `DeviceUnlink` calls it before it stops any service.
+    func begin() -> Bool {
+        FileManager.default.createFile(atPath: markerURL.path, contents: Data())
+    }
+
+    /// `erase()`, answering only whether it is complete.
+    @discardableResult
+    func run() -> Bool {
+        erase() == .complete
     }
 
     /// Finishes a wipe an earlier run did not (the marker is there); true when none was pending or it completed now.
@@ -112,13 +134,26 @@ struct DeviceWipe: Sendable {
         urls.append(SharedContainer.attachmentsURL(in: root))
         urls.append(SharedContainer.deliveryLockURL(in: root))
         urls.append(CameraCaptureStore.directory(in: temporaryDirectory))
+        // The plaintext scratch (a picked file's copy, a voice recording) counts like every other file.
+        for name in [AttachmentScratch.outgoingName, AttachmentScratch.voiceName] {
+            urls.append(AttachmentScratch.directory(name, in: temporaryDirectory))
+        }
         var complete = true
         for url in urls {
             complete = remove(url) && complete
         }
-        AttachmentScratch.purge(in: temporaryDirectory)
-        BackupWorkDirectory.sweepAtLaunch(in: LiveBackupRunning.workDirectory(in: temporaryDirectory))
-        return complete
+        // The sweep skips everything while a backup or restore holds the ownership, so what it left is re-checked.
+        let backups = LiveBackupRunning.workDirectory(in: temporaryDirectory)
+        BackupWorkDirectory.sweepAtLaunch(in: backups)
+        return !holdsBackupRuns(backups) && complete
+    }
+
+    /// Whether a backup (`backup-*`) or restore (`restore-*`) run directory is still in `directory`.
+    private func holdsBackupRuns(_ directory: URL) -> Bool {
+        let entries = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil))
+        return (entries ?? []).contains { entry in
+            ["backup-", "restore-"].contains(where: entry.lastPathComponent.hasPrefix)
+        }
     }
 
     private func eraseCaches() {

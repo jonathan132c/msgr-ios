@@ -16,6 +16,9 @@ public extension LinkedDevicesPresenter {
     /// The confirmation's cancel action.
     static let unlinkThisDeviceCancel = "Cancel"
 
+    /// Shown beside a spinner while the confirmed unlink's server call and erase run.
+    static let unlinkingThisDeviceText = "Unlinking this iPad…"
+
     /// Shown when the server did not accept the unlink; nothing was erased.
     static let couldNotUnlinkThisDeviceText = "Couldn't unlink this iPad. Try again."
 }

@@ -80,6 +80,40 @@ final class UnlinkThisIPadTests: XCTestCase {
         }
     }
 
+    /// A wipe whose marker could not be written deleted nothing (the credential and dbKey are still there), so the
+    /// device must not show the link screen as if it were erased, must stay able to erase on a later trigger, and the
+    /// Settings seam must report the failure.
+    func testAWipeThatCouldNotStartShowsNoLinkScreenAndCanRunAgain() async throws {
+        let rig = try UnlinkRig()
+        rig.server.on(deleteRoute, RouteResponse(status: 204, body: Data()))
+        let marker = rig.fixture.root.appendingPathComponent(DeviceWipe.markerName)
+        // A directory where the marker file goes: `createFile` cannot write it.
+        try FileManager.default.createDirectory(at: marker, withIntermediateDirectories: false)
+        let model = LinkedDevicesModel(
+            listing: NoDevices(), linking: NoLinking(), thisDevice: LiveThisDeviceUnlinking(unlink: rig.unlink)
+        )
+
+        let confirmed = await model.confirmUnlinkThisDevice()
+
+        XCTAssertFalse(confirmed, "an erase that deleted nothing was reported as an unlink")
+        XCTAssertEqual(model.notice, .couldNotUnlinkThisDevice)
+        XCTAssertEqual(rig.presented, 0, "the link screen was shown over a device that still holds its account")
+        XCTAssertFalse(rig.unlink.isFinished, "a coordinator that erased nothing ignores every later trigger")
+        XCTAssertNotNil(try rig.fixture.keychain.get(.dbKey))
+        XCTAssertEqual(
+            rig.log.events, [],
+            "the marker is checked before anything stops: a device that keeps its account keeps its services"
+        )
+
+        try FileManager.default.removeItem(at: marker)
+        rig.server.on(deleteRoute, .json(404, "{}"))
+        let outcome = await rig.unlink.confirmedUnlinkThisDevice()
+
+        XCTAssertEqual(outcome, .unlinked, "the retry must run the erase again")
+        XCTAssertEqual(rig.presented, 1)
+        XCTAssertEqual(rig.fixture.survivors(), [])
+    }
+
     func testAPhoneNeverUnlinksItself() async throws {
         let rig = try UnlinkRig(mode: .phone, deviceId: 1)
 

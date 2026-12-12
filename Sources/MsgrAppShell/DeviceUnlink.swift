@@ -18,7 +18,8 @@ import MsgrAPI
 /// - The confirmed path asks the server FIRST (`DELETE /v1/devices/{id}`); 204, 401 and 404 mean nothing is left to
 ///   revoke remotely and the wipe follows, while a transport error, 5xx or 403 wipes NOTHING and the screen says so, so
 ///   the device never claims an unlink the server did not accept.
-/// - Every path ends the same way, in this order: `stopServices` (every consumer of the database stops), the ONE
+/// - Every path ends the same way, in this order: the wipe's durable marker (`beginWipe`; when it cannot be written
+///   nothing stops and nothing is erased), `stopServices` (every consumer of the database stops), the ONE
 ///   `DeviceWipe`, then `presentLinkScreen`. The wipe runs once: concurrent or repeated triggers join the one in
 ///   flight, and a wiped coordinator ignores every later trigger.
 /// - Nothing here logs, and nothing carries a key, id, path or status out of it.
@@ -48,6 +49,9 @@ final class DeviceUnlink {
         /// The erase ran, but something could not be deleted: the marker stays, so the next launch finishes it. The
         /// credential and the database key went first, so the device is unregistered and shows the link screen.
         case erasedIncompletely
+        /// The wipe's marker could not be written, so nothing was deleted: no link screen, and a later trigger (or a
+        /// retried "Unlink this iPad") erases again.
+        case notErased
         /// The server did not accept the confirmed unlink: nothing was erased.
         case notUnlinked
         /// Not a linked device, or already wiped: nothing happened.
@@ -58,7 +62,9 @@ final class DeviceUnlink {
     let deviceId: Int
     private let probe: @Sendable () async -> Probe
     private let deleteThisDevice: @Sendable () async -> RemoteDelete
-    private let wipe: @Sendable () -> Bool
+    /// Writes the wipe's durable marker (`DeviceWipe.begin`); false = the erase must not start.
+    private let beginWipe: @Sendable () -> Bool
+    private let wipe: @Sendable () -> DeviceWipe.Result
     /// Stops every consumer of the database (registered by the shell).
     var stopServices: (@MainActor () async -> Void)?
     /// Shows the link screen (registered by the shell); called once, after the last deletion.
@@ -74,12 +80,14 @@ final class DeviceUnlink {
         deviceId: Int,
         probe: @escaping @Sendable () async -> Probe,
         deleteThisDevice: @escaping @Sendable () async -> RemoteDelete,
-        wipe: @escaping @Sendable () -> Bool
+        beginWipe: @escaping @Sendable () -> Bool,
+        wipe: @escaping @Sendable () -> DeviceWipe.Result
     ) {
         self.mode = mode
         self.deviceId = deviceId
         self.probe = probe
         self.deleteThisDevice = deleteThisDevice
+        self.beginWipe = beginWipe
         self.wipe = wipe
     }
 
@@ -133,15 +141,32 @@ final class DeviceUnlink {
         return await task.value
     }
 
-    /// Stop the services, erase, then show the link screen: the same order for every trigger.
+    /// Write the marker, stop the services, erase (off the main actor), then show the link screen: the same order for
+    /// every trigger.
     private func performErase() async -> Outcome {
+        // The marker goes first: without it nothing is stopped, so a device that keeps its account keeps its delivery,
+        // its screens and its app lock, and the next trigger runs the erase again.
+        let beginWipe = beginWipe
+        guard await Task.detached(operation: { beginWipe() }).value else {
+            erasing = nil
+            return .notErased
+        }
         await stopServices?()
         NotificationRoute.shared.clear()
-        let complete = wipe()
+        // The Keychain deletes and the recursive file removal run off the main actor: a large attachment store must
+        // not freeze the UI. Only the link screen below is main-actor work.
+        let wipe = wipe
+        let result = await Task.detached { wipe() }.value
+        guard result != .notStarted else {
+            // The marker written above could not be rewritten, so nothing was deleted: no link screen, and the next
+            // trigger runs the erase again.
+            erasing = nil
+            return .notErased
+        }
         isFinished = true
         // The credential and the database key are the first things the wipe removes, so even an incomplete wipe (a
         // marker is left; the next launch finishes it) leaves this device unregistered: the link screen is right.
         presentLinkScreen?()
-        return complete ? .unlinked : .erasedIncompletely
+        return result == .complete ? .unlinked : .erasedIncompletely
     }
 }

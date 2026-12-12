@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 @testable import MsgrAppShell
+import MsgrConversationFeature
 import MsgrDesign
 import MsgrProtocol
 import MsgrSecurity
@@ -99,6 +100,60 @@ final class DeviceWipeTests: XCTestCase {
         XCTAssertTrue(wipe.resumeIfPending())
 
         XCTAssertEqual(fixture.survivors(), [])
+        XCTAssertFalse(wipe.isPending)
+    }
+
+    /// Without its marker an interrupted erase could never resume, so a marker that cannot be written deletes nothing.
+    func testAMarkerThatCannotBeWrittenAbortsBeforeAnythingIsDeleted() throws {
+        let fixture = try UnlinkFixture()
+        let wipe = fixture.makeWipe()
+        // A directory where the marker file goes: `createFile` cannot write it.
+        try FileManager.default.createDirectory(at: wipe.markerURL, withIntermediateDirectories: false)
+
+        XCTAssertFalse(wipe.run(), "an erase without its marker reported complete")
+
+        XCTAssertEqual(fixture.keychain.deletes, [], "something was deleted without a marker")
+        XCTAssertNotNil(try fixture.keychain.get(.deviceCredential))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.databaseURL.path))
+    }
+
+    /// The plaintext scratch (a picked file's copy, a voice recording) is erased with everything else.
+    func testThePlaintextScratchIsErased() throws {
+        let fixture = try UnlinkFixture()
+        let scratch = [AttachmentScratch.outgoingName, AttachmentScratch.voiceName].map {
+            AttachmentScratch.directory($0, in: fixture.temporary)
+        }
+        for directory in scratch {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data("plaintext".utf8).write(to: directory.appendingPathComponent("file"))
+        }
+
+        XCTAssertTrue(fixture.makeWipe().run())
+
+        for directory in scratch {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path), directory.lastPathComponent)
+        }
+    }
+
+    /// A backup / restore run directory the sweep could not delete (a live run holds the ownership, or the delete
+    /// failed) keeps the marker, so the next launch finishes the erase.
+    func testABackupRunThatSurvivesKeepsTheMarker() throws {
+        let fixture = try UnlinkFixture()
+        let backups = LiveBackupRunning.workDirectory(in: fixture.temporary)
+        let run = backups.appendingPathComponent("restore-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: run, withIntermediateDirectories: true)
+        try Data("staged lines".utf8).write(to: run.appendingPathComponent("lines"))
+        // A read-only work directory: the sweep's delete of the run directory fails.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: backups.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: backups.path) }
+        let wipe = fixture.makeWipe()
+
+        XCTAssertFalse(wipe.run(), "staged restore lines survived a wipe that reported complete")
+        XCTAssertTrue(wipe.isPending)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: backups.path)
+        XCTAssertTrue(wipe.resumeIfPending())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: run.path))
         XCTAssertFalse(wipe.isPending)
     }
 
