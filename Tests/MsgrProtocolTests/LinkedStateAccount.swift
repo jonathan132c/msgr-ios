@@ -27,7 +27,8 @@ struct LinkedStateAccount {
     static func make(
         in root: URL,
         clock: PreKeyClock = .system,
-        makeSnapshotId: @escaping @Sendable () -> String = { "5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e" }
+        makeSnapshotId: @escaping @Sendable () -> String = { "5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e" },
+        linkedPutResponses: [RouteResponse] = [ProtocolFixture.accepted]
     ) async throws -> LinkedStateAccount {
         let phone = try MessagingFixture.party("phone", in: root)
         let linked = try MessagingFixture.party(
@@ -42,7 +43,9 @@ struct LinkedStateAccount {
                 MessagingFixture.device(phoneUpload, deviceId: 1, registrationId: phone.registrationId),
             ])
         )
-        linked.server.on(linked.putMessages(to: phone.aci), ProtocolFixture.accepted)
+        for response in linkedPutResponses {
+            linked.server.on(linked.putMessages(to: phone.aci), response)
+        }
         try phone.server.on(
             "GET /v1/keys/\(phone.aci)/2",
             MessagingFixture.bundle(linkedUpload, [
@@ -61,6 +64,24 @@ struct LinkedStateAccount {
         await coordinator.observeOutcomes { outcomes.record($0) }
         await phone.processor.setSnapshotHandler(coordinator)
         return LinkedStateAccount(phone: phone, linked: linked, coordinator: coordinator, outcomes: outcomes)
+    }
+
+    /// MSGR-32.13-IOS: `make`, plus what the linked device's own `sendSnapshotRequest` needs — the phone's device-1
+    /// bundle at the per-device route (a linked device cannot list devices) and the phone's roster answer.
+    static func makeAskingForState(
+        in root: URL,
+        linkedPutResponses: [RouteResponse] = [ProtocolFixture.accepted]
+    ) async throws -> LinkedStateAccount {
+        let account = try await make(in: root, linkedPutResponses: linkedPutResponses)
+        account.phone.server.on(getDevices, devices([1, 2]))
+        let upload = try await MessagingFixture.publish(account.phone)
+        try account.linked.server.on(
+            "GET /v1/keys/\(account.phone.aci)/1",
+            MessagingFixture.bundle(upload, [
+                MessagingFixture.device(upload, deviceId: 1, registrationId: account.phone.registrationId),
+            ])
+        )
+        return account
     }
 
     /// Device 2 encrypts a `snapshotRequest` to the phone (envelope type `sync` unless `envelopeType` says otherwise)

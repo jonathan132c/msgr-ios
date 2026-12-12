@@ -51,6 +51,8 @@ struct AppEnvironment: Sendable {
     let attachmentTransport: any AttachmentObjectTransport
     /// An injected backup API for a verifying DEBUG fixture; production constructs its unauthenticated client.
     var backupAPI: MsgrClient?
+    /// An injected relay client for a linked device's snapshot request (MSGR-32.13-IOS tests); production builds it.
+    var snapshotRequestClient: MsgrClient?
     /// The sender's Generate preview fetch (MSGR-5.13-IOS): ONE `LinkPreviewFetcher` (its own ephemeral session, never
     /// the relay client) shared by every conversation screen's `LiveConversationMessaging`. A `var` only so wiring
     /// tests can inject a counting fake through this production path; a UI-test launch never reaches it.

@@ -8,6 +8,16 @@ import MsgrStorage
     import UIKit
 #endif
 
+/// The after-commit hand-offs the delivery stack's `EnvelopeProcessor` is built with.
+struct ProcessorHandoffs {
+    /// The phone's linked-state producer (MSGR-7.4-IOS).
+    let snapshot: LinkedStateSnapshotCoordinator
+    /// The group-disband confirmation (MSGR-33.15-IOS).
+    let disband: GroupWiper
+    /// A linked device's initial-state importer (MSGR-32.13-IOS); nil on the phone.
+    let importer: (any SnapshotChunkHandling)?
+}
+
 extension AppEnvironment {
     /// Live delivery for the registered `credential` (MSGR-4.7-IOS), or nil in a DEBUG UI-test launch (no network,
     /// no socket, no push). There is ONE per process (`DeliveryHub.current`): a second call returns it, now handing
@@ -111,7 +121,10 @@ extension AppEnvironment {
         )
         let processor = makeProcessor(
             store: store, messages: messages, sender: sender, credential: credential,
-            handlers: (snapshots, wiper)
+            handlers: ProcessorHandoffs(
+                snapshot: snapshots, disband: wiper,
+                importer: makeSnapshotChunkHandler(credential: credential, database: database)
+            )
         )
         let request = try client.webSocketRequest()
         let coordinator = DeliveryCoordinator(
@@ -149,7 +162,7 @@ extension AppEnvironment {
         messages: MessageStore,
         sender: MessageSender,
         credential: DeviceCredential,
-        handlers: (snapshot: LinkedStateSnapshotCoordinator, disband: GroupWiper)
+        handlers: ProcessorHandoffs
     ) -> EnvelopeProcessor {
         EnvelopeProcessor(
             store: store,
@@ -168,6 +181,8 @@ extension AppEnvironment {
             typing: typing,
             // MSGR-33.15-IOS: a recorded groupDisband goes to the ONE wiper for its GET /groups/{id} confirmation.
             disbandHandler: handlers.disband,
+            // MSGR-32.13-IOS: on a linked device (never the phone) the primary's chunks feed the importer.
+            snapshotChunkHandler: handlers.importer,
             onStoryDiscard: StoryDiscardReporter.report
         )
     }

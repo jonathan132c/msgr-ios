@@ -62,7 +62,8 @@ import SwiftUI
 /// Re-register screen and the app lock, before anything else (`OnboardingGate`, built in both construction paths).
 /// A username already set, or a completed onboarding, goes straight to the tabs.
 public struct ShellView: View {
-    // The account's services are internal (not private) so ShellView+Unlink.swift can stop and drop them.
+    // The account's services are internal (not private) so ShellView+Unlink.swift can stop and drop them and
+    // ShellView+Factories.swift can read them.
     @State var route: LaunchState
     @State var preKeySetup: PreKeySetupModel?
     @State var chatList: ChatListModel?
@@ -75,13 +76,15 @@ public struct ShellView: View {
     @State var foregroundStarted = false
     @State private var registrationInstallation = RegistrationInstallation()
     /// An invite link being joined (MSGR-6.3-IOS), shown as a banner over the tabs.
-    @State private var groupJoin: GroupJoinState?
+    @State var groupJoin: GroupJoinState?
     /// The active-call presentation (MSGR-8.3-IOS): the call screen over the tabs while a call is up.
     @State var calls: CallPresentation?
     /// The Calls tab's call history (MSGR-8.8-IOS).
     @State var callHistory: CallHistoryModel?
     /// The onboarding gate (MSGR-4.19-IOS): while it blocks, onboarding shows instead of the tabs.
     @State var onboarding: OnboardingGate?
+    /// A linked device's wait for the phone's initial state (MSGR-32.13-IOS); nil on the primary.
+    @State var initialSync: InitialSyncModel?
     @State var shell = ShellState() // MSGR-32.1-IOS: the ONE navigation state both layouts share.
     /// MSGR-32.8-IOS: the ONE coordinator that erases a linked iPad (notice, rejection, confirmed unlink); nil on a
     /// launch with nothing to erase (no App Group container, a UI-test launch).
@@ -127,6 +130,7 @@ public struct ShellView: View {
             _appLock = State(initialValue: lock)
             let privacy = environment.makePrivacySettings(credential: credential, appLock: lock)
             _privacy = State(initialValue: privacy)
+            _initialSync = State(initialValue: environment.makeInitialSync(credential: credential, privacy: privacy))
             _onboarding = State(initialValue: environment.makeOnboarding(credential: credential, privacy: privacy))
             environment.reconcileBlocks(credential: credential)
             environment.refreshHDDefault(credential: credential)
@@ -193,6 +197,7 @@ public struct ShellView: View {
                         delivery: delivery, calls: calls, requiresAuthentication: appLock?.requiresAuthentication
                     ))
                     .callPresentation(calls)
+                    .modifier(InitialSyncHost(model: initialSync)) // MSGR-32.13-IOS: over the split view.
                     .task { await calls?.start() }
                 }
             }
@@ -214,6 +219,7 @@ public struct ShellView: View {
                 }
                 expiryJob?.deactivate()
                 storyExpiryJob?.deactivate()
+                initialSync?.stop()
             default:
                 break
             }
@@ -286,6 +292,7 @@ public struct ShellView: View {
         appLock = lock
         let settings = environment.makePrivacySettings(credential: credential, appLock: lock)
         privacy = settings
+        initialSync = environment.makeInitialSync(credential: credential, privacy: settings)
         onboarding = environment.makeOnboarding(credential: credential, privacy: settings)
         environment.reconcileBlocks(credential: credential)
         environment.refreshHDDefault(credential: credential)
@@ -311,82 +318,7 @@ public struct ShellView: View {
             { delivery?.foreground() },
             { expiryJob?.activate() },
             { storyExpiryJob?.activate() },
+            { initialSync?.resume() }, // MSGR-32.13-IOS: ask the phone for its state (no-op once imported).
         ])
-    }
-}
-
-/// The registered screens' factories, kept outside the struct body so it stays within SwiftLint's type_body_length.
-extension ShellView {
-    /// Invite links (MSGR-6.3-IOS): `<base>/g/<linkId>` joins the group (`POST /groups/join/{linkId}`) for the
-    /// registered credential; a pending answer shows "Waiting for an admin to approve". Other URLs are ignored.
-    private func openInviteLink(_ url: URL) {
-        let environment = AppEnvironment.launch
-        guard case let .registered(credential) = route,
-              let linkId = GroupInviteLink.linkId(from: url, base: environment.baseURL)
-        else { return }
-        groupJoin = .joining
-        Task {
-            groupJoin = await environment.joinGroup(linkId: linkId, credential: credential)
-        }
-    }
-
-    /// The Username screen (MSGR-4.9-IOS) for the registered credential, tied to the Privacy screen's model so its
-    /// Username row follows; nil before registration.
-    private var usernameFactory: UsernameFactory? {
-        guard case let .registered(credential) = route, let privacy else { return nil }
-        return {
-            AppEnvironment.launch.makeUsername(credential: credential, privacy: privacy)
-        }
-    }
-
-    /// The Profile screen (MSGR-2.9-IOS) for the registered credential; nil before registration.
-    private var profileFactory: ProfileFactory? {
-        guard case let .registered(credential) = route else { return nil }
-        return { AppEnvironment.launch.makeProfile(credential: credential) }
-    }
-
-    /// The Notifications screen (MSGR-2.9-IOS); nil before registration.
-    private var notificationsFactory: NotificationsFactory? {
-        guard case .registered = route else { return nil }
-        return { AppEnvironment.launch.makeNotificationSetup() }
-    }
-
-    /// The Linked devices screen (MSGR-7.3-IOS) for the registered credential, tied to the Privacy screen's model so
-    /// its Linked devices row follows the count; nil before registration.
-    private var linkedDevicesFactory: LinkedDevicesFactory? {
-        guard case let .registered(credential) = route, let privacy else { return nil }
-        // MSGR-32.8-IOS: "Unlink this iPad" exists only in linked-device mode (`SettingsRowGate`), never by width.
-        let thisDevice: (any ThisDeviceUnlinking)? = SettingsRowGate.showsUnlinkThisDevice(for: AccountMode.current)
-            ? unlink.map { LiveThisDeviceUnlinking(unlink: $0) } : nil
-        return {
-            AppEnvironment.launch.makeLinkedDevices(credential: credential, privacy: privacy, thisDevice: thisDevice)
-        }
-    }
-
-    /// Secure-backup setup (MSGR-9.3-IOS), tied to the Privacy screen's model so its Secure backups row follows; nil
-    /// before registration. Enrollment and Back up now carry no device credential (a backup belongs to the recovery
-    /// key); the account's aci only names this device's own messages inside the encrypted archive (MSGR-9.4-IOS).
-    private var secureBackupsFactory: SecureBackupsFactory? {
-        guard case let .registered(credential) = route, let privacy else { return nil }
-        return {
-            AppEnvironment.launch.makeBackupSetup(privacy: privacy, localAci: credential.aci, credential: credential)
-        }
-    }
-
-    private var destinations: ShellDestinations { // MSGR-32.1-IOS: one set of destinations for both layouts.
-        ShellDestinations(
-            chatList: chatList, makeConversation: conversationFactory, privacy: privacy, makeUsername: usernameFactory,
-            makeProfile: profileFactory, makeNotifications: notificationsFactory,
-            makeLinkedDevices: linkedDevicesFactory, makeSecureBackups: secureBackupsFactory, callHistory: callHistory,
-            stories: stories, cameraQR: route.cameraQR(chatList, linkedDevicesFactory, conversationFactory)
-        )
-    }
-
-    /// The conversation screens for the registered credential (MSGR-4.6-IOS), or nil before registration.
-    private var conversationFactory: ConversationFactory? {
-        guard case let .registered(credential) = route else { return nil }
-        return { conversationID in
-            AppEnvironment.launch.makeConversation(conversationID: conversationID, credential: credential)
-        }
     }
 }
