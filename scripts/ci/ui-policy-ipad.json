@@ -10,6 +10,7 @@
   "smoke": [
     "MsgrUITests/IPadShellUITests",
     "MsgrUITests/IPadLinkUITests",
+    "MsgrUITests/IPadInitialSyncUITests",
     "MsgrUITests/IPadChatSelectionUITests",
     "MsgrUITests/IPadSettingsSplitUITests",
     "MsgrUITests/IPadCallUITests"
@@ -25,16 +26,23 @@
         "project.yml",
         "UITests/MsgrUITests/IPadShellUITests.swift",
         "UITests/MsgrUITests/IPadLinkUITests.swift",
+        "UITests/MsgrUITests/IPadInitialSyncUITests.swift",
         "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
         "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
         "UITests/MsgrUITests/IPadCallUITests.swift",
         "UITests/MsgrUITests/MsgrLaunch.swift",
         "UITests/MsgrUITests/UIWait.swift",
+        "Sources/MsgrProtocol/Linked*",
+        "Sources/MsgrProtocol/MessageSender+Snapshot*",
+        "Sources/MsgrProtocol/EnvelopeProcessor+Snapshot.swift",
+        "Sources/MsgrStorage/LinkedStateImportStore.swift",
+        "Sources/MsgrSettingsFeature/PrivacySettingsModel+Reload.swift",
         "scripts/ci/ui-policy-ipad.json"
       ],
       "tests": [
         "MsgrUITests/IPadShellUITests",
         "MsgrUITests/IPadLinkUITests",
+        "MsgrUITests/IPadInitialSyncUITests",
         "MsgrUITests/IPadChatSelectionUITests",
         "MsgrUITests/IPadSettingsSplitUITests",
         "MsgrUITests/IPadCallUITests"
@@ -49,6 +57,7 @@
     "project.yml",
     "UITests/MsgrUITests/IPadShellUITests.swift",
     "UITests/MsgrUITests/IPadLinkUITests.swift",
+    "UITests/MsgrUITests/IPadInitialSyncUITests.swift",
     "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
     "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
     "UITests/MsgrUITests/IPadCallUITests.swift",

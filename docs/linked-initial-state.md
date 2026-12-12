@@ -87,10 +87,13 @@ title ABSENT (`LinkedStateInventoryStore`); a title the profile name or username
   sent at all. 32 KiB keeps every envelope far under the relay's 256 KiB content cap.
 - Every chunk of one response carries the same `snapshotId` (lowercase UUID) and `timestamp` (the response time, ms).
   Every response — including the answer to a re-request — gets a FRESH `snapshotId`.
-- Consumer algorithm (implemented test-side by `Tests/MsgrProtocolTests/LinkedStateReassembler.swift`):
+- Consumer algorithm (implemented in production by `Sources/MsgrProtocol/LinkedStateReassembly.swift`, MSGR-32.13-IOS;
+  `Tests/MsgrProtocolTests/LinkedStateReassembler.swift` stays the independent test-side copy the 7.4 producer proofs
+  use):
   1. Ignore a chunk of a response already completed or superseded (replay-safe).
   2. Order responses by (`timestamp`, `snapshotId`): a chunk of a NEWER response drops the older partial one; a chunk
-     of an older response is ignored.
+     of an older response is ignored, also after the newer one completed (nothing at or below the newest completed
+     response is assembled).
   3. Ignore a chunk whose `total` differs from its response's first chunk, and a repeated `index`.
   4. The response completes exactly when indices `0 … total-1` are all present: concatenate in index order, decode.
      Bytes that are not a v1 document with unique merge keys apply NOTHING.
@@ -105,6 +108,57 @@ title ABSENT (`LinkedStateInventoryStore`); a title the profile name or username
   arrives while that device's response is still being sent is dropped (`Refusal.alreadyResponding`), and the
   running response is the answer. A consumer whose response did not complete re-requests once it stops receiving
   chunks.
+
+## Consumer (MSGR-32.13-IOS, the linked iPad)
+
+An iPad is always a linked device (device id >= 2); it is the consumer, the phone the producer. Nothing here changes
+the producer's bytes.
+
+- **Request.** When the shell installs a linked registration, `InitialSyncModel.resume()` reads the store's completion
+  marker and, while it is absent, sends ONE `snapshotRequest` (`MessageSender.sendSnapshotRequest`): the padded
+  document in a single own-aci `sync` batch addressed to device 1, the padded `{"v":1}` filler to every other own
+  device the relay names. A linked device cannot `GET /devices` (primary only), so the other devices are learned from
+  the relay's one 409 (`missingDevices` added, `extraDevices` dropped), with exactly one corrected retry (a 410 archives
+  the stale sessions and retries once too). A relay that no longer lists device 1 ends with `.noDevices`.
+- **Primary-only.** `EnvelopeProcessor` hands a `snapshotChunk` to `snapshotChunkHandler` ONLY from an own-aci,
+  own-identity `sync` envelope whose relay-stamped source device is 1, on a device that is not 1. Any other source
+  (another linked device), the phone itself, or a non-`sync` envelope records the chunk only (an Unsupported row for a
+  non-`sync` one). The shell installs the importer only for a credential with device id >= 2.
+- **Import.** `LinkedStateReassembly` (the algorithm above, in memory, never a file) -> `LinkedInitialStateDecoder`
+  (strict against `contracts/schemas/linked-initial-state-v1.json`: a closed key set at every level, no `null`, enums,
+  `v` 1, lowercase-UUID acis, 32-byte keys, non-negative timers, kind-consistent conversations, unique merge keys; a
+  refusal is payload-free) -> `LinkedStateImportStore.importInitialState`, ONE write transaction:
+  - contacts: discovery hashes by hash, the profile key (so the name and avatar are fetched later with it) and the
+    username;
+  - groups: saved confirmed and with their keys; a placeholder an earlier envelope seeded is upgraded in place;
+  - conversations merge by id; a direct one first onto the existing conversation with that `recipient_aci`; Note to
+    Self onto `note-to-self`; pinned, blocked, timer and request state are written; a title absent from the snapshot
+    stays absent and never replaces a known one;
+  - settings: the four account-wide privacy toggles through the MSGR-7.5-IOS last-writer-wins version (`privacy`,
+    stamped with the snapshot's `timestamp`, so a newer account-state change already received is kept and this device
+    never echoes them back); the number visibility, "find by number" (stored as already confirmed, so no
+    `PUT /accounts/discoverability` follows) and the username. App lock, Block screenshots, message previews, in-app
+    sounds and every other per-device setting are never touched;
+  - the completion marker (`account_state_versions` key `initial-state`, value the `snapshotId`) in the same
+    transaction. Any failure rolls back everything, marker included.
+- **Failure classes** stay distinct: a chunk that never arrives leaves the response incomplete and writes nothing
+  (the request timer re-asks); a tampered ciphertext fails Signal decryption, is recorded and acked, and the importer
+  never sees it; a complete response that does not decode is refused (`InitialStateProgress.rejected`), applies
+  nothing and writes no marker.
+- **Overlay and retry.** "Syncing with your phone" covers the whole adaptive root (the split view included) from the
+  first frame of a device without the marker until the importer publishes `.completed`; the request, partial
+  responses and a refused response never dismiss it. With no chunk for 60 s the request is sent again, the delay
+  doubling to a 1 h cap, at most 8 unanswered expiries (a chunk resets both; msgr-desktop's `src/main/sync.ts` does the
+  same). Backgrounding or re-registering stops the timer and sends nothing; the next foreground re-arms it for what
+  is left of the current delay since the last request or chunk, keeping the backoff (it never re-sends at once), unless
+  the marker exists. After the 8th unanswered expiry the overlay stays up but says the phone has not answered and
+  offers Try again (`initial-sync-retry`, `InitialSyncModel.retry()`: a fresh cycle); a chunk also clears that state.
+  With the phone offline the overlay therefore stays up, by design.
+- **Pinned by** LinkedInitialStateDecoderTests, LinkedStateImporterOrderTests, LinkedStateImportStoreTests,
+  LinkedStateImportFlowTests, MessageSenderSnapshotRequestTests, LinkedStateImportPrivacyTests, InitialSyncModelTests,
+  InitialSyncWiringTests, InitialSyncPresenterTests, UITestInitialSyncTests, IPadInitialSyncUITests and
+  LinkedStateContractReceiptsTests (contracts/msgr-32-4-ios.yaml, `scripts/linked_state_contract_receipts.py`);
+  `scripts/initial-sync-red-proof.sh` writes the pre-fix red proof (docs/evidence/msgr-32-13-ios/red-proof.json).
 
 ## Vectors
 
