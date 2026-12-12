@@ -180,6 +180,7 @@ extension MessageStore {
             WHERE r.message_id = ? AND r.sender_aci = ? AND r.reacted_at = ?
                 AND m.direction = 'outgoing' AND m.kind = 'text'
                 AND c.kind = 'direct' AND c.recipient_aci = r.sender_aci AND c.blocked = 0
+                AND NOT \(screenshotLockedSQL)
             """,
             arguments: [notice.messageID, notice.reactorAci, notice.reactedAt]
         ) else { return nil }

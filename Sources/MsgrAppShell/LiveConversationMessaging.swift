@@ -120,6 +120,11 @@ actor LiveConversationMessaging: ConversationMessaging {
     }
 
     func conversationOpened(conversationID: String) async {
+        // MSGR-33.10-IOS: a member learns an admin's screenshot-requirement change (a group has no push for it) when
+        // the conversation opens; best effort (offline keeps the stored flag).
+        if let parts = try? resolve(), let group = try? parts.groups.group(conversationID: conversationID) {
+            _ = try? await parts.manager.refresh(groupID: group.id)
+        }
         guard let refresher = try? profiles?.parts(for: credential).refresher else { return }
         await refresher.refresh(conversationID: conversationID, ifOlderThan: ProfileHub.staleAfter)
     }

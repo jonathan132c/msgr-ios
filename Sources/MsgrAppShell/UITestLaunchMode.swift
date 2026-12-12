@@ -365,6 +365,8 @@
             case .artboard, .artboardNoRequest, .empty, .folders, .group:
                 break
             }
+            // MSGR-33.10-IOS: `-msgr-ui-test-screenshot-lock direct|group` locks the chat seeded above.
+            try seedScreenshotLock(into: database, arguments: ProcessInfo.processInfo.arguments)
         }
 
         /// The `conversation-attachments` fixture's files: a view-once photo and a voice message, sealed into

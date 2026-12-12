@@ -15,6 +15,10 @@ public enum NotificationPayload {
     public static let localMessageIDKey = "msgr.local-message-id"
     /// The generic body every notification shows unless a preview is allowed.
     public static let genericBody = "New message"
+    /// MSGR-33.10-IOS: a locked chat's notification names nobody — an EMPTY title (iOS then shows the app's name) —
+    /// and is grouped under ONE fixed thread that carries no conversation or person.
+    public static let lockedTitle = ""
+    public static let lockedThread = "msgr.locked"
     /// The title of a conversation without one (the app's `ConversationPresenter.name(nil)`; pinned equal by tests).
     public static let untitled = "Unknown"
 

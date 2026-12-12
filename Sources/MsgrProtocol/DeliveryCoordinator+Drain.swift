@@ -124,6 +124,9 @@ extension DeliveryCoordinator {
         // MSGR-33.15-IOS: a wiped group's envelope and a recorded disband write no row and owe no notification.
         case .droppedForWipedGroup, .groupDisbandRecorded:
             false
+        // MSGR-33.10-IOS: a screenshot policy writes no row and owes no notification either (announce-free).
+        case .screenshotPolicyApplied:
+            false
         case .storedText, .storedAttachment, .storedUnsupported, .storedUndecryptable, .storedDroppedContent:
             true
         case .editApplied, .pinApplied, .timerApplied, .accountStateApplied:

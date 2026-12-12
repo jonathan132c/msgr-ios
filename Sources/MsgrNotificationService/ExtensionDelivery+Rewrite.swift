@@ -29,6 +29,12 @@ extension ExtensionDelivery {
         preferences: PreferencesStore
     ) -> NotificationRewrite? {
         guard let newest = stored.last else { return nil }
+        // MSGR-33.10-IOS: a locked chat's message (its screenshot requirement applies while this device allows
+        // screenshots; an unreadable preference counts as locked) is announced as the content-free "New message" —
+        // BEFORE any preview, title or preference is read, so nothing of the chat can reach the content.
+        if messages.isScreenshotLocked(messageID: newest) {
+            return .locked(messageID: newest)
+        }
         let previews = Result { () throws(MsgrStorageError) in try preferences.readMessagePreviews() }
         let appLock = Result { () throws(MsgrStorageError) in try preferences.read().appLock }
         let previewsOn = try? previews.get()
@@ -37,7 +43,7 @@ extension ExtensionDelivery {
         var text: String?
         var lookupError: MsgrStorageError?
         if previewsOn == true, requiresAuthentication == false {
-            for id in stored.reversed() {
+            for id in stored.reversed() where !messages.isScreenshotLocked(messageID: id) {
                 do {
                     if let candidate = try messages.notificationPreview(messageID: id) {
                         chosen = id

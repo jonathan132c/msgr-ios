@@ -133,6 +133,8 @@ public actor GroupManager {
         }
         record.permissions = Self.permissions(response.permissions) ?? record.permissions
         record.inviteLinkApproval = response.inviteLinkApproval
+        // MSGR-33.10-IOS: a relay that does not return the flag yet (nil) leaves the stored value as it is.
+        record.blockScreenshotters = response.blockScreenshotters ?? record.blockScreenshotters
         record.membership = switch record.role(of: own) {
         case .pending: .pending
         case nil: .left

@@ -101,7 +101,7 @@ extension MessageStore {
         switch content {
         case let .sentText(peer, timestamp, _, _, _, _):
             try disbanded(db, peer: peer, at: timestamp)
-        case let .text(timestamp, _, _, _, _, _, _),
+        case let .text(timestamp, _, _, _, _, _, _, _),
              let .attachment(timestamp, _, _, _),
              let .timerUpdate(timestamp, _),
              let .unsupported(timestamp),

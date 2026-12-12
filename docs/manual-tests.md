@@ -2954,3 +2954,58 @@ audio and real video renderers (a flip re-creates the renderer views, so a one-f
 | Step 3: flips, duration / audio / camera uninterrupted | |
 | Step 4: Back to chat, bar, return, Leave call | |
 | Step 5: fold / unfold | |
+
+## MSGR-33.10-IOS — Require screenshot blocking, and the locked chat
+
+**Status: PENDING.** Live check of the screenshot requirement between two real devices (and, for a group, with
+MSGR-33.2-SERVER's `blockScreenshotters` on the relay). A blank field means not observed, never passed.
+
+What is automated: `ScreenshotPolicyVectorTests` (the doc's three vectors byte for byte), `ScreenshotPolicySendTests` /
+`ScreenshotPolicyReceiveTests` (one policy to the peer, one `sentSync` to the own other device, later texts carrying the
+field, newest-timestamp-per-direction, a text with the field relearning and one without never clearing),
+`GroupScreenshotFlagManagerTests` and `GroupScreenshotFlagWireTests` (the PATCH body, a 403, a relay that returns no
+field), `GroupInfoScreenshotPolicyTests` / `ContactProfileScreenshotPolicyTests` / `ConversationScreenshotLockTests` /
+`ChatRowScreenshotLockTests` (the switches, the lock's truth table, the row), `ScreenshotLockNotificationTests` (the
+extension's and the app's notification content) and `ScreenshotLockUITests` (the card, the row, "Turn on Block
+screenshots" unlocking, on the iPhone 15 simulator). What only a real run shows: the two devices exchanging the policy,
+the notification on a locked phone and the layout on an iPad and an iPhone Duo.
+
+**Actions**
+
+1. Do "MSGR-4.6-IOS — two-device text round trip" so devices **A** and **B** share a 1:1 chat. On **B**, open Settings ›
+   Privacy and turn **Block screenshots** OFF.
+2. On **A**: open the chat, tap the header, and turn on **Require screenshot blocking** (below Disappearing messages).
+   Send `after the switch` from A.
+3. On **B** (foreground, then again after locking the phone with the app in the background): look at the chat list row,
+   open the chat, and look at the notification of a new message from A.
+4. On **B**: in the locked chat tap **Turn on Block screenshots**.
+5. On **A**: turn the switch off. On **B** turn **Block screenshots** OFF again.
+6. Repeat 2–4 in a group: A (admin) turns **Require screenshot blocking** on in Group info's Permissions, B (a member)
+   opens Group info and then the chat. B's switch is disabled with "Only admins can change this".
+7. Open the locked chat on an iPad and on an iPhone Duo (both layouts).
+
+**Expected observation**
+
+- Step 2: B's chat list row keeps the name and avatar and reads **Locked: screenshots allowed** instead of the last
+  message. Opening it shows the header and a centred card **Screenshots are allowed on this device** with
+  "<A's name> only shares this chat with devices that block screenshots." and **Turn on Block screenshots**; no message
+  and no composer.
+- Step 3: the notification reads **New message** with no sender name and no text, and no notification at all appears for
+  the policy itself.
+- Step 4: Block screenshots turns on (Settings › Privacy reads On) and the messages and composer appear at once.
+- Step 5: the chat is unlocked on B for good; with the switch off on A and B's setting off, nothing is locked.
+- Step 6: the same card with "This group's admins only share it with devices that block screenshots."; in-chat search
+  and Mentions return nothing while locked.
+- Step 7: the card is centred under the header in both layouts.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) / server commit | |
+| Step 2: row text, card copy, no message or composer | |
+| Step 3: notification content on the locked phone | |
+| Step 4: unlock at once, Privacy reads On | |
+| Step 6: group copy, member's switch disabled | |
+| Step 7: iPad and iPhone Duo layouts | |

@@ -92,6 +92,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     /// The newest message's tick when this account sent it (MSGR-31.14-IOS); nil when it is incoming, a system row or
     /// there is none.
     public let outgoingTick: ChatListTick?
+    /// MSGR-33.10-IOS: the OTHER side's screenshot requirement applies here (the peer's in a 1:1 chat, the group's flag
+    /// in a group). While this device's Block screenshots is off the row is locked: it shows
+    /// "Locked: screenshots allowed" instead of a preview (the view combines this with the device preference).
+    public let screenshotRequirementApplies: Bool
 
     public init(
         id: String,
@@ -108,8 +112,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         avatar: Data? = nil,
         isMuted: Bool = false,
         isBlocked: Bool = false,
-        outgoingTick: ChatListTick? = nil
+        outgoingTick: ChatListTick? = nil,
+        screenshotRequirementApplies: Bool = false
     ) {
+        self.screenshotRequirementApplies = screenshotRequirementApplies
         self.outgoingTick = outgoingTick
         self.avatar = avatar
         self.isMuted = isMuted

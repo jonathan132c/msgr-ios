@@ -211,6 +211,15 @@ final class RecordingGroups: GroupManaging, @unchecked Sendable {
         try record("approval \(required) \(conversationID)")
     }
 
+    /// MSGR-33.10-IOS: held at `screenshotGate` (when set) so a test can watch the optimistic state, then recorded.
+    var screenshotGate: DisbandGate?
+
+    func setBlockScreenshotters(_ on: Bool, conversationID: String) async throws {
+        let gate = lock.withLock { screenshotGate }
+        await gate?.arrive()
+        try record("screenshot \(on) \(conversationID)") { $0.blockScreenshotters = on }
+    }
+
     func approve(memberID: String, conversationID: String) async throws {
         try record("approve \(memberID) \(conversationID)")
     }

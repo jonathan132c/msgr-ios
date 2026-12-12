@@ -15,6 +15,20 @@ public struct NotificationRewrite: Equatable, Sendable {
     public let messageID: String
     /// MSGR-4.32-IOS: the input that decided `preview` (recorded when the alert completes, never shown).
     public let reason: NotificationBodyReason
+    /// MSGR-33.10-IOS: the message's chat is locked on this device. The notification then carries NO title, no sender
+    /// and no text — only "New message" and the tap route — however the preview settings read.
+    public var isLocked = false
+
+    /// The content-free rewrite of a locked chat's message `messageID` (`MessageNotificationContent.applyLocked`).
+    static func locked(messageID: String) -> NotificationRewrite {
+        NotificationRewrite(
+            title: NotificationPayload.lockedTitle,
+            preview: nil,
+            messageID: messageID,
+            reason: NotificationBodyReason(.screenshotLocked),
+            isLocked: true
+        )
+    }
 }
 
 /// What one extension run decided for its push (MSGR-4.24/4.27-IOS): explicit outcomes, never one optional,

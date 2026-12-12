@@ -255,6 +255,9 @@ public actor EnvelopeProcessor {
         /// MSGR-33.15-IOS: an envelope of (or naming) a wiped group, or a `groupDisband` that is not from an active
         /// member of a held group; guid alone recorded, nothing recreated.
         case wipedGroup
+        /// MSGR-33.10-IOS: a `screenshotPolicy` (a peer's, or an own device's `sentSync` of one) applied in the
+        /// decrypting transaction; no row, announce-free (EnvelopeProcessor+ScreenshotPolicy.swift).
+        case screenshotPolicy
         /// A typing document (MSGR-22.4-IOS): `content` to apply (a 1:1 signal's conversation typing row; nil for a
         /// group signal, whose guid alone is recorded) and the chat list's map `update` (nil: no conversation).
         case typing(TypingUpdate?, content: IncomingContent?)
@@ -360,6 +363,8 @@ extension EnvelopeProcessor {
             return .handOff(handOff)
         case .wipedGroup:
             return .applied(.droppedForWipedGroup, timestamp: nil)
+        case .screenshotPolicy:
+            return .applied(.screenshotPolicyApplied, timestamp: nil)
         case let .typing(update, typingContent):
             let outcome = try applyTypingContent(
                 typingContent,
@@ -380,7 +385,7 @@ extension EnvelopeProcessor {
             context: context
         )
         let timestamp: Int64? = switch content {
-        case let .text(value, _, _, _, _, _, _), let .attachment(value, _, _, _): value
+        case let .text(value, _, _, _, _, _, _, _), let .attachment(value, _, _, _): value
         default: nil
         }
         return .applied(applied, timestamp: timestamp)

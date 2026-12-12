@@ -274,6 +274,16 @@
             try MessageStore(database: database.database()).setMuted(muted, conversationID: conversationID)
         }
 
+        /// MSGR-33.10-IOS: the local write the live path makes (no policy document is sent: a UI-test launch never
+        /// reaches a relay), so the contact profile's switch follows the store.
+        func setScreenshotRequirement(_ on: Bool, conversationID: String) async throws {
+            try MessageStore(database: database.database()).setOwnScreenshotRequirement(
+                conversationID: conversationID,
+                on: on,
+                timestamp: Int64(Date().timeIntervalSince1970 * 1000)
+            )
+        }
+
         /// MSGR-29.2-IOS: the same stripped write the live messaging performs. MSGR-29.3-IOS: throws once, writing
         /// nothing, when `-msgr-ui-test-chat-background-outcome fail` armed it.
         func setChatBackground(conversationID: String, photoURL: URL?) async throws {

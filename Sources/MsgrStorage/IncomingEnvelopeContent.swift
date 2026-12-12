@@ -24,6 +24,8 @@ struct IncomingText {
     var linkPreview: NewLinkPreview?
     /// The story of this account's the text replies to (MSGR-23.6-IOS), or nil.
     var story: InteractionTarget?
+    /// The text carried `blockScreenshotters: true` (MSGR-33.10-IOS): the sender's requirement is re-learned.
+    var blockScreenshotters = false
 }
 
 /// One incoming attachment message (MSGR-5.5-IOS) as `MessageStore.apply` stores it.

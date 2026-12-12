@@ -10,6 +10,8 @@ public struct GroupChange: Equatable, Sendable {
     public var timerSeconds: Int?
     public var permissions: GroupPermissions?
     public var inviteLinkApproval: Bool?
+    /// MSGR-33.10-IOS: the admin's screenshot requirement of the group (PATCH `blockScreenshotters`, admins only).
+    public var blockScreenshotters: Bool?
     /// New members (added as `member`).
     public var addMembers: [String]
     /// Members (or pending joiners — Reject) to take off the roster. Removing an active member rotates the key.
@@ -25,8 +27,10 @@ public struct GroupChange: Equatable, Sendable {
         inviteLinkApproval: Bool? = nil,
         addMembers: [String] = [],
         removeMembers: [String] = [],
-        approveMembers: [String] = []
+        approveMembers: [String] = [],
+        blockScreenshotters: Bool? = nil
     ) {
+        self.blockScreenshotters = blockScreenshotters
         self.name = name
         self.description = description
         self.timerSeconds = timerSeconds

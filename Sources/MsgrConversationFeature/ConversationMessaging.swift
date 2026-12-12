@@ -107,6 +107,14 @@ public protocol ConversationMessaging: Sendable {
     /// photo's metadata before it is stored. Local only — no request leaves the device. No default: an implementation
     /// that silently ignored it would leave the flow applying nothing.
     func setChatBackground(conversationID: String, photoURL: URL?) async throws
+
+    // MARK: MSGR-33.10-IOS
+
+    /// The contact profile's Require screenshot blocking: stores this account's requirement of the peer, tells the
+    /// peer's devices (a `screenshotPolicy` document) and this account's other devices (its `sentSync`). Throws when
+    /// the send failed; the local change is kept (every later text carries it again). No default: an implementation
+    /// that silently ignored it would leave the switch doing nothing.
+    func setScreenshotRequirement(_ on: Bool, conversationID: String) async throws
 }
 
 public extension ConversationMessaging {
@@ -262,4 +270,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func setNickname(conversationID _: String, nickname _: String?) async throws {}
 
     public func setChatBackground(conversationID _: String, photoURL _: URL?) async throws {}
+
+    public func setScreenshotRequirement(_: Bool, conversationID _: String) async throws {}
 }

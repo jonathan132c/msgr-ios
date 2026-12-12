@@ -76,7 +76,8 @@ public enum ContentDocument: Equatable, Sendable {
         profileKey: Data? = nil,
         expireTimerSeconds: Int? = nil,
         linkPreview: LinkPreview? = nil,
-        storyContext: StoryContext? = nil
+        storyContext: StoryContext? = nil,
+        blockScreenshotters: Bool = false
     )
     /// Files sent in one message (MSGR-5.5-IOS), with an optional caption; at least one file. `expireTimerSeconds` is
     /// the sender's disappearing-message timer, nil when it has none (as on a text). `groupId` (MSGR-6.12-IOS,
@@ -122,6 +123,10 @@ public enum ContentDocument: Equatable, Sendable {
     case accountState(AccountState)
     /// An admin disbanded `groupId` (lowercased) at `timestamp`: only a hint, confirmed by `GET /groups/{id}`.
     case groupDisband(groupId: String, timestamp: Int64)
+    /// The sender requires (or, false, no longer requires) that the other person's devices block screenshots in this
+    /// 1:1 chat (MSGR-33.10-IOS, ContentDocument+ScreenshotPolicy.swift). `blockScreenshotters` on a `.text` is the
+    /// same requirement carried by a text, so a peer that lost its state relearns it.
+    case screenshotPolicy(blockScreenshotters: Bool, timestamp: Int64)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -212,19 +217,19 @@ extension ContentDocument {
         var nickname: String?
         var storyContext: StoryContext?
         var story: Bool?
+        var blockScreenshotters: LenientBool?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
             switch document {
-            case let .text(timestamp, body, quote, profileKey, timer, preview, storyContext):
+            case let .text(timestamp, body, quote, profileKey, timer, preview, storyContext, blocks):
                 self.storyContext = storyContext
+                blockScreenshotters = blocks ? LenientBool(true) : nil // MSGR-33.10-IOS: only when true.
                 kind = "text"
                 self.timestamp = timestamp
                 self.body = body
                 self.quote = quote
-                self.profileKey = profileKey.flatMap { key in
-                    key.count == ContentDocument.profileKeyLength ? LenientString(key.base64EncodedString()) : nil
-                }
+                self.profileKey = Self.wireProfileKey(profileKey)
                 expireTimerSeconds = timer
                 linkPreview = preview.map(LenientLinkPreview.init)
             case let .attachment(timestamp, body, attachments, timer, groupId):
@@ -248,7 +253,7 @@ extension ContentDocument {
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
             case .reaction, .edit, .pin, .sentSync, .groupSentSync, .snapshotRequest, .snapshotChunk, .accountState,
-                 .story, .groupDisband:
+                 .story, .groupDisband, .screenshotPolicy:
                 setInteraction(document)
             case let .groupKey(groupId, key, revision):
                 kind = "groupKey"
@@ -305,6 +310,7 @@ extension ContentDocument {
                 kind = "story"
             default:
                 setGroupDisband(document) // MSGR-33.15-IOS (ContentDocument+GroupDisband.swift); else nothing.
+                setScreenshotPolicy(document) // MSGR-33.10-IOS (ContentDocument+ScreenshotPolicy.swift); else nothing.
             }
         }
 
@@ -321,21 +327,13 @@ extension ContentDocument {
             }
             switch kind {
             case "text":
-                guard let timestamp, let body else { break }
-                if let expireTimerSeconds, expireTimerSeconds < 0 {
-                    break
+                if let text = textDocument {
+                    return text
                 }
-                // MSGR-23.6-IOS: a present storyContext must name a UUID author (ContentDocument+StoryReply.swift).
-                guard storyContext == nil || storyContext?.validated != nil else { break }
-                return .text(
-                    timestamp: timestamp,
-                    body: body,
-                    quote: quote,
-                    profileKey: decodedProfileKey,
-                    expireTimerSeconds: expireTimerSeconds,
-                    linkPreview: linkPreview?.wire?.preview,
-                    storyContext: storyContext?.validated
-                )
+            case "screenshotPolicy":
+                if let policy = screenshotPolicy {
+                    return policy
+                }
             case "attachment":
                 if let attachment = attachmentDocument {
                     return attachment

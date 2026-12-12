@@ -97,7 +97,7 @@ extension ConversationModel {
 extension ConversationModel {
     /// Calls `conversationViewed` when visible, active and the unread set changed since the last call.
     func reportViewedIfNeeded() {
-        guard isVisible, isAppActive, let snapshot,
+        guard isVisible, isAppActive, !isContentLocked, let snapshot,
               snapshot.requestState == .accepted, !snapshot.isBlocked
         else { return }
         let unread = Set(
