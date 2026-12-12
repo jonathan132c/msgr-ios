@@ -62,26 +62,30 @@ import SwiftUI
 /// Re-register screen and the app lock, before anything else (`OnboardingGate`, built in both construction paths).
 /// A username already set, or a completed onboarding, goes straight to the tabs.
 public struct ShellView: View {
-    @State private var route: LaunchState
-    @State private var preKeySetup: PreKeySetupModel?
-    @State private var chatList: ChatListModel?
-    @State private var delivery: DeliveryModel?
-    @State private var appLock: AppLockController?
-    @State private var privacy: PrivacySettingsModel?
-    @State private var expiryJob: ExpiryJob?
-    @State private var stories: StoriesModel?
-    @State private var storyExpiryJob: StoryExpiryJob?
-    @State private var foregroundStarted = false
+    // The account's services are internal (not private) so ShellView+Unlink.swift can stop and drop them.
+    @State var route: LaunchState
+    @State var preKeySetup: PreKeySetupModel?
+    @State var chatList: ChatListModel?
+    @State var delivery: DeliveryModel?
+    @State var appLock: AppLockController?
+    @State var privacy: PrivacySettingsModel?
+    @State var expiryJob: ExpiryJob?
+    @State var stories: StoriesModel?
+    @State var storyExpiryJob: StoryExpiryJob?
+    @State var foregroundStarted = false
     @State private var registrationInstallation = RegistrationInstallation()
     /// An invite link being joined (MSGR-6.3-IOS), shown as a banner over the tabs.
     @State private var groupJoin: GroupJoinState?
     /// The active-call presentation (MSGR-8.3-IOS): the call screen over the tabs while a call is up.
-    @State private var calls: CallPresentation?
+    @State var calls: CallPresentation?
     /// The Calls tab's call history (MSGR-8.8-IOS).
-    @State private var callHistory: CallHistoryModel?
+    @State var callHistory: CallHistoryModel?
     /// The onboarding gate (MSGR-4.19-IOS): while it blocks, onboarding shows instead of the tabs.
-    @State private var onboarding: OnboardingGate?
-    @State private var shell = ShellState() // MSGR-32.1-IOS: the ONE navigation state both layouts share.
+    @State var onboarding: OnboardingGate?
+    @State var shell = ShellState() // MSGR-32.1-IOS: the ONE navigation state both layouts share.
+    /// MSGR-32.8-IOS: the ONE coordinator that erases a linked iPad (notice, rejection, confirmed unlink); nil on a
+    /// launch with nothing to erase (no App Group container, a UI-test launch).
+    @State var unlink: DeviceUnlink?
     @Environment(\.scenePhase) private var scenePhase
     var uiTestStoriesEnabled: Bool { // Privacy's Stories toggle (MSGR-23.3-IOS), for ShellView+UITest's probe.
         privacy?.preferences.stories ?? false
@@ -100,6 +104,7 @@ public struct ShellView: View {
             UITestOpenURLProbe.installIfUITestLaunch()
             UITestLaunchMode.installStaticOverrides()
         #endif
+        environment.resumePendingUnlinkWipe() // MSGR-32.8-IOS: an interrupted wipe finishes before anything routes.
         let route = DeliveryHub.lifecycle.isForeground ? environment.launchState() : .unavailable
         _route = State(initialValue: route)
         if case let .registered(credential) = route {
@@ -109,6 +114,9 @@ public struct ShellView: View {
             _chatList = State(initialValue: environment.makeChatList(credential: credential))
             let live = environment.makeDelivery(credential: credential, preKeySetup: setup)
             _delivery = State(initialValue: live)
+            let coordinator = environment.makeDeviceUnlink(credential: credential)
+            live?.unlink = coordinator
+            _unlink = State(initialValue: coordinator)
             let lock = environment.makeAppLock()
             live?.appLock = lock
             _appLock = State(initialValue: lock)
@@ -209,6 +217,7 @@ public struct ShellView: View {
             }
         }
         .task {
+            wireUnlink()
             if scenePhase == .active {
                 DeliveryHub.lifecycle.active()
             }
@@ -242,37 +251,6 @@ public struct ShellView: View {
         }
     }
 
-    /// Both registration and recovery build the existing account's normal services exactly once.
-    @MainActor
-    private func reregister() async {
-        StartupTrace.record(.reregisterRequested)
-        await calls?.stop()
-        await delivery?.signOut()
-        NotificationRoute.shared.clear()
-        delivery = nil
-        foregroundStarted = false
-        AppEnvironment.launch.credentialStore.clear()
-        AppEnvironment.launch.forgetOnboardingSettled()
-        preKeySetup = nil
-        chatList?.stop()
-        chatList = nil
-        expiryJob?.deactivate()
-        expiryJob = nil
-        stories?.stop()
-        stories = nil
-        storyExpiryJob?.deactivate()
-        storyExpiryJob = nil
-        appLock = nil
-        privacy = nil
-        calls = nil
-        callHistory?.stop()
-        callHistory = nil
-        onboarding = nil
-        shell = ShellState()
-        CallPresentation.current = nil
-        route = .needsRegistration
-    }
-
     private func installRegistration(_ credential: DeviceCredential) {
         registrationInstallation.complete(credential)
         installPendingRegistration()
@@ -292,6 +270,9 @@ public struct ShellView: View {
         chatList = environment.makeChatList(credential: credential)
         let live = environment.makeDelivery(credential: credential, preKeySetup: setup)
         delivery = live
+        unlink = environment.makeDeviceUnlink(credential: credential)
+        live?.unlink = unlink
+        wireUnlink()
         let lock = environment.makeAppLock()
         live?.appLock = lock
         appLock = lock
@@ -366,8 +347,11 @@ extension ShellView {
     /// its Linked devices row follows the count; nil before registration.
     private var linkedDevicesFactory: LinkedDevicesFactory? {
         guard case let .registered(credential) = route, let privacy else { return nil }
+        // MSGR-32.8-IOS: "Unlink this iPad" exists only in linked-device mode (`SettingsRowGate`), never by width.
+        let thisDevice: (any ThisDeviceUnlinking)? = SettingsRowGate.showsUnlinkThisDevice(for: AccountMode.current)
+            ? unlink.map { LiveThisDeviceUnlinking(unlink: $0) } : nil
         return {
-            AppEnvironment.launch.makeLinkedDevices(credential: credential, privacy: privacy)
+            AppEnvironment.launch.makeLinkedDevices(credential: credential, privacy: privacy, thisDevice: thisDevice)
         }
     }
 

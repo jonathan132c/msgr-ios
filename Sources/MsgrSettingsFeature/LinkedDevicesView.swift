@@ -260,6 +260,7 @@ public struct LinkedDevicesView: View {
             if model.isTransferringHistory {
                 progressLine(LinkedDevicesPresenter.historyTransferringText, id: "linked-devices-history", inset: 0)
             }
+            LinkedDevicesThisDeviceRow(model: model)
             Button {
                 model.beginScanning()
             } label: {

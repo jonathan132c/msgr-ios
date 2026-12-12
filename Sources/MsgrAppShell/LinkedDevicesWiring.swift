@@ -53,7 +53,11 @@ extension AppEnvironment {
     /// change reported to `privacy`'s Linked devices row. A DEBUG UI-test launch lists the fixture's five devices and
     /// never reaches a server.
     @MainActor
-    func makeLinkedDevices(credential: DeviceCredential, privacy: PrivacySettingsModel) -> LinkedDevicesModel {
+    func makeLinkedDevices(
+        credential: DeviceCredential,
+        privacy: PrivacySettingsModel,
+        thisDevice: (any ThisDeviceUnlinking)? = nil
+    ) -> LinkedDevicesModel {
         let onCountChanged: @MainActor (Int) -> Void = { [weak privacy] count in
             privacy?.setLinkedDevices(count: count)
         }
@@ -67,12 +71,13 @@ extension AppEnvironment {
                 )
             }
         #endif
-        let client = MsgrClient(baseURL: baseURL, credential: credential)
+        let client = makeDeviceClient(credential: credential)
         let sessions = LinkSessionSlot()
         return LinkedDevicesModel(
             listing: ClientDeviceList(client: client),
             linking: LiveDeviceLinking(database: database, keychain: keychain, client: client, sessions: sessions),
             history: makeHistoryTransfer(client: client, sessions: sessions),
+            thisDevice: thisDevice,
             onCountChanged: onCountChanged
         )
     }
@@ -96,6 +101,17 @@ extension AppEnvironment {
                 return Self.uiTestDevices
             }
         #endif
-        return ClientDeviceList(client: MsgrClient(baseURL: baseURL, credential: credential))
+        return ClientDeviceList(client: makeDeviceClient(credential: credential))
+    }
+}
+
+/// MSGR-32.8-IOS: "Unlink this iPad" over the ONE `DeviceUnlink`: the coordinator owns the order — `DELETE
+/// /v1/devices/{id}` first, then stop the services, the wipe and the link screen — so this seam can never erase before
+/// the server was asked. The Settings feature sees only a payload-free success or `.failed`.
+struct LiveThisDeviceUnlinking: ThisDeviceUnlinking {
+    let unlink: DeviceUnlink
+
+    func unlinkThisDevice() async throws(ThisDeviceUnlinkError) {
+        guard await unlink.confirmedUnlinkThisDevice() != .notUnlinked else { throw .failed }
     }
 }

@@ -29,7 +29,8 @@ extension AppEnvironment {
         }
         let environment = self
         let preferences = preferences
-        let client = MsgrClient(baseURL: baseURL, credential: credential)
+        // MSGR-32.8-IOS: the drain's client tells the linked-device unlink path about a 401.
+        let client = makeDeviceClient(credential: credential)
         let delivery = DeliveryModel(
             client: client,
             makeParts: { hooks in
@@ -127,7 +128,8 @@ extension AppEnvironment {
             // both processes (`envelopeLock`), so neither decrypts what the other is processing.
             onAttachmentAcked: hooks.onAttachmentAcked, envelopeLock: deliveryLock,
             // MSGR-19.5-IOS: a peer's reaction to this account's message notifies like a new text.
-            onReaction: hooks.onReaction
+            onReaction: hooks.onReaction,
+            onUnlinked: hooks.onUnlinked
         )
         return DeliveryModel.Parts(
             coordinator: coordinator, messages: messages, profiles: profileParts,
