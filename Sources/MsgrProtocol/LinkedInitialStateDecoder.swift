@@ -2,6 +2,8 @@ import Foundation
 import MsgrCore
 import MsgrStorage
 
+private typealias Walk = LinkedInitialStateDecoder
+
 /// The CONSUMER's strict reader of the `msgr-linked-initial-state-v1` document (MSGR-32.13-IOS,
 /// contracts/schemas/linked-initial-state-v1.json, docs/linked-initial-state.md). It is written against the published
 /// schema, never against the producer's encoder, so a producer that drifts is refused rather than half-imported.
@@ -9,6 +11,8 @@ import MsgrStorage
 /// Invariants:
 /// - The schema is CLOSED: an unknown key at any level, a missing required key, a `null`, a wrong type, an
 ///   out-of-enum value or `v != 1` refuses the whole document; nothing is partially mapped.
+/// - The document is parsed ONCE (MSGR-11.255-IOS): the snapshot can be tens of MiB, so the closed-key walk runs inside
+///   the typed `JSONDecoder` pass rather than in a second, untyped parse of the same bytes.
 /// - Identifiers and keys are re-derived, not trusted: acis and group ids are lowercase UUIDs, profile and group keys
 ///   are exactly 32 bytes, timers are not negative, a conversation's `recipientAci` / `groupId` agree with its kind
 ///   and a group conversation names a group the document carries; merge keys are unique.
@@ -51,41 +55,84 @@ enum LinkedInitialStateDecoder {
         ),
     ]
 
-    /// The import `bytes` describe, or `.malformed`.
+    /// The import `bytes` describe, or `.malformed`. The bytes are parsed once, by `JSONDecoder` (MSGR-11.255-IOS).
     static func decode(_ bytes: Data) throws(Refusal) -> LinkedStateImportData {
-        guard let root = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-              closed(root, as: "root"),
-              closedChildren(of: root),
-              let snapshot = try? LinkedStateSnapshot.decode(bytes)
-        else { throw .malformed }
+        let snapshot: LinkedStateSnapshot
+        do {
+            snapshot = try JSONDecoder().decode(ClosedDocument.self, from: bytes).snapshot.validated()
+        } catch {
+            throw .malformed
+        }
         return try map(snapshot)
     }
 
     // MARK: - Closed key sets
 
-    /// Whether `object` holds exactly `shape`'s keys (all required, nothing else) and no `null`.
-    private static func closed(_ object: [String: Any], as name: String) -> Bool {
-        guard let shape = shapes[name] else { return false }
-        let keys = Set(object.keys)
-        return shape.required.isSubset(of: keys) && keys.isSubset(of: shape.required.union(shape.optional))
-            && !object.values.contains { $0 is NSNull }
+    /// A string coding key, so a container can be asked for the keys it holds whatever they are.
+    private struct Key: CodingKey {
+        let stringValue: String
+        let intValue: Int? = nil
+
+        init(_ stringValue: String) {
+            self.stringValue = stringValue
+        }
+
+        init?(stringValue: String) {
+            self.stringValue = stringValue
+        }
+
+        init?(intValue _: Int) {
+            nil
+        }
     }
 
-    private static func all(_ value: Any?, as name: String) -> Bool {
-        guard let list = value as? [[String: Any]] else { return false }
-        return list.allSatisfy { closed($0, as: name) }
-    }
+    /// The typed parse of the document with the closed-schema walk inside it. A `Decodable` ignores unknown keys and
+    /// reads a `null` optional as absent, so the walk looks at every object's raw keys and nulls through the SAME
+    /// decoder the snapshot is then read from: one parse of the bytes, not a second one beside the typed decode.
+    private struct ClosedDocument: Decodable {
+        let snapshot: LinkedStateSnapshot
 
-    private static func closedChildren(of root: [String: Any]) -> Bool {
-        guard all(root["contacts"], as: "contact"), all(root["conversations"], as: "conversation"),
-              let groups = root["groups"] as? [[String: Any]],
-              let settings = root["settings"] as? [String: Any], closed(settings, as: "settings")
-        else { return false }
-        return groups.allSatisfy { group in
-            guard closed(group, as: "group"), let permissions = group["permissions"] as? [String: Any] else {
-                return false
+        init(from decoder: any Decoder) throws {
+            let root = try decoder.container(keyedBy: Key.self)
+            try Walk.check(root, as: "root")
+            try Walk.checkAll(in: root, "contacts", as: "contact")
+            try Walk.checkAll(in: root, "conversations", as: "conversation")
+            try Walk.checkAll(in: root, "groups", as: "group") { group in
+                let permissions = try group.nestedContainer(keyedBy: Key.self, forKey: Key("permissions"))
+                try Walk.check(permissions, as: "permissions")
+                try Walk.checkAll(in: group, "members", as: "member")
             }
-            return closed(permissions, as: "permissions") && all(group["members"], as: "member")
+            let settings = try root.nestedContainer(keyedBy: Key.self, forKey: Key("settings"))
+            try Walk.check(settings, as: "settings")
+            snapshot = try LinkedStateSnapshot(from: decoder)
+        }
+    }
+
+    /// Whether an object holding `keys` is exactly `shape`'s (all required, nothing else) and holds no `null`.
+    private static func closed(_ keys: Set<String>, hasNull: Bool, as name: String) -> Bool {
+        guard let shape = shapes[name] else { return false }
+        return shape.required.isSubset(of: keys) && keys.isSubset(of: shape.required.union(shape.optional))
+            && !hasNull
+    }
+
+    private static func check(_ object: KeyedDecodingContainer<Key>, as name: String) throws {
+        let keys = Set(object.allKeys.map(\.stringValue))
+        let hasNull = try object.allKeys.contains { try object.decodeNil(forKey: $0) }
+        guard closed(keys, hasNull: hasNull, as: name) else { throw Refusal.malformed }
+    }
+
+    /// Checks every object of the array under `key`, then hands each to `children` (its nested objects).
+    private static func checkAll(
+        in parent: KeyedDecodingContainer<Key>,
+        _ key: String,
+        as name: String,
+        children: (KeyedDecodingContainer<Key>) throws -> Void = { _ in }
+    ) throws {
+        var list = try parent.nestedUnkeyedContainer(forKey: Key(key))
+        while !list.isAtEnd {
+            let object = try list.nestedContainer(keyedBy: Key.self)
+            try check(object, as: name)
+            try children(object)
         }
     }
 
