@@ -174,6 +174,7 @@
             /// The same chat, with Mara's fetched profile picture recorded (`ConversationFixture.seedPeerAvatar`,
             /// MSGR-2.15-IOS): her row and the header draw the picture instead of the initials.
             case conversationAvatar = "conversation-avatar"
+            case conversationTimeGaps = "conversation-time-gaps" // MSGR-34.2-IOS, `ConversationFixture.seedTimeGaps`
             /// Nothing but Note to Self.
             case empty
             /// The Chat folders artboard (`ChatListFixture.seedFolders`, MSGR-4.18-IOS): Work with 6 chats and Family
@@ -360,6 +361,8 @@
                 if UITestConversationMessaging.linkPreviewMode != nil {
                     try ConversationFixture.seedLinkPreview(messages: messages, calendar: fixtureCalendar)
                 }
+            case .conversationTimeGaps:
+                try ConversationFixture.seedTimeGaps(conversations: conversations, calendar: fixtureCalendar)
             case .split:
                 try seedSplitView(into: database)
             case .artboard, .artboardNoRequest, .empty, .folders, .group:

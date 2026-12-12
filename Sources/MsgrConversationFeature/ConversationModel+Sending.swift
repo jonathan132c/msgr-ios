@@ -14,7 +14,7 @@ extension ConversationModel {
         let row = pendingText(id: messageID, body: body, quote: quote, card: card)
         pendingTextRows.append(row)
         rows.append(row)
-        rowTopGaps = ConversationStyle.topGaps(rows: rows)
+        refreshRowSpacing()
         motion.pendingSends += 1
         recordEntrances(previous: previous, typingBefore: typingText)
         return messageID
@@ -35,7 +35,7 @@ extension ConversationModel {
         guard !isStored, pendingTextRows.contains(where: { $0.id == messageID }) else { return }
         pendingTextRows.removeAll { $0.id == messageID }
         rows.removeAll { $0.id == messageID }
-        rowTopGaps = ConversationStyle.topGaps(rows: rows)
+        refreshRowSpacing()
         rowEntrances.removeValue(forKey: messageID)
         settleMotion()
     }
