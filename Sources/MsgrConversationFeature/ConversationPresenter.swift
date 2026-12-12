@@ -120,6 +120,9 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     public var peerAvatar: Data?
     /// What the contact profile shows beyond the name, check and picture (MSGR-18.2-IOS), from the same snapshot.
     public var contact = ContactProfileDetails()
+    /// MSGR-33.10-IOS: the other side's screenshot requirement applies (the peer's in a 1:1 chat, the group's flag in a
+    /// group); the conversation locks while it holds and this device's Block screenshots is off.
+    public var screenshotRequirementApplies = false
 
     /// What VoiceOver reads for the header's tile when it draws the picture. A group's reads "group photo", as Group
     /// info's hero does (MSGR-6.16-IOS).
@@ -264,7 +267,8 @@ public struct ConversationPresenter: Sendable {
             subtitle: DisappearingTimer.subtitle(seconds: snapshot.timerSeconds),
             isGroup: snapshot.isGroup,
             peerAvatar: snapshot.peerAvatar,
-            contact: ContactProfileDetails(snapshot: snapshot)
+            contact: ContactProfileDetails(snapshot: snapshot),
+            screenshotRequirementApplies: snapshot.screenshotRequirementApplies
         )
     }
 

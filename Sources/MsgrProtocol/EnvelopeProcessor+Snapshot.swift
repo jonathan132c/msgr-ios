@@ -93,6 +93,12 @@ extension EnvelopeProcessor {
         receivedAt: Int64,
         context: StoreContext
     ) throws -> Decrypted {
+        // MSGR-33.10-IOS: another own device's screenshot-policy copy moves this account's OWN requirement.
+        if let policy = try ownScreenshotPolicySync(
+            document, envelope: envelope, receivedAt: receivedAt, context: context
+        ) {
+            return policy
+        }
         // MSGR-7.5-IOS: an account-state change applies in this same transaction (EnvelopeProcessor+AccountState).
         if let synced = Self.sentSyncContent(document) ?? Self.accountStateContent(document) {
             return .content(synced)

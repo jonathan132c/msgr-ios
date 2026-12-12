@@ -54,6 +54,8 @@ public final class GroupInfoModel {
     public private(set) var matches: [GroupMessageMatch] = []
     /// Set once Leave group succeeded: the screen pops.
     public private(set) var didLeave = false
+    /// MSGR-33.10-IOS: the "Require screenshot blocking" value an in-flight change asked for (nil = the stored one).
+    public internal(set) var screenshotOverride: Bool?
 
     @ObservationIgnored let groups: any GroupManaging
     @ObservationIgnored private let now: @Sendable () -> Date

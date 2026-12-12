@@ -164,6 +164,10 @@ public final class ConversationModel {
         didSet { reportViewedIfNeeded() }
     }
 
+    public var deviceBlocksScreenshots = false {
+        didSet { reportViewedIfNeeded() }
+    }
+
     @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore
     @ObservationIgnored let messaging: any ConversationMessaging
     @ObservationIgnored let attachmentAccess: any ConversationAttachmentAccess

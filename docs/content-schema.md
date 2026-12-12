@@ -19,7 +19,7 @@ in this document keeps its bytes.
 
 | `kind` | Fields | Meaning |
 | --- | --- | --- |
-| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds`, optional `linkPreview` (MSGR-5.13-IOS, see "Link previews"), optional `storyContext` = `{authorAci, timestamp}` (MSGR-23.6-IOS, see "Story replies and reactions") | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
+| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds`, optional `linkPreview` (MSGR-5.13-IOS, see "Link previews"), optional `storyContext` = `{authorAci, timestamp}` (MSGR-23.6-IOS, see "Story replies and reactions") | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. Optional `blockScreenshotters` (MSGR-33.10-IOS, see "Screenshot policy") is written only when `true`. |
 | `receipt` | `v`, `kind`, `type` = `"delivery"` \| `"read"`, `timestamps` | The sender's messages with these `timestamp`s were delivered to (or read on) the device that sends the receipt. One read receipt lists every unread timestamp. |
 | `timerUpdate` | `v`, `kind`, `timestamp`, `expireTimerSeconds` | MSGR-5.3-IOS: the sender changed the chat's disappearing-message timer to `expireTimerSeconds` seconds (`0` = off; the Timer screen offers 30, 300, 3600, 28800, 86400, 604800, 2419200 or a custom 1 – 2419200). The receiver stores it on the conversation and shows "<Name> set disappearing messages to <label>" (or "<Name> turned off disappearing messages"). A missing or negative `expireTimerSeconds` makes it Unsupported. |
 | `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp`, optional `groupId` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. `groupId` (MSGR-22.4-IOS) names the group the sender types in; see "Typing in a group". |
@@ -31,6 +31,7 @@ in this document keeps its bytes.
 | `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds`, optional `groupId` (MSGR-6.12-IOS, see "Group messages") | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
 | `call` | `v`, `kind`, `callId`, `type` = `"offer"` \| `"answer"` \| `"ice"` \| `"hangup"` \| `"busy"`, `video`, optional `sdp`, optional `candidates` = `[{candidate, sdpMLineIndex, sdpMid}]`, optional `reason` | MSGR-8.3-IOS / MSGR-8.2-ANDROID call signaling (see "Calls" below). `callId` is a lowercase UUID that correlates every step of one call. `offer` / `answer` carry a non-empty `sdp` (the full session description, its DTLS fingerprint included) and no `candidates`; `ice` carries one or more trickled `candidates` and no `sdp`; `hangup` / `busy` carry neither. `reason` is written only on a `hangup` that is not a plain hang-up (`"timeout"`). `video` is always written. Anything else is Unsupported. |
 | `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object; for a GROUP copy `groupId` in place of `destinationAci` (MSGR-6.19-IOS, see "Group sent sync") | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
+| `screenshotPolicy` | `v`, `kind`, `timestamp`, `blockScreenshotters` | MSGR-33.10-IOS (the contract of MSGR-33.9-ANDROID / 33.11-DESKTOP, see "Screenshot policy"): the sender's requirement that the other person's devices block screenshots in this 1:1 chat (`true`), or its withdrawal (`false`). Never a message row or a notification. A missing `timestamp` or a `blockScreenshotters` that is not a JSON boolean makes it Unsupported. |
 | `snapshotRequest` | `v`, `kind`, `timestamp` | MSGR-7.4-IOS: a linked device of this account asks the primary (device 1) for the initial linked-device state. Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else it is Unsupported. See `docs/linked-initial-state.md`. |
 | `snapshotChunk` | `v`, `kind`, `timestamp`, `snapshotId`, `index`, `total`, `data` | MSGR-7.4-IOS: one consecutive byte range (`data`, standard base64, 1 – 32768 bytes) of the canonical `msgr-linked-initial-state-v1` document, sent by the primary in envelope type `sync` to the requesting device only. `snapshotId` is a lowercase UUID naming one response; `index` is 0-based and `total` (1 – 1024) is the bounded completion marker. Anything out of range is Unsupported. See `docs/linked-initial-state.md`. |
 | `readSync`, `deleteSync`, `blockSync`, `folderSync`, `privacySync` | see `docs/linked-account-state.md` | MSGR-7.5-IOS (`msgr-linked-account-state-v1`): the linked-device account-state changes (delivered / read state, account-scoped deletion, blocks, folders, privacy toggles). Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else they are Unsupported. MSGR-7.5-IOS also APPLIES a `sentSync` whose nested document is a `reaction`, `edit`, `pin` or `timerUpdate` as this account's own change; the `sentSync` bytes are unchanged. |
@@ -250,6 +251,35 @@ delivered and pending notifications, leaving no system row; the database part is
 remembered: any later group-tagged envelope for it (and any 1:1 `groupKey` / `senderKeyDistribution` naming it) is
 acked and dropped without recreating the group, any 1:1 conversation or a notification. See the "Group disband"
 vector.
+
+### Screenshot policy (MSGR-33.10-IOS; the contract of MSGR-33.9-ANDROID / 33.11-DESKTOP)
+
+A person can require that the other person's devices block screenshots in a 1:1 chat. The sender states its
+requirement of the other person with
+
+`{"blockScreenshotters":true,"kind":"screenshotPolicy","timestamp":<ms>,"v":1}`
+
+(`false` withdraws it). The keys are already sorted, so the canonical encoder writes the vector below byte for byte.
+It is always sent 1:1 (envelope type `ciphertext` / `prekey`, never a group fan-out) to every device of the peer, and
+as a `sentSync` (nested `content`, "Sent sync") to the sender's own other devices. It is never a message row, an
+unread count, a conversation, a message request or a notification.
+
+A receiver keeps, per chat and **per direction**, the requirement with the newest `timestamp`: a document whose
+`timestamp` is not newer than the stored one (an equal one included) changes nothing. The peer's document only ever
+moves the PEER's requirement of this device; the own other device's `sentSync` only ever moves this account's own
+requirement of the peer. Each person controls only their own requirement, so nothing one side sends can clear the
+other's. A document from a sender with no conversation here, or from a blocked sender, records only its envelope.
+
+While a requirement is on, every outgoing 1:1 text in that chat also carries `"blockScreenshotters":true` (written only
+when `true`, so a text without a requirement keeps its bytes), so a peer that lost its state relearns it from the next
+text: a text with the field raises the stored peer requirement to `true` at the text's `timestamp` when that is newer.
+A text WITHOUT the field never clears it. The field is read only from a JSON boolean; anything else is ignored and never
+costs the text. See the "Screenshot policy", "Text with a screenshot requirement" and "Screenshot policy sent sync"
+vectors.
+
+A group's requirement is not a document: the relay holds a plaintext `blockScreenshotters` boolean on the group
+(default `false`, MSGR-33.2-SERVER), returned by `GET /v1/groups/{id}` and settable in `POST` and `PATCH` by an admin
+only (403 for anyone else).
 
 ### Group state (`stateCiphertext`, MSGR-6.3-IOS)
 
@@ -672,6 +702,37 @@ Padded length: 160 bytes.
 ```
 
 (104 bytes before padding.) Always 1:1; the receiver confirms with `GET /v1/groups/{id}` before wiping.
+
+### Screenshot policy (MSGR-33.10-IOS)
+
+Padded length: 160 bytes.
+
+```json
+{"blockScreenshotters":true,"kind":"screenshotPolicy","timestamp":1800000000000,"v":1}
+```
+
+(86 bytes before padding.) Always 1:1; a receiver keeps the newest `timestamp` per chat and per direction.
+
+### Text with a screenshot requirement (MSGR-33.10-IOS)
+
+Padded length: 160 bytes.
+
+```json
+{"blockScreenshotters":true,"body":"hello","kind":"text","timestamp":1800000000000,"v":1}
+```
+
+(89 bytes before padding.) Written only while the sender's requirement is on; the "Text" vector is the same text
+without it.
+
+### Screenshot policy sent sync (MSGR-33.10-IOS)
+
+Padded length: 320 bytes.
+
+```json
+{"content":{"blockScreenshotters":true,"kind":"screenshotPolicy","timestamp":1800000900000,"v":1},"destinationAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","kind":"sentSync","timestamp":1800000900000,"v":1}
+```
+
+(204 bytes before padding.) The own-device copy, to the account's other devices only, in envelope type `sync`.
 
 ### Call offer (voice)
 

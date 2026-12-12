@@ -19,7 +19,7 @@ extension EnvelopeProcessor {
             return interaction
         }
         return switch document {
-        case let .text(timestamp, body, quote, profileKey, timer, preview, storyContext):
+        case let .text(timestamp, body, quote, profileKey, timer, preview, storyContext, blocks):
             .text(
                 timestamp: timestamp,
                 body: body,
@@ -27,7 +27,8 @@ extension EnvelopeProcessor {
                 profileKey: profileKey,
                 expireTimerSeconds: timer,
                 linkPreview: incomingLinkPreview(preview, body: body),
-                story: ownStory(storyContext, localAci: localAci)
+                story: ownStory(storyContext, localAci: localAci),
+                blockScreenshotters: blocks
             )
         case .attachment(_, _, _, _, .some):
             // MSGR-6.12-IOS: an attachment naming a group belongs to that group's fan-out; it is never filed in a 1:1
@@ -67,7 +68,7 @@ extension EnvelopeProcessor {
     /// reaches the 1:1 paths (here or `accountStateContent`).
     static func sentSyncContent(_ document: ContentDocument) -> IncomingContent? {
         if case let .groupSentSync(groupID, timestamp, inner) = document {
-            guard case let .text(_, body, quote, _, timer, _, _) = inner else { return nil }
+            guard case let .text(_, body, quote, _, timer, _, _, _) = inner else { return nil }
             return .sentGroupText(
                 groupID: groupID,
                 timestamp: timestamp,
@@ -77,7 +78,7 @@ extension EnvelopeProcessor {
             )
         }
         guard case let .sentSync(destinationAci, timestamp, inner) = document,
-              case let .text(_, body, quote, _, timer, preview, _) = inner
+              case let .text(_, body, quote, _, timer, preview, _, _) = inner
         else { return nil }
         return .sentText(
             destinationAci: destinationAci,

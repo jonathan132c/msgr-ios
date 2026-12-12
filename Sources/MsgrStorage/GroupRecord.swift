@@ -95,6 +95,9 @@ public struct GroupRecord: Equatable, Sendable {
     /// not know (its roster and key are only what that sender chose). Such a group takes the next `groupKey` from
     /// anyone; `GroupManager.refresh` confirms it once the server's state opens under the stored key.
     public var serverConfirmed: Bool
+    /// MSGR-33.10-IOS: the admin's screenshot requirement (`groups.block_screenshotters`), as the relay last returned
+    /// it; `GroupStore` is the only writer of the column.
+    public var blockScreenshotters: Bool
 
     public init(
         id: String,
@@ -110,8 +113,10 @@ public struct GroupRecord: Equatable, Sendable {
         membership: GroupMembership = .member,
         members: [GroupMember] = [],
         senderKeyDistributed: Bool = false,
-        serverConfirmed: Bool = true
+        serverConfirmed: Bool = true,
+        blockScreenshotters: Bool = false
     ) {
+        self.blockScreenshotters = blockScreenshotters
         self.id = id.lowercased()
         self.key = key
         self.revision = revision
@@ -180,6 +185,8 @@ public struct GroupInfoSnapshot: Equatable, Sendable {
     public let members: [GroupMemberSnapshot]
     /// MSGR-6.16-IOS: the group's decrypted photo (JPEG), or nil — the header then draws the initials.
     public let avatar: Data?
+    /// MSGR-33.10-IOS: the group's screenshot requirement (an admin's switch).
+    public let blockScreenshotters: Bool
 
     public init(
         groupID: String,
@@ -192,8 +199,10 @@ public struct GroupInfoSnapshot: Equatable, Sendable {
         inviteLinkApproval: Bool,
         membership: GroupMembership,
         members: [GroupMemberSnapshot],
-        avatar: Data? = nil
+        avatar: Data? = nil,
+        blockScreenshotters: Bool = false
     ) {
+        self.blockScreenshotters = blockScreenshotters
         self.avatar = avatar
         self.groupID = groupID
         self.conversationID = conversationID

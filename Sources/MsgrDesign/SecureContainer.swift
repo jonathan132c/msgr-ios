@@ -8,6 +8,12 @@ public extension EnvironmentValues {
     /// preference (MSGR-4.8-IOS), set by the app shell at the root. It defaults to `true`, so a screen shown outside
     /// the shell (a preview, a test host) fails safe — protected.
     @Entry var msgrBlockScreenshots: Bool = true
+
+    /// Turns the Block screenshots preference on (MSGR-33.10-IOS): what a locked chat's "Turn on Block screenshots"
+    /// button runs. The shell sets it to the SAME `PrivacySettingsModel` write that drives `msgrBlockScreenshots`, so
+    /// the preference is saved and the chat unlocks at once. Outside the shell it does nothing (and the chat is never
+    /// locked there, since `msgrBlockScreenshots` defaults to `true`).
+    @Entry var msgrEnableBlockScreenshots: @MainActor () -> Void = {}
 }
 
 /// Hosts `content` so that, while `enabled`, a screenshot or a screen recording of the window shows black where it is

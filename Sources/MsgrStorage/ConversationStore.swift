@@ -272,6 +272,7 @@ public final class ConversationStore: Sendable {
                 FROM (
                     SELECT c.id, c.kind, c.title, c.unread_count, c.pinned, c.folder, c.last_message_at, c.draft,
                         COALESCE(c.muted, 0) AS muted, COALESCE(c.blocked, 0) AS blocked,
+                        \(MessageStore.screenshotListColumnsSQL),
                         (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
                          ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_id,
                         \(MessageStore.verifiedSQL) AS is_verified,
@@ -302,9 +303,9 @@ public final class ConversationStore: Sendable {
                 latestAttachment: latestAttachment(row),
                 isVerified: row["is_verified"],
                 avatar: avatars.resolve(db, row),
-                isMuted: row["muted"],
-                isBlocked: row["blocked"],
-                outgoingTick: outgoingTick(row)
+                isMuted: row["muted"], isBlocked: row["blocked"],
+                outgoingTick: outgoingTick(row),
+                screenshotRequirementApplies: row["screenshot_applies"] as Bool? ?? false
             )
         }
     }
@@ -338,9 +339,12 @@ extension ConversationStore {
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
         if !search.isEmpty {
             let pattern = "%" + escapeLike(search) + "%"
-            predicates.append(
-                "(title LIKE ? ESCAPE '\\' OR latest_body LIKE ? ESCAPE '\\' OR draft LIKE ? ESCAPE '\\')"
-            )
+            // MSGR-33.10-IOS: a locked chat (its screenshot requirement applies while this device allows screenshots)
+            // matches on its title only, never on its latest message or draft.
+            predicates.append("""
+            (title LIKE ? ESCAPE '\\' OR (screenshot_locked = 0
+                AND (latest_body LIKE ? ESCAPE '\\' OR draft LIKE ? ESCAPE '\\')))
+            """)
             arguments += [pattern, pattern, pattern]
         }
         return (predicates.isEmpty ? "" : "WHERE " + predicates.joined(separator: " AND "), arguments)

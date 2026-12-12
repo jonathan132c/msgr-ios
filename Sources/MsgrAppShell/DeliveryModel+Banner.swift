@@ -1,5 +1,6 @@
 import Foundation
 import MsgrConversationFeature
+import MsgrNotificationService
 import MsgrStorage
 
 /// The banner path of `DeliveryModel.newText` (MSGR-4.7/4.10/4.27-IOS): one toggle-honoring local banner per
@@ -37,6 +38,16 @@ extension DeliveryModel {
     /// The off-main lookups before ownership; nil when the extension already showed the message.
     private func prepareBanner(messageID: String, parts: Parts) async -> PreparedBanner? {
         let messages = parts.messages
+        // MSGR-33.10-IOS: a locked chat's banner carries no name and no text: the empty title (which
+        // `LocalMessageNotifier` builds as `applyLocked`) and no preview candidate, decided before anything of the
+        // chat is read. One such banner covers every locked chat of the wake, since they share the empty title.
+        let locked = await Task.detached { messages.isScreenshotLocked(messageID: messageID) }.value
+        if locked {
+            return PreparedBanner(
+                title: NotificationPayload.lockedTitle,
+                candidate: PreviewCandidate(previewsOn: false, storedAppLock: nil, text: nil)
+            )
+        }
         let lookup: @Sendable (String) -> String? = { try? messages.notificationTitle(messageID: $0) }
         var title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
         // MSGR-11.97-IOS: a coalesced titled row stops preparing here (no extension-notified or preview reads); an

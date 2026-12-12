@@ -48,6 +48,7 @@ public extension MessageStore {
                 EXISTS (SELECT 1 FROM extension_notified e WHERE e.message_id = m.id) AS notified
             FROM messages m JOIN conversations c ON c.id = m.conversation_id
             WHERE m.id = ? AND m.direction = 'incoming' AND c.blocked = 0
+                AND NOT \(Self.screenshotLockedSQL)
             """, arguments: [messageID]) else { return nil }
             let conversationID: String = row["id"]
             let isGroup = (row["kind"] as String) == "group"

@@ -49,6 +49,7 @@ extension GroupManager {
         next.timerSeconds = change.timerSeconds.map(DisappearingTimer.normalized) ?? record.timerSeconds
         next.permissions = change.permissions ?? record.permissions
         next.inviteLinkApproval = change.inviteLinkApproval ?? record.inviteLinkApproval
+        next.blockScreenshotters = change.blockScreenshotters ?? record.blockScreenshotters
         let removed = Set(change.removeMembers)
         let approved = Set(change.approveMembers)
         next.members = record.members.filter { !removed.contains($0.aci) }.map { member in
@@ -88,7 +89,8 @@ extension GroupManager {
             members: rosterChanged ? next.members.map(wire) : nil,
             permissions: change.permissions.map(wire),
             stateCiphertext: sealed,
-            inviteLinkApproval: change.inviteLinkApproval
+            inviteLinkApproval: change.inviteLinkApproval,
+            blockScreenshotters: change.blockScreenshotters
         )
         return Plan(record: next, request: request, newKey: newKey)
     }

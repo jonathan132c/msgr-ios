@@ -45,6 +45,9 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     /// MSGR-33.15-IOS: a 1:1 `groupDisband` for `groupID` was recorded as awaiting its `GET /groups/{id}`
     /// confirmation; no message row, no conversation, nothing to announce.
     case groupDisbandRecorded(groupID: String)
+    /// MSGR-33.10-IOS: a `screenshotPolicy` (a peer's, or another own device's `sentSync` of one) was recorded and,
+    /// when newer than the stored one, applied; no message row, conversation, request or notification either way.
+    case screenshotPolicyApplied
     /// The sender has no conversation here (or is not a UUID), or a reaction / pin names no message here, so a receipt,
     /// typing indicator, reaction or pin was only recorded; also an own-device `sync` envelope with nothing to apply.
     case ignored
