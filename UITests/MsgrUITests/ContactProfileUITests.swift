@@ -295,12 +295,15 @@ extension ContactProfileUITests {
             let bitmap = try XCTUnwrap(ChatListUITests.Bitmap(screenshot.image))
             let frame = row.frame
             let scale = CGFloat(bitmap.width) / frame.width / bitmap.scale
-            // The seal's blue fill extends beyond the 48 pt avatar's trailing edge (x = 68).
+            // The seal's accent fill extends beyond the 48 pt avatar's trailing edge (x = 68).
             let y = (frame.height / 2 + 20) * scale
             let fill = try XCTUnwrap(bitmap.pixel(at: CGPoint(x: 70 * scale, y: y)))
             let background = try XCTUnwrap(bitmap.pixel(at: CGPoint(x: 75 * scale, y: y)))
             if verified {
-                XCTAssertGreaterThan(fill.blue - fill.red, 45)
+                // MSGR-27.13-IOS: the accent is monochrome (no channel leads), so the seal reads by contrast alone.
+                let channels = [fill.red, fill.green, fill.blue]
+                let spread = (channels.max() ?? 0) - (channels.min() ?? 0)
+                XCTAssertLessThanOrEqual(spread, 16, "seal fill is not monochrome: \(channels)")
                 XCTAssertGreaterThan(abs(fill.blue - background.blue) + abs(fill.red - background.red), 60)
             } else {
                 XCTAssertLessThan(abs(fill.blue - background.blue) + abs(fill.red - background.red), 8)
