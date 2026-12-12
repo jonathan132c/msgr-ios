@@ -11,6 +11,8 @@ extension DeliveryModel {
         let onAttachmentAcked: @Sendable () async -> Void
         /// MSGR-19.5-IOS: a peer's reaction to this account's message was committed (DeliveryModel+Reactions.swift).
         var onReaction: @Sendable (ReactionNotice) async -> Void = { _ in }
+        /// MSGR-32.8-IOS: the server closed the socket with 4403 (this device was unlinked).
+        var onUnlinked: @Sendable () async -> Void = {}
     }
 
     /// What `makeParts` built.

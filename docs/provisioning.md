@@ -119,6 +119,35 @@ producer MSGR-7.2-ANDROID); `scripts/device_link_contract_receipts.py` gates the
 docs/evidence/msgr-32-2-ios/contract-receipts.json. Pinned by NewDeviceProvisionerTests, DeviceLinkRouteTests,
 DeviceLinkExchangeTests, DeviceLinkModelTests, DeviceLinkFlowTests, LinkedPreKeyUploadTests and IPadLinkUITests.
 
+## Unlinking a linked iPad (MSGR-32.8-IOS)
+
+Three things end a linked iPad's registration, and all three reach ONE coordinator (`DeviceUnlink`) and ONE wipe
+(`DeviceWipe`); only a linked device is ever erased from there (account mode `.pad` and a device id of 2 or more — a phone
+never is).
+
+| Trigger | What the iPad sees | What it does |
+|---|---|---|
+| The server's unlink notice | the delivery socket closed with **4403** (msgr-server `CLOSE_UNLINKED`, sent by the phone's `DELETE /v1/devices/:id` and by the idle sweep) | erases at once: the server deleted the device row, so it is certain |
+| The credential is rejected | a request that carried the device credential answered **401** (`CredentialRejectionSignal`, and the prekey upload's 401) | sends ONE probe, `GET /v1/devices`: 401 means revoked, so it erases; 403 `NOT_PRIMARY` (what every linked device gets) or 200 means the credential still works; a transport error or 5xx proves nothing. None of those erase |
+| "Unlink this iPad" (Settings › Linked devices) | confirmed in "Unlink this iPad?" | `DELETE /v1/devices/{its own id}` FIRST; 204, 401 or 404 leave nothing to revoke and the erase follows; a transport error, 5xx or 403 erases nothing and says "Couldn't unlink this iPad. Try again." |
+
+The server answers every auth failure with the same 401 body, so a bare 401 is never believed. 4409 (signed in elsewhere),
+any other close code and a missed pong keep their reconnect behaviour and never erase.
+
+Every path runs in the same order: every consumer of the database stops (`signOut`, the calls, the expiry jobs, the chat
+list, the prekey setup), the database handle is dropped (`LaunchDatabase.retire`, never `MsgrDatabase.close`), `DeviceWipe`
+runs, then the link screen (MSGR-32.2-IOS) is shown. The wipe writes a durable marker (`msgr.unlink-pending` in the App
+Group root) BEFORE it deletes anything and removes it only when everything is gone, so an interrupted wipe finishes at the
+next launch, before routing. It erases, in this order: the device credential (the iPad stops being registered), the
+`dbKey` (the SQLCipher file is crypto-erased even if a later step fails), every other Keychain item in both access groups,
+`msgr.sqlite` and its `-journal` / `-wal` / `-shm`, the `attachments/` directory (sealed files, outbox, decrypted temp), the
+delivery lock, the camera's `msgr-camera` captures and the other plaintext scratch, the camera HD-default memo, the Privacy
+cache, the decoded profile pictures and every delivered and pending notification. The appearance choice is a per-device
+preference about the iPad, not the account, and is kept. Nothing logs a key, path or id. Pinned by DeviceWipeTests,
+DeviceUnlinkNoticeTests, DeviceUnlinkRejectionTests, UnlinkThisIPadTests, MessageSocketUnlinkTests,
+DeliveryCoordinatorUnlinkTests, CredentialRejectionTests, PreKeySetupUnlinkTests, LinkedDevicesThisDeviceTests and, against
+the real Keychain, DeviceWipeKeychainTests.
+
 ## After linking: own-device sync
 
 Once the account has more than one device, the phone also sends every text it sends to its OTHER devices as a

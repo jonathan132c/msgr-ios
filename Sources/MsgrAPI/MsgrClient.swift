@@ -9,6 +9,9 @@ import MsgrCore
 ///   contract marks `none` never carry the header, even when a credential is present.
 /// - Requests with a JSON body carry `Content-Type: application/json`.
 /// - Failures surface as `MsgrAPIError`, mapped from the status code (see that type).
+/// - MSGR-32.8-IOS: a client built with a `CredentialRejectionSignal` fires it when a request that carried device
+///   auth is answered 401 (and only then: never an unauthenticated route, 403 or a transport error). It still throws
+///   `.unauthorized`; the signal is the owner's cue to verify, not a verdict.
 /// - The client never logs: no request or response body, no `Authorization` header and no URL (whose path
 ///   segments can carry an aci) is written anywhere. There is deliberately no logging call in this module.
 ///
@@ -17,11 +20,20 @@ public struct MsgrClient: Sendable {
     public let baseURL: URL
     public let credential: DeviceCredential?
     private let session: URLSession
+    private let credentialRejection: CredentialRejectionSignal?
 
-    public init(baseURL: URL, credential: DeviceCredential? = nil, session: URLSession = .shared) {
+    /// `credentialRejection` (MSGR-32.8-IOS) is told when a request that carried device auth is answered 401; nil
+    /// (every existing construction) tells nobody.
+    public init(
+        baseURL: URL,
+        credential: DeviceCredential? = nil,
+        session: URLSession = .shared,
+        credentialRejection: CredentialRejectionSignal? = nil
+    ) {
         self.baseURL = baseURL
         self.credential = credential
         self.session = session
+        self.credentialRejection = credentialRejection
     }
 
     // MARK: - Registration (no auth)
@@ -293,6 +305,9 @@ public struct MsgrClient: Sendable {
             throw .transport(URLError(.badServerResponse))
         }
         guard (200 ..< 300).contains(http.statusCode) else {
+            if http.statusCode == 401, request.value(forHTTPHeaderField: "Authorization") != nil {
+                credentialRejection?.fire()
+            }
             throw Self.error(
                 status: http.statusCode,
                 body: data,

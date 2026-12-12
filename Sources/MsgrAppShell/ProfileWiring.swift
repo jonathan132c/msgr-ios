@@ -44,6 +44,14 @@ final class ProfileHub: @unchecked Sendable {
         self.session = session
     }
 
+    /// MSGR-32.8-IOS: drops the built parts, which hold stores over the database the unlink wipe retired; the next
+    /// `parts(for:)` (an iPad linked again, even to the same account) builds them over the fresh database.
+    func forget() {
+        lock.lock()
+        defer { lock.unlock() }
+        built = nil
+    }
+
     /// The parts for `credential`, building them (and the profile key) on first use.
     func parts(for credential: DeviceCredential) throws(MsgrStorageError) -> Parts {
         lock.lock()

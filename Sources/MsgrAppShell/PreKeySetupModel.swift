@@ -7,7 +7,8 @@ import Observation
 ///
 /// Invariants: one run at a time (a trigger while one is in flight is dropped — the running one covers it); a retryable
 /// failure never ends a run (`PreKeyManager` backs off and retries), any other non-fatal failure leaves the state as it
-/// is for the next trigger; `.identityMismatch` and `.notRegistered` are the terminal `.reregisterRequired`.
+/// is for the next trigger; `.identityMismatch` and `.notRegistered` are the terminal `.reregisterRequired` (on a
+/// linked device, MSGR-32.8-IOS, `.notRegistered` — a 401 — is left to `DeviceUnlink` instead).
 @Observable
 @MainActor
 final class PreKeySetupModel {
@@ -25,12 +26,17 @@ final class PreKeySetupModel {
     private(set) var state: State = .idle
 
     @ObservationIgnored private let makeManager: @Sendable () throws -> PreKeyManager
+    @ObservationIgnored private let reregistersOnRejection: Bool
     @ObservationIgnored private var manager: PreKeyManager?
     @ObservationIgnored private var running: Task<Void, Never>?
 
     /// `makeManager` opens the database and builds the manager; it runs on the first trigger and again on a later one
-    /// if it threw. Construction runs off the main actor.
-    init(makeManager: @escaping @Sendable () throws -> PreKeyManager) {
+    /// if it threw. Construction runs off the main actor. MSGR-32.8-IOS: `reregistersOnRejection` false (a linked
+    /// device) keeps a refused credential (`.notRegistered`, a 401) out of `.reregisterRequired`: registration is
+    /// never built on a linked device, and the manager's client already told `DeviceUnlink`, which verifies the
+    /// rejection and erases the device when the server really unlinked it. A phone keeps the Re-register screen.
+    init(reregistersOnRejection: Bool = true, makeManager: @escaping @Sendable () throws -> PreKeyManager) {
+        self.reregistersOnRejection = reregistersOnRejection
         self.makeManager = makeManager
     }
 
@@ -68,8 +74,12 @@ final class PreKeySetupModel {
             }
             try await operation(manager)
             state = .ready
-        } catch .identityMismatch, .notRegistered {
+        } catch .identityMismatch {
             state = .reregisterRequired
+        } catch .notRegistered {
+            if reregistersOnRejection {
+                state = .reregisterRequired
+            }
         } catch {
             // Cancelled, a storage failure or a refusal no retry fixes: keep the state; the next foreground retries.
         }
