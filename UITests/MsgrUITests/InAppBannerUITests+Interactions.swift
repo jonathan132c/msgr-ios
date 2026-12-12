@@ -166,9 +166,9 @@ extension InAppBannerUITests {
         XCTAssertGreaterThan(pixels.distance(pixels.accent, pixels.surface), 80)
         XCTAssertGreaterThan(pixels.distance(pixels.accent, pixels.border), 80)
         XCTAssertGreaterThan(pixels.distance(pixels.border, pixels.surface), 8)
-        // MSGR-27.7-IOS: the accent is blue in both themes (blue > green > red).
-        XCTAssertGreaterThan(pixels.accent[2], pixels.accent[1])
-        XCTAssertGreaterThan(pixels.accent[1], pixels.accent[0])
+        // MSGR-27.13-IOS: the flat accent is monochrome in both themes (light 141A16, dark F2F4F1).
+        let spread = (pixels.accent.max() ?? 0) - (pixels.accent.min() ?? 0)
+        XCTAssertLessThanOrEqual(spread, 12, "accent is not monochrome: \(pixels.accent)")
         for column in columns {
             try verifyTimerColumn(column, scale: pixels.scale)
         }

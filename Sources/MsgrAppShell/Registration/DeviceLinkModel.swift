@@ -39,6 +39,9 @@ enum DeviceLinkFailureReason: Equatable, Sendable {
     /// The envelope arrived but was refused (bad key, undecryptable, off-contract, another account's answer, a spent
     /// code) — nothing was stored.
     case refused
+    /// The Keychain refused the credential and restoring the profile key it replaced failed too (`.couldNotRollBack`):
+    /// the phone's profile key may remain on this iPad and no credential was stored. Never shown as a clean refusal.
+    case incomplete
 }
 
 /// The link screen's states (MSGR-32.2-IOS).
@@ -223,7 +226,8 @@ final class DeviceLinkModel {
         switch failure {
         case .deviceLimit: .deviceLimit
         case .network: .network
-        case .codeRefused, .aciMismatch, .invalidResponse, .invalidIdentity, .couldNotSave, .couldNotRollBack: .refused
+        case .codeRefused, .aciMismatch, .invalidResponse, .invalidIdentity, .couldNotSave: .refused
+        case .couldNotRollBack: .incomplete
         }
     }
 }
