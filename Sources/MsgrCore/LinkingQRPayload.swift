@@ -77,12 +77,7 @@ public struct LinkingQRPayload: Equatable, Hashable, Sendable {
     }
 
     private static func isBase64URL(_ text: String) -> Bool {
-        !text.isEmpty && text.unicodeScalars.allSatisfy { scalar in
-            switch scalar {
-            case "A" ... "Z", "a" ... "z", "0" ... "9", "-", "_": true
-            default: false
-            }
-        }
+        StrictBase64.isBase64URL(text)
     }
 }
 

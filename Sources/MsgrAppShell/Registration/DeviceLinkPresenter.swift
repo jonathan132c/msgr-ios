@@ -41,6 +41,7 @@ enum DeviceLinkPresenter {
         case .expired: "This code expired. Show a new code to try again."
         case .network: "Couldn't reach msgr. Check your connection, then show a new code."
         case .refused: "That code didn't work. Show a new code and scan it again."
+        case .incomplete: "Linking didn't finish, and this iPad couldn't fully undo it. Show a new code to try again."
         }
     }
 }
