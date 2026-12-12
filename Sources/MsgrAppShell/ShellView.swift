@@ -62,28 +62,35 @@ import SwiftUI
 /// Re-register screen and the app lock, before anything else (`OnboardingGate`, built in both construction paths).
 /// A username already set, or a completed onboarding, goes straight to the tabs.
 public struct ShellView: View {
-    @State var route: LaunchState // Not private: ShellView+Factories reads these six.
-    @State private var preKeySetup: PreKeySetupModel?
+    // The account's services are internal (not private) so ShellView+Unlink.swift can stop and drop them and
+    // ShellView+Factories.swift can read them.
+    @State var route: LaunchState
+    @State var preKeySetup: PreKeySetupModel?
     @State var chatList: ChatListModel?
-    @State private var delivery: DeliveryModel?
-    @State private var appLock: AppLockController?
+    @State var delivery: DeliveryModel?
+    @State var appLock: AppLockController?
     @State var privacy: PrivacySettingsModel?
-    @State private var expiryJob: ExpiryJob?
+    @State var expiryJob: ExpiryJob?
     @State var stories: StoriesModel?
-    @State private var storyExpiryJob: StoryExpiryJob?
-    @State private var foregroundStarted = false
+    @State var storyExpiryJob: StoryExpiryJob?
+    @State var foregroundStarted = false
     @State private var registrationInstallation = RegistrationInstallation()
     /// An invite link being joined (MSGR-6.3-IOS), shown as a banner over the tabs.
     @State var groupJoin: GroupJoinState?
     /// The active-call presentation (MSGR-8.3-IOS): the call screen over the tabs while a call is up.
-    @State private var calls: CallPresentation?
+    @State var calls: CallPresentation?
     /// The Calls tab's call history (MSGR-8.8-IOS).
     @State var callHistory: CallHistoryModel?
     /// The onboarding gate (MSGR-4.19-IOS): while it blocks, onboarding shows instead of the tabs.
-    @State private var onboarding: OnboardingGate?
+    @State var onboarding: OnboardingGate?
     /// A linked device's wait for the phone's initial state (MSGR-32.13-IOS); nil on the primary.
-    @State private var initialSync: InitialSyncModel?
-    @State private var shell = ShellState() // MSGR-32.1-IOS: the ONE navigation state both layouts share.
+    @State var initialSync: InitialSyncModel?
+    @State var shell = ShellState() // MSGR-32.1-IOS: the ONE navigation state both layouts share.
+    /// MSGR-32.8-IOS: the ONE coordinator that erases a linked iPad (notice, rejection, confirmed unlink); nil on a
+    /// launch with nothing to erase (no App Group container, a UI-test launch).
+    @State var unlink: DeviceUnlink?
+    /// MSGR-32.8-IOS: an interrupted wipe is being finished off the main thread; the launch routes only after it.
+    @State var resumingUnlinkWipe = false
     @Environment(\.scenePhase) private var scenePhase
     var uiTestStoriesEnabled: Bool { // Privacy's Stories toggle (MSGR-23.3-IOS), for ShellView+UITest's probe.
         privacy?.preferences.stories ?? false
@@ -102,7 +109,11 @@ public struct ShellView: View {
             UITestOpenURLProbe.installIfUITestLaunch()
             UITestLaunchMode.installStaticOverrides()
         #endif
-        let route = DeliveryHub.lifecycle.isForeground ? environment.launchState() : .unavailable
+        // MSGR-32.8-IOS: an interrupted wipe finishes before anything routes — off the main thread, in `.task`
+        // (`resumeUnlinkWipe`), behind a placeholder, so a large erase never blocks the first frame.
+        let resuming = environment.hasPendingUnlinkWipe
+        _resumingUnlinkWipe = State(initialValue: resuming)
+        let route = !resuming && DeliveryHub.lifecycle.isForeground ? environment.launchState() : .unavailable
         _route = State(initialValue: route)
         if case let .registered(credential) = route {
             environment.prepareProfiles(credential: credential)
@@ -111,6 +122,9 @@ public struct ShellView: View {
             _chatList = State(initialValue: environment.makeChatList(credential: credential))
             let live = environment.makeDelivery(credential: credential, preKeySetup: setup)
             _delivery = State(initialValue: live)
+            let coordinator = environment.makeDeviceUnlink(credential: credential)
+            live?.unlink = coordinator
+            _unlink = State(initialValue: coordinator)
             let lock = environment.makeAppLock()
             live?.appLock = lock
             _appLock = State(initialValue: lock)
@@ -140,6 +154,8 @@ public struct ShellView: View {
                     AppEnvironment.launch.forgetOnboardingSettled()
                     installRegistration(credential)
                 }
+            case .unavailable where resumingUnlinkWipe:
+                ProgressView().accessibilityIdentifier("launch-resuming-unlink")
             case .unavailable:
                 ContentUnavailableView {
                     Label("Unlock to open msgr", systemImage: "lock")
@@ -214,6 +230,8 @@ public struct ShellView: View {
             }
         }
         .task {
+            await resumeUnlinkWipe()
+            wireUnlink()
             if scenePhase == .active {
                 DeliveryHub.lifecycle.active()
             }
@@ -237,7 +255,7 @@ public struct ShellView: View {
 
     /// Retry only an unreadable launch, never replace a live account or interrupt registration.
     private func retryLaunch() {
-        guard route == .unavailable, scenePhase == .active else { return }
+        guard route == .unavailable, scenePhase == .active, !resumingUnlinkWipe else { return }
         DeliveryHub.lifecycle.active()
         let next = AppEnvironment.launch.launchState()
         if case let .registered(credential) = next {
@@ -245,39 +263,6 @@ public struct ShellView: View {
         } else {
             route = next
         }
-    }
-
-    /// Both registration and recovery build the existing account's normal services exactly once.
-    @MainActor
-    private func reregister() async {
-        StartupTrace.record(.reregisterRequested)
-        await calls?.stop()
-        await delivery?.signOut()
-        NotificationRoute.shared.clear()
-        delivery = nil
-        foregroundStarted = false
-        AppEnvironment.launch.credentialStore.clear()
-        AppEnvironment.launch.forgetOnboardingSettled()
-        preKeySetup = nil
-        chatList?.stop()
-        chatList = nil
-        expiryJob?.deactivate()
-        expiryJob = nil
-        stories?.stop()
-        stories = nil
-        storyExpiryJob?.deactivate()
-        storyExpiryJob = nil
-        appLock = nil
-        privacy = nil
-        initialSync?.stop()
-        initialSync = nil
-        calls = nil
-        callHistory?.stop()
-        callHistory = nil
-        onboarding = nil
-        shell = ShellState()
-        CallPresentation.current = nil
-        route = .needsRegistration
     }
 
     private func installRegistration(_ credential: DeviceCredential) {
@@ -299,6 +284,9 @@ public struct ShellView: View {
         chatList = environment.makeChatList(credential: credential)
         let live = environment.makeDelivery(credential: credential, preKeySetup: setup)
         delivery = live
+        unlink = environment.makeDeviceUnlink(credential: credential)
+        live?.unlink = unlink
+        wireUnlink()
         let lock = environment.makeAppLock()
         live?.appLock = lock
         appLock = lock

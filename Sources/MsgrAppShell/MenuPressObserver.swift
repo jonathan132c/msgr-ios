@@ -352,7 +352,7 @@
                 || id.hasPrefix("message-menu-") || id.hasPrefix("message-react-")
                 || id.hasPrefix("linked-devices-history-") || id == "linked-devices-link-confirm"
                 || id == "linked-devices-link-cancel" || id == "linked-devices-unlink-confirm"
-                || id == "contact-profile-block-confirm"
+                || id == "contact-profile-block-confirm" || id == "linked-devices-unlink-this-ipad-confirm"
                 || id == "conversation-menu-block" || id == "story-viewer-go-to-chat"
         }
 
