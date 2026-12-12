@@ -36,7 +36,7 @@ final class MessageSocketPingTests: XCTestCase {
                 switch event {
                 case .disconnected: disconnected.fulfill()
                 case .replaced: replaced.fulfill()
-                case .connected: break
+                case .connected, .unlinked: break
                 }
             }
         )

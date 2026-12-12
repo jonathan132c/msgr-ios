@@ -2809,6 +2809,49 @@ a real phone, the real relay and both devices' Keychains.
 | Step 4: linked, split view with the footer, device id | |
 | Step 5: device-limit copy, nothing stored | |
 
+## MSGR-32.8-IOS — a phone unlinks a real linked iPad
+
+**Status: PENDING.** A real phone unlinking a real linked iPad over a live msgr-server is observed only here; a blank field
+means not observed, never passed.
+
+What is automated: MessageSocketUnlinkTests (4403 is terminal, 4409 and every other end are not), DeliveryCoordinatorUnlinkTests,
+CredentialRejectionTests, DeviceWipeTests (a real SQLCipher store, every Keychain item, the attachments and the caches),
+DeviceUnlinkNoticeTests, DeviceUnlinkRejectionTests (the probe), UnlinkThisIPadTests (server first, then the same wipe),
+PreKeySetupUnlinkTests, LinkedDevicesThisDeviceTests and DeviceWipeKeychainTests (the real Keychain, both access groups) on
+`swift test` / the simulator run. What only this check shows: the real relay's 4403, the real idle sweep and a real
+Keychain surviving a relaunch.
+
+**Actions**
+
+1. With msgr-server running locally, link an iPad to an iPhone (MSGR-32.2-IOS above) and send a message each way, so the
+   iPad has a store, an attachment (send a photo) and a notification.
+2. On the iPhone: **Settings › Privacy › Linked devices**, swipe the iPad row, **Unlink**. Watch the iPad.
+3. Re-link the iPad, then on the iPad: **Settings › Linked devices › Unlink this iPad**, **Cancel**; then again, **Unlink**.
+4. Re-link, put the iPad in airplane mode, **Unlink this iPad › Unlink**; turn it back on and retry.
+5. Re-link and let the iPad sit in the background; unlink it from the phone; open the iPad (no live socket, so no 4403).
+6. Force-quit the iPad app while its unlink is erasing (hard to time: kill it right after tapping **Unlink**), relaunch.
+
+**Expected observation**
+
+- Step 2: the iPad leaves its split view for "Link this iPad to your phone" with no message, photo, notification or
+  Keychain item left (link it again and confirm none of the old chats or photos come back).
+- Step 3: Cancel sends nothing; Unlink erases and shows the link screen.
+- Step 4: offline, the iPad shows "Couldn't unlink this iPad. Try again." and keeps everything; online it unlinks.
+- Step 5: the iPad's first request is answered 401, its one `GET /v1/devices` probe is answered 401, and it erases the same way.
+- Step 6: the link screen shows after relaunch and nothing of the old account is left.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: phone unlinks the iPad, iPad erased | |
+| Step 3: Cancel, then Unlink | |
+| Step 4: offline notice, then success | |
+| Step 5: 401 + probe, erased | |
+| Step 6: interrupted wipe finished at launch | |
+
 ## MSGR-32.13-IOS — a linked iPad imports its phone's chats (real phone, real iPad)
 
 **Status: PENDING.** The real two-device import against a live msgr-server is observed only here; a blank field means

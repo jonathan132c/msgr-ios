@@ -16,6 +16,16 @@ final class LaunchDatabase: @unchecked Sendable {
         self.open = open
     }
 
+    /// MSGR-32.8-IOS: drops the cached database so the next `database()` opens (or creates) afresh. The unlink wipe
+    /// calls it once every consumer has stopped, before the files are unlinked. It deliberately does NOT call
+    /// `MsgrDatabase.close()`: a closed queue crashes on the next suspension; unlinking an open inode is safe, and its
+    /// pages are unreadable once the dbKey is gone.
+    func retire() {
+        lock.lock()
+        defer { lock.unlock() }
+        opened = nil
+    }
+
     /// The shared database, opening it on first use.
     func database() throws(MsgrStorageError) -> MsgrDatabase {
         lock.lock()

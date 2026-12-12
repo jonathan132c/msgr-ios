@@ -198,26 +198,6 @@ public struct LinkedDevicesView: View {
         .accessibilityIdentifier("linked-devices-retry")
     }
 
-    /// A spinner beside static status copy (the first load, or a link waiting for the other device).
-    private func progressLine(
-        _ text: String,
-        id: String,
-        inset: CGFloat = LinkedDevicesStyle.screenPadding
-    ) -> some View {
-        HStack(spacing: LinkedDevicesStyle.sectionGap) {
-            ProgressView()
-                .tint(LinkedDevicesStyle.progressTint)
-            Text(text)
-                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.progressFace, LinkedDevicesStyle.progressSize))
-                .foregroundStyle(LinkedDevicesStyle.progressForeground)
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget, alignment: .leading)
-        .padding(.horizontal, inset)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
-    }
-
     /// What the list area says when this phone is the account's only device.
     private var emptyState: some View {
         Text(LinkedDevicesPresenter.emptyText)
@@ -260,6 +240,11 @@ public struct LinkedDevicesView: View {
             if model.isTransferringHistory {
                 progressLine(LinkedDevicesPresenter.historyTransferringText, id: "linked-devices-history", inset: 0)
             }
+            if model.isUnlinkingThisDevice {
+                // MSGR-32.8-IOS: the confirmed unlink's server call and erase are in flight.
+                progressLine(LinkedDevicesPresenter.unlinkingThisDeviceText, id: "linked-devices-unlinking", inset: 0)
+            }
+            LinkedDevicesThisDeviceRow(model: model)
             Button {
                 model.beginScanning()
             } label: {
@@ -280,6 +265,28 @@ public struct LinkedDevicesView: View {
             .accessibilityIdentifier("linked-devices-link")
         }
         .padding(LinkedDevicesStyle.screenPadding)
+    }
+}
+
+extension LinkedDevicesView {
+    /// A spinner beside static status copy (the first load, a link waiting for the other device, or an unlink).
+    private func progressLine(
+        _ text: String,
+        id: String,
+        inset: CGFloat = LinkedDevicesStyle.screenPadding
+    ) -> some View {
+        HStack(spacing: LinkedDevicesStyle.sectionGap) {
+            ProgressView()
+                .tint(LinkedDevicesStyle.progressTint)
+            Text(text)
+                .font(LinkedDevicesStyle.font(LinkedDevicesStyle.progressFace, LinkedDevicesStyle.progressSize))
+                .foregroundStyle(LinkedDevicesStyle.progressForeground)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget, alignment: .leading)
+        .padding(.horizontal, inset)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
     }
 }
 
