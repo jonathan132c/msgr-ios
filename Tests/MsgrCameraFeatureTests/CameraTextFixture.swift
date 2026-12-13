@@ -120,9 +120,16 @@ struct LumaMap {
             return true
         }
         XCTAssertTrue(drawn, "could not read the picture's pixels")
-        values = stride(from: 0, to: pixels.count, by: 4).map { index in
-            UInt8((Int(pixels[index]) * 299 + Int(pixels[index + 1]) * 587 + Int(pixels[index + 2]) * 114) / 1000)
+        var luma = [UInt8]()
+        luma.reserveCapacity(width * height)
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let red = Int(pixels[index]) * 299
+            let green = Int(pixels[index + 1]) * 587
+            let blue = Int(pixels[index + 2]) * 114
+            let weighted = red + green + blue
+            luma.append(UInt8(weighted / 1000))
         }
+        values = luma
     }
 
     func luma(_ x: Int, _ y: Int) -> UInt8 {
