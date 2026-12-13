@@ -78,10 +78,18 @@ public enum GroupInfoStyle {
     /// The Invite link and Disappearing messages rows (`height: 52px`).
     public static let linkRowHeight = MsgrMetric.settingsRowHeight
     public static let rowLabel = MsgrColor.text
+    /// MSGR-33.10-IOS: a disabled row's title (a member's Require screenshot blocking): the muted colour, since the
+    /// shared switch style neither tints nor dims.
+    public static let rowDisabledLabel = MsgrColor.muted
     public static let rowValue = MsgrColor.muted
     public static let rowSize = MsgrMetric.bodySize
     /// The Invite link and timer glyphs (stroked in the flat accent).
     public static let rowIcon = MsgrColor.accent
+
+    /// A row title's colour: muted while the row is disabled.
+    public static func rowLabelColor(isDisabled: Bool) -> Color {
+        isDisabled ? rowDisabledLabel : rowLabel
+    }
 
     // MARK: Members
 

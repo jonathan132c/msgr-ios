@@ -74,6 +74,8 @@ final class MsgrMigrationV10Tests: XCTestCase {
             "sender_key_distributed", "server_confirmed",
             // MSGR-6.16-IOS (v32_group_avatar): the group photo's token; the bytes live in `group_avatars`.
             "avatar_loaded_id",
+            // MSGR-33.10-IOS (v36_screenshot_policy): the admins' screenshot requirement.
+            "block_screenshotters",
         ])
         let memberColumns = try queue.read { db in try db.columns(in: "group_members").map(\.name) }
         XCTAssertEqual(memberColumns, ["group_id", "aci", "member_id", "role", "position", "display_name", "label"])

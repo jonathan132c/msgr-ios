@@ -346,6 +346,7 @@ extension GroupInfoScreenView {
                         action: info.isAdmin ? { permissionPicker = row } : nil
                     )
                 }
+                GroupScreenshotRow(model: model) // MSGR-33.10-IOS: Require screenshot blocking
             }
             .background(GroupInfoStyle.cardFill, in: cardShape)
         }

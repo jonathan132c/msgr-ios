@@ -373,8 +373,11 @@ extension MsgrMigrations {
         migrator.registerMigration("v35_direct_disbands") { db in
             try db.execute(sql: "CREATE TABLE direct_disbands (peer TEXT PRIMARY KEY, cutoff INTEGER NOT NULL)")
         }
+        // MSGR-33.10-IOS: the per-chat screenshot requirement and the group flag, appended after every shipped
+        // migration (so after v35_direct_disbands).
+        registerScreenshotPolicy(&migrator)
         // MSGR-33.7-IOS: the peer's screenshot flag, appended after every shipped migration (so after
-        // v35_direct_disbands).
+        // v36_screenshot_policy).
         registerScreenshotFlag(&migrator)
     }
 }

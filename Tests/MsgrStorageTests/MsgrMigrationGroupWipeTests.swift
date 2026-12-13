@@ -20,10 +20,10 @@ final class MsgrMigrationGroupWipeTests: XCTestCase {
 
     func testItFollowsEveryShippedMigration() {
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(5)),
+            Array(MsgrMigrations.identifiers.suffix(6)),
             [
                 "v32_group_avatar", "v33_group_wipe", "v34_own_story_videos", "v35_direct_disbands",
-                "v34_peer_screenshot_flag",
+                "v36_screenshot_policy", "v34_peer_screenshot_flag",
             ]
         )
     }

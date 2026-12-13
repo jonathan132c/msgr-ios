@@ -122,6 +122,9 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     public var contact = ContactProfileDetails()
     /// The peer allows screenshots (MSGR-33.7-IOS): the header and contact-profile tiles carry the warning dot.
     public var peerAllowsScreenshots = false
+    /// MSGR-33.10-IOS: the other side's screenshot requirement applies (the peer's in a 1:1 chat, the group's flag in a
+    /// group); the conversation locks while it holds and this device's Block screenshots is off.
+    public var screenshotRequirementApplies = false
 
     /// What VoiceOver reads for the header's tile when it draws the picture. A group's reads "group photo", as Group
     /// info's hero does (MSGR-6.16-IOS).
@@ -267,7 +270,8 @@ public struct ConversationPresenter: Sendable {
             isGroup: snapshot.isGroup,
             peerAvatar: snapshot.peerAvatar,
             contact: ContactProfileDetails(snapshot: snapshot),
-            peerAllowsScreenshots: Self.peerAllowsScreenshots(snapshot)
+            peerAllowsScreenshots: Self.peerAllowsScreenshots(snapshot),
+            screenshotRequirementApplies: snapshot.screenshotRequirementApplies
         )
     }
 

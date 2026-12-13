@@ -98,7 +98,7 @@ final class LinkPreviewStorageTests: XCTestCase {
         // v18_extension_notified, then MSGR-18.2-IOS's v19_muted, then MSGR-9.4-IOS's v19_backup_last_success, are
         // appended after it.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(linkPreviewMigrationOrder.count)),
+            Array(MsgrMigrations.identifiers.dropLast().suffix(linkPreviewMigrationOrder.count)),
             linkPreviewMigrationOrder
         )
     }

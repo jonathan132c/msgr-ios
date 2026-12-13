@@ -60,7 +60,7 @@ final class MsgrMigrationOnboardingTests: XCTestCase {
         // MSGR-29.2-IOS's chat background migrations follow that.
         XCTAssertEqual(MsgrMigrations.identifiers.last, "v34_peer_screenshot_flag")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(26)),
+            Array(MsgrMigrations.identifiers.suffix(27)),
             [
                 "v16_account_state", "v16_contact_names", "v17_onboarding", "v18_extension_notified", "v19_muted",
                 "v19_backup_last_success", "v20_nicknames",
@@ -75,6 +75,7 @@ final class MsgrMigrationOnboardingTests: XCTestCase {
                 "v33_group_wipe",
                 "v34_own_story_videos",
                 "v35_direct_disbands",
+                "v36_screenshot_policy",
                 "v34_peer_screenshot_flag",
             ]
         )

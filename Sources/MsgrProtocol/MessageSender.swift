@@ -115,7 +115,7 @@ public actor MessageSender {
             card: card,
             messageID: messageID
         )
-        let document = ContentDocument.text(
+        let document = try ContentDocument.text(
             timestamp: timestamp,
             body: body,
             quote: quote.map {
@@ -128,7 +128,7 @@ public actor MessageSender {
             profileKey: localProfileKey(),
             expireTimerSeconds: inserted.timerSeconds,
             linkPreview: card?.document
-        )
+        ).blockingScreenshots(screenshotRequirementForText(conversationID: conversationID))
         try await submit(document, timestamp: timestamp, to: recipient)
         try storage { try messages.markSent(messageID: inserted.id) }
         // MSGR-7.3-IOS: the account's other devices get their copy; the peer already has the message, so a failed

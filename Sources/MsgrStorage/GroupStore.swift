@@ -168,13 +168,6 @@ public final class GroupStore: Sendable {
         }
     }
 
-    /// The group info screen's data for `conversationID`; `localAci` marks this account's row (listed first).
-    public func info(conversationID: String, localAci: String) throws(MsgrStorageError) -> GroupInfoSnapshot {
-        let snapshot = try read { db in try Self.infoSnapshot(db, conversationID: conversationID, localAci: localAci) }
-        guard let snapshot else { throw .conversationNotFound }
-        return snapshot
-    }
-
     // MARK: - Transactions
 
     func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
@@ -236,9 +229,10 @@ extension GroupStore {
             INSERT INTO groups (
                 id, conversation_id, group_key, revision, description, avatar_attachment_id, add_members,
                 send_messages, edit_info, pin_messages, invite_link_id, invite_link_approval, membership,
-                sender_key_distributed, server_confirmed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                sender_key_distributed, server_confirmed, block_screenshotters
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (id) DO UPDATE SET
+                block_screenshotters = excluded.block_screenshotters,
                 group_key = excluded.group_key, revision = excluded.revision, description = excluded.description,
                 avatar_attachment_id = excluded.avatar_attachment_id, add_members = excluded.add_members,
                 send_messages = excluded.send_messages, edit_info = excluded.edit_info,
@@ -253,6 +247,7 @@ extension GroupStore {
                 record.permissions.sendMessages.rawValue, record.permissions.editInfo.rawValue,
                 record.permissions.pinMessages.rawValue, record.inviteLinkId, record.inviteLinkApproval ? 1 : 0,
                 record.membership.rawValue, record.senderKeyDistributed ? 1 : 0, record.serverConfirmed ? 1 : 0,
+                record.blockScreenshotters ? 1 : 0,
             ]
         )
         try replaceMembers(record, db: db)
@@ -334,8 +329,8 @@ extension GroupStore {
             inviteLinkApproval: row["invite_link_approval"],
             membership: membership,
             members: members,
-            senderKeyDistributed: row["sender_key_distributed"],
-            serverConfirmed: row["server_confirmed"]
+            senderKeyDistributed: row["sender_key_distributed"], serverConfirmed: row["server_confirmed"],
+            blockScreenshotters: row["block_screenshotters"]
         )
     }
 }

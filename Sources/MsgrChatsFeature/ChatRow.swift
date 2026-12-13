@@ -51,6 +51,15 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// The peer's primary device allows screenshots (MSGR-33.7-IOS): the avatar carries the warning dot. True only for
     /// a direct conversation whose stored flag is true — never a group or note to self.
     public internal(set) var allowsScreenshots = false
+    /// MSGR-33.10-IOS: the other side requires screenshot blocking here (the peer's requirement, or the group's flag).
+    /// The row is locked — "Locked: screenshots allowed" instead of its preview — while this device's Block
+    /// screenshots is off (`isLocked(blockScreenshots:)`).
+    public internal(set) var screenshotRequirementApplies = false
+
+    /// Whether the row is locked on this device: the requirement applies while screenshots are allowed.
+    public func isLocked(blockScreenshots: Bool) -> Bool {
+        screenshotRequirementApplies && !blockScreenshots
+    }
 
     /// Whether the row shows the unread treatment (accent time, badge).
     public var isUnread: Bool {
@@ -129,7 +138,16 @@ public struct ChatRowPresenter: Sendable {
         )
         row.isGroup = entry.kind == .group
         row.allowsScreenshots = entry.kind == .direct && entry.allowsScreenshots
+        row.screenshotRequirementApplies = entry.screenshotRequirementApplies
         return row
+    }
+
+    /// MSGR-33.10-IOS: the line a locked row shows in place of its preview (no draft, no typing, no attachment glyph).
+    public static let lockedPreview = "Locked: screenshots allowed"
+
+    /// The line `row` draws: `lockedPreview` while it is locked on this device, else its preview.
+    public static func previewLine(for row: ChatRow, blockScreenshots: Bool) -> String {
+        row.isLocked(blockScreenshots: blockScreenshots) ? lockedPreview : row.preview
     }
 
     /// What VoiceOver reads for a row's profile picture (MSGR-2.15-IOS).
@@ -157,7 +175,11 @@ public struct ChatRowPresenter: Sendable {
 
     /// The row speaks the peer's safety-number verification after the avatar it drew, including the initials fallback
     /// when picture bytes do not decode. Typing stays the trailing phrase. The tile itself is hidden from VoiceOver.
-    public static func rowAccessibilityLabel(for row: ChatRow, avatar: MsgrAvatarState) -> String {
+    public static func rowAccessibilityLabel(
+        for row: ChatRow,
+        avatar: MsgrAvatarState,
+        blockScreenshots: Bool = true
+    ) -> String {
         var label = row.accessibilityLabel
         if avatar == .image {
             label += ", \(picturePhrase(for: row))"
@@ -167,7 +189,8 @@ public struct ChatRowPresenter: Sendable {
         if row.isVerified {
             label += ", safety number verified"
         }
-        if let typingText = row.typingText {
+        // MSGR-33.10-IOS: a locked row never speaks the typing copy (nothing of the chat is announced).
+        if let typingText = row.typingText, !row.isLocked(blockScreenshots: blockScreenshots) {
             return "\(label), \(typingText)"
         }
         return label

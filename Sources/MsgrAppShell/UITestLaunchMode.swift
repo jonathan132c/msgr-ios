@@ -269,7 +269,7 @@
             }
             // MSGR-18.2-IOS contact-profile identity key; MSGR-33.7-IOS `-msgr-ui-test-screenshot-warning` flags.
             try seedPeerProfiles(into: database, arguments: arguments)
-            try UITestConversationMessaging.seed(database, attachmentStore: attachmentStore)
+            try seedMessagingAndScreenshotLock(database, attachmentStore: attachmentStore)
             // MSGR-8.8-IOS: `-msgr-ui-test-calls history` adds call history in Mara's conversation.
             try UITestCallHistoryFixture.seedIfRequested(into: database, arguments: arguments)
             // MSGR-4.19-IOS: every seeded store is onboarded unless `-msgr-ui-test-onboarding` asks otherwise.

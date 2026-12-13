@@ -96,6 +96,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     /// only for a direct conversation whose peer's published flag opened to `true`. Always false for groups and note to
     /// self (the SQL reads it by `kind`), and for an absent, unreadable or false flag.
     public let allowsScreenshots: Bool
+    /// MSGR-33.10-IOS: the OTHER side's screenshot requirement applies here (the peer's in a 1:1 chat, the group's flag
+    /// in a group). While this device's Block screenshots is off the row is locked: it shows
+    /// "Locked: screenshots allowed" instead of a preview (the view combines this with the device preference).
+    public let screenshotRequirementApplies: Bool
 
     public init(
         id: String,
@@ -113,9 +117,11 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         isMuted: Bool = false,
         isBlocked: Bool = false,
         outgoingTick: ChatListTick? = nil,
-        allowsScreenshots: Bool = false
+        allowsScreenshots: Bool = false,
+        screenshotRequirementApplies: Bool = false
     ) {
         self.allowsScreenshots = allowsScreenshots
+        self.screenshotRequirementApplies = screenshotRequirementApplies
         self.outgoingTick = outgoingTick
         self.avatar = avatar
         self.isMuted = isMuted

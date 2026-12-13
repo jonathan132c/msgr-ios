@@ -44,7 +44,7 @@ final class MsgrMigrationMessagePreviewsTests: XCTestCase {
         // v16_contact_names, then MSGR-4.19-IOS's v17_onboarding, then MSGR-4.21-IOS's v18_extension_notified, then
         // MSGR-18.2-IOS's v19_muted, then MSGR-9.4-IOS's v19_backup_last_success follow it.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(32)),
+            Array(MsgrMigrations.identifiers.suffix(33)),
             [
                 "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
                 "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
@@ -61,6 +61,7 @@ final class MsgrMigrationMessagePreviewsTests: XCTestCase {
                 "v33_group_wipe",
                 "v34_own_story_videos",
                 "v35_direct_disbands",
+                "v36_screenshot_policy",
                 "v34_peer_screenshot_flag",
             ],
             "it must follow every shipped one"

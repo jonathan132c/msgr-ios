@@ -244,6 +244,7 @@ extension ContactProfileView {
     private var settingsCard: some View {
         VStack(spacing: 0) {
             timerRow
+            ContactProfileScreenshotRow(model: model) // MSGR-33.10-IOS: below Disappearing messages
             verifyRow
             muteRow
         }

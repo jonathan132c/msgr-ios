@@ -96,10 +96,11 @@ final class MsgrMigrationFolderIndexTests: XCTestCase {
         // MSGR-23.17-IOS's v24_own_stories follows it.
         // MSGR-19.5-IOS's v25_reaction_notifications follows that.
         // MSGR-29.2-IOS's chat background migrations follow that.
-        // MSGR-33.7-IOS's v34_peer_screenshot_flag follows v35_direct_disbands.
+        // MSGR-33.10-IOS's v36_screenshot_policy follows v35_direct_disbands, then MSGR-33.7-IOS's
+        // v34_peer_screenshot_flag.
         XCTAssertEqual(MsgrMigrations.identifiers.last, "v34_peer_screenshot_flag")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(29)),
+            Array(MsgrMigrations.identifiers.suffix(30)),
             [
                 "v13_call_history", "v15_folder_index", "v16_profile_versions", "v16_account_state",
                 "v16_contact_names", "v17_onboarding", "v18_extension_notified", "v19_muted",
@@ -115,6 +116,7 @@ final class MsgrMigrationFolderIndexTests: XCTestCase {
                 "v33_group_wipe",
                 "v34_own_story_videos",
                 "v35_direct_disbands",
+                "v36_screenshot_policy",
                 "v34_peer_screenshot_flag",
             ]
         )
