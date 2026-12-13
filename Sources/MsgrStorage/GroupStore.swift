@@ -180,7 +180,7 @@ public final class GroupStore: Sendable {
         }
     }
 
-    private func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+    func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
         do {
             return try database.queue.write(body)
         } catch let error as MsgrStorageError {

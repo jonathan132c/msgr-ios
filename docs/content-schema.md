@@ -31,7 +31,7 @@ in this document keeps its bytes.
 | `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds`, optional `groupId` (MSGR-6.12-IOS, see "Group messages") | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
 | `call` | `v`, `kind`, `callId`, `type` = `"offer"` \| `"answer"` \| `"ice"` \| `"hangup"` \| `"busy"`, `video`, optional `sdp`, optional `candidates` = `[{candidate, sdpMLineIndex, sdpMid}]`, optional `reason` | MSGR-8.3-IOS / MSGR-8.2-ANDROID call signaling (see "Calls" below). `callId` is a lowercase UUID that correlates every step of one call. `offer` / `answer` carry a non-empty `sdp` (the full session description, its DTLS fingerprint included) and no `candidates`; `ice` carries one or more trickled `candidates` and no `sdp`; `hangup` / `busy` carry neither. `reason` is written only on a `hangup` that is not a plain hang-up (`"timeout"`). `video` is always written. Anything else is Unsupported. |
 | `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object; for a GROUP copy `groupId` in place of `destinationAci` (MSGR-6.19-IOS, see "Group sent sync") | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
-| `screenshotPolicy` | `v`, `kind`, `timestamp`, `blockScreenshotters` | MSGR-33.10-IOS (the contract of MSGR-33.9-ANDROID / 33.11-DESKTOP, see "Screenshot policy"): the sender's requirement that the other person's devices block screenshots in this 1:1 chat (`true`), or its withdrawal (`false`). Never a message row or a notification. A missing `timestamp` or a `blockScreenshotters` that is not a JSON boolean makes it Unsupported. |
+| `screenshotPolicy` | `v`, `kind`, `timestamp`, `blockScreenshotters` | MSGR-33.10-IOS (the contract of MSGR-33.9-ANDROID / 33.11-DESKTOP, see "Screenshot policy"): the sender's requirement that the other person's devices block screenshots in this 1:1 chat (`true`), or its withdrawal (`false`). Never a notification; a document that changes the stored requirement adds one system row (MSGR-33.17-IOS, "Requirement rows"). A missing `timestamp` or a `blockScreenshotters` that is not a JSON boolean makes it Unsupported. |
 | `snapshotRequest` | `v`, `kind`, `timestamp` | MSGR-7.4-IOS: a linked device of this account asks the primary (device 1) for the initial linked-device state. Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else it is Unsupported. See `docs/linked-initial-state.md`. |
 | `snapshotChunk` | `v`, `kind`, `timestamp`, `snapshotId`, `index`, `total`, `data` | MSGR-7.4-IOS: one consecutive byte range (`data`, standard base64, 1 – 32768 bytes) of the canonical `msgr-linked-initial-state-v1` document, sent by the primary in envelope type `sync` to the requesting device only. `snapshotId` is a lowercase UUID naming one response; `index` is 0-based and `total` (1 – 1024) is the bounded completion marker. Anything out of range is Unsupported. See `docs/linked-initial-state.md`. |
 | `readSync`, `deleteSync`, `blockSync`, `folderSync`, `privacySync` | see `docs/linked-account-state.md` | MSGR-7.5-IOS (`msgr-linked-account-state-v1`): the linked-device account-state changes (delivered / read state, account-scoped deletion, blocks, folders, privacy toggles). Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else they are Unsupported. MSGR-7.5-IOS also APPLIES a `sentSync` whose nested document is a `reaction`, `edit`, `pin` or `timerUpdate` as this account's own change; the `sentSync` bytes are unchanged. |
@@ -261,8 +261,9 @@ requirement of the other person with
 
 (`false` withdraws it). The keys are already sorted, so the canonical encoder writes the vector below byte for byte.
 It is always sent 1:1 (envelope type `ciphertext` / `prekey`, never a group fan-out) to every device of the peer, and
-as a `sentSync` (nested `content`, "Sent sync") to the sender's own other devices. It is never a message row, an
-unread count, a conversation, a message request or a notification.
+as a `sentSync` (nested `content`, "Sent sync") to the sender's own other devices. It is never an unread count, a
+conversation, a message request or a notification. MSGR-33.17-IOS: when a document CHANGES the stored requirement it adds
+one untyped system row to the chat, in the same transaction (see "Requirement rows" below).
 
 A receiver keeps, per chat and **per direction**, the requirement with the newest `timestamp`: a document whose
 `timestamp` is not newer than the stored one (an equal one included) changes nothing. The peer's document only ever
@@ -280,6 +281,33 @@ vectors.
 A group's requirement is not a document: the relay holds a plaintext `blockScreenshotters` boolean on the group
 (default `false`, MSGR-33.2-SERVER), returned by `GET /v1/groups/{id}` and settable in `POST` and `PATCH` by an admin
 only (403 for anyone else).
+
+#### Requirement rows (MSGR-33.17-IOS)
+
+A requirement change shows as one centred, muted system row, styled like the disappearing-messages row. It is untyped
+(no `system_type`), so no notification lookup selects it, it bumps no unread count and a received policy still owes no
+notification. It is written only when the stored VALUE changes: a stale or equal document, a newer document with the
+same boolean (it moves only the stamp), a first-ever `false` and a text that re-teaches the requirement add none.
+
+| Change | Row |
+|---|---|
+| This device's toggle, or another own device's `sentSync`, to `true` / `false` | "You required screenshot blocking" / "You stopped requiring screenshot blocking" (outgoing) |
+| The peer's document to `true` / `false` | "<Name> requires screenshot blocking" / "<Name> stopped requiring screenshot blocking" (the chat's title, or "Unknown", never an aci) |
+| A group's fetched `blockScreenshotters` changes | "Screenshot blocking is now required in this group" / "Screenshot blocking is no longer required in this group" |
+| A group admin's own PATCH on this device | the "You …" row; the refresh that follows finds no difference |
+| A group's fetched `blockScreenshotters` changes and this account is the group's ONLY admin (stored and fetched roster) | the "You …" row (outgoing) |
+| Another own device's group `sentSync` of a `screenshotPolicy` (this account's admin change) | the "You …" row (outgoing); a group-form row the fetch wrote first for that change is rewritten into it |
+
+A group's first fetch (an unstored or unconfirmed group) establishes its baseline silently. The relay's GET carries no
+actor, so the admin's device that sent the accepted PATCH also sends its OTHER devices a group `sentSync` ("Group sent
+sync": `groupId`, `timestamp`, nested `content`) whose content is
+`{"blockScreenshotters":<new value>,"kind":"screenshotPolicy","timestamp":ms,"v":1}` — best effort, like every
+own-device copy, and no new kind (a receiver predating it only records it). A receiving own device holding the
+confirmed group sets the stored flag and writes the "You …" row when the flag differs (the next fetch then finds no
+difference); when a fetch already stored the value and wrote the group form for this change as the chat's latest
+requirement row, that row is rewritten into the "You …" row. The relay stays authoritative: the next fetch stores what
+it returns. Without the copy, the fetch alone attributes the change only when this account is the only admin on both
+the stored and the fetched roster (nobody else can have made it, 403 for non-admins); otherwise it shows the group form.
 
 ### Group state (`stateCiphertext`, MSGR-6.3-IOS)
 

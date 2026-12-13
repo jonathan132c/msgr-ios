@@ -107,7 +107,29 @@ final class ScreenshotPolicySendTests: XCTestCase {
             "this account's own requirement never locks its own chat"
         )
         let rows = try pair.alice.messages.snapshot(conversationID: pair.conversation).messages
-        XCTAssertTrue(rows.isEmpty, "a policy is never a message row")
+        // MSGR-33.17-IOS: the toggle's only row is the local "You required screenshot blocking" system row.
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows.first?.kind, .system)
+        XCTAssertEqual(rows.first?.direction, .outgoing)
+        XCTAssertEqual(rows.first?.body, "You required screenshot blocking")
+    }
+
+    /// MSGR-33.17-IOS: the toggling device's row follows the stored value — a flip adds one, a repeat adds none.
+    func testTheTogglingDevicesRowsFollowTheStoredValue() async throws {
+        let pair = try await pair()
+        func bodies() throws -> [String?] {
+            try pair.alice.messages.snapshot(conversationID: pair.conversation).messages.map(\.body)
+        }
+
+        try await pair.alice.sender.sendScreenshotPolicy(conversationID: pair.conversation, on: true)
+        try await pair.alice.sender.sendScreenshotPolicy(conversationID: pair.conversation, on: true)
+        XCTAssertEqual(try bodies(), ["You required screenshot blocking"])
+
+        try await pair.alice.sender.sendScreenshotPolicy(conversationID: pair.conversation, on: false)
+        XCTAssertEqual(
+            try bodies(),
+            ["You required screenshot blocking", "You stopped requiring screenshot blocking"]
+        )
     }
 
     func testToggleOnSyncsToOwnOtherDevicesOnce() async throws {

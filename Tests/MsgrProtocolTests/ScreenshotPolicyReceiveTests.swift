@@ -7,8 +7,9 @@ import XCTest
 
 /// MSGR-33.10-IOS AC2 through the production `EnvelopeProcessor` over two real parties: a received `screenshotPolicy`
 /// moves the PEER's requirement only when newer (per chat, per direction), an equal or older one changes nothing, a
-/// text with the field relearns it and a text without it never clears it; none of it is a row, a request or a
-/// notification.
+/// text with the field relearns it and a text without it never clears it; none of it is a request or a notification.
+/// MSGR-33.17-IOS: a document that CHANGES the stored requirement adds exactly one system row (the second task of that
+/// ticket replaces MSGR-33.10-IOS's "never a row" rule); an ignored, stale or unchanged one adds none.
 final class ScreenshotPolicyReceiveTests: XCTestCase {
     private var directory: URL?
 
@@ -81,22 +82,36 @@ final class ScreenshotPolicyReceiveTests: XCTestCase {
         .screenshotPolicy(blockScreenshotters: on, timestamp: timestamp)
     }
 
-    func testAPolicyRaisesThePeerRequirementAndOwesNothing() async throws {
-        let pair = try await pair()
+    private func title(_ pair: Pair, _ name: String) throws {
+        try pair.bob.database.queue.write { db in
+            try db.execute(
+                sql: "UPDATE conversations SET title = ? WHERE id = ?",
+                arguments: [name, pair.bobConversation]
+            )
+        }
+    }
 
-        let outcome = try await deliver(policy(true, at: 100), pair)
+    func testAPolicyRaisesThePeerRequirementAndOwesNoNotification() async throws {
+        let pair = try await pair()
+        try title(pair, "Mara")
+
+        let outcome = try await deliver(policy(true, at: 100), pair, guid: "policy-1")
 
         XCTAssertEqual(outcome, .applied(.screenshotPolicyApplied))
         XCTAssertFalse(DeliveryCoordinator.isUnannounced(outcome), "a policy owes a notification")
         let stored = try state(pair)
         XCTAssertTrue(stored.requirement)
         XCTAssertEqual(stored.stamp, 100)
-        XCTAssertEqual(try count(pair, "SELECT COUNT(*) FROM messages"), 0, "a policy wrote a message row")
         XCTAssertEqual(try count(pair, "SELECT COUNT(*) FROM conversations"), 1, "a policy made a conversation")
         let snapshot = try pair.bob.messages.snapshot(conversationID: pair.bobConversation)
         XCTAssertTrue(snapshot.screenshotRequirementApplies)
         XCTAssertEqual(snapshot.requestState, .accepted, "a policy changed the request state")
-        XCTAssertEqual(snapshot.messages.count, 0)
+        // MSGR-33.17-IOS: exactly the one untyped system row, naming the chat's title and never the aci.
+        let written = snapshot.messages
+        XCTAssertEqual(written.map(\.body), ["Mara requires screenshot blocking"])
+        XCTAssertEqual(written.first?.kind, .system)
+        XCTAssertEqual(written.first?.direction, .incoming)
+        XCTAssertNil(written.first?.systemType, "the row must stay untyped so nothing announces it")
     }
 
     func testOlderPolicyIsIgnoredAndBothGuidsAreRecorded() async throws {
@@ -112,7 +127,7 @@ final class ScreenshotPolicyReceiveTests: XCTestCase {
         XCTAssertEqual(stored.stamp, 200)
         XCTAssertTrue(try pair.bob.messages.isProcessed(guid: "newer"))
         XCTAssertTrue(try pair.bob.messages.isProcessed(guid: "older"))
-        XCTAssertEqual(try count(pair, "SELECT COUNT(*) FROM messages"), 0)
+        XCTAssertEqual(try count(pair, "SELECT COUNT(*) FROM messages"), 1, "only the newer true added a row")
         XCTAssertEqual(try count(pair, "SELECT COUNT(*) FROM conversations"), 1)
     }
 
@@ -187,7 +202,7 @@ final class ScreenshotPolicyReceiveTests: XCTestCase {
         let stored = try state(pair)
         XCTAssertTrue(stored.requirement, "a text without the field cleared the requirement")
         XCTAssertEqual(stored.stamp, 100)
-        XCTAssertEqual(try count(pair, "SELECT COUNT(*) FROM messages"), 1)
+        XCTAssertEqual(try count(pair, "SELECT COUNT(*) FROM messages"), 2, "the policy row and the text")
     }
 
     /// A peer that lost its state relearns it from the next text: the requirement at the TEXT's timestamp.
@@ -283,9 +298,20 @@ final class ScreenshotPolicyReceiveTests: XCTestCase {
         XCTAssertEqual(own, true)
         XCTAssertEqual(peer, true, "the own sync touched the peer's direction")
         XCTAssertEqual(peerStamp, 5)
-        let rows = try await device2.database.queue.read { db in
-            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM messages") ?? 0
-        }
-        XCTAssertEqual(rows, 0, "the own sync wrote a message row")
+        // MSGR-33.17-IOS: the own sync adds exactly one outgoing "You required …" row, never the <Name> form.
+        let written = try device2.messages.snapshot(conversationID: device2Conversation).messages
+        XCTAssertEqual(written.map(\.body), ["You required screenshot blocking"])
+        XCTAssertEqual(written.first?.kind, .system)
+        XCTAssertEqual(written.first?.direction, .outgoing)
+        XCTAssertEqual(written.first?.status, .sent)
+        XCTAssertNil(written.first?.systemType)
+
+        try await phone.sender.sendScreenshotPolicy(conversationID: phoneConversation, on: false)
+        let off = try XCTUnwrap(phone.batches(to: phone.aci).last)
+        _ = try await device2.processor.process(
+            MessagingFixture.envelope(off, from: phone, toDevice: 2, guid: "sync-2")
+        )
+        let bodies = try device2.messages.snapshot(conversationID: device2Conversation).messages.map(\.body)
+        XCTAssertEqual(bodies, ["You required screenshot blocking", "You stopped requiring screenshot blocking"])
     }
 }

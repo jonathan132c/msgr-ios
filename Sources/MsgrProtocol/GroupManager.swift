@@ -148,7 +148,10 @@ public actor GroupManager {
         }
         let saved = record
         try storage {
-            _ = try groups.save(saved)
+            // MSGR-33.17-IOS: saved with the one requirement row when the fetched flag differs from the stored one (a
+            // relay without the field keeps it, so never a row): "You …" when this account is the only admin, so an
+            // admin's other devices show the admin's row; the group form otherwise.
+            _ = try groups.saveRefreshed(saved, ownAci: own, rowTimestamp: Int64(clamping: clock.nowMilliseconds))
             if forget {
                 try groups.forgetSenderKeys(groupID: saved.id)
             }
