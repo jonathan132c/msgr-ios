@@ -38,6 +38,16 @@ extension ConversationStyle {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: columnNameSize)
     }
 
+    // MARK: Composer hint (MSGR-32.3-IOS)
+
+    /// The "Return to send" hint after the field's text: 12 pt, muted, 10 pt gap (the artboard's composer `label`).
+    static let composerHintSize = MsgrMetric.splitComposerHintSize
+    static let composerHintGap = MsgrMetric.splitComposerHintGap
+    static let composerHintInk = MsgrColor.muted
+    static var composerHintFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: composerHintSize)
+    }
+
     // MARK: Message list
 
     /// The bubbles' cap: 460 pt in the column, 280 pt on the compact screen.

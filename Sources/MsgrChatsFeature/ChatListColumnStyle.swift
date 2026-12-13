@@ -7,8 +7,8 @@ import SwiftUI
 ///
 /// The column: a 56 pt header (the sidebar toggle, the 28 pt title, the 44 pt New message button on the accent fade),
 /// the 44 pt search field on `surface`, then the list pane holding the message-request banner on the neutral fade and
-/// the conversation rows, the selected one filled with `surface` in a radius-18 shape. The artboard's ⌘N tooltip and ⌘F
-/// hint ship with the hardware-keyboard piece, so neither is drawn here.
+/// the conversation rows, the selected one filled with `surface` in a radius-18 shape. MSGR-32.3-IOS adds the New
+/// message button's "New message (⌘N)" tooltip and the search field's ⌘F chip.
 enum ChatListColumnStyle {
     // MARK: Column
 
@@ -40,6 +40,8 @@ enum ChatListColumnStyle {
     static let newMessageIconSize = MsgrMetric.splitChatsNewMessageIconSize
     static let newMessageSymbol = "square.and.pencil"
     static let newMessageLabel = "New message"
+    /// The button's pointer-hover tooltip (the artboard's `title="New message (⌘N)"`).
+    static let newMessageTooltip = "New message (⌘N)"
 
     // MARK: Search
 
@@ -56,6 +58,25 @@ enum ChatListColumnStyle {
     static let searchIconSize = MsgrMetric.splitChatsSearchIconSize
     static let searchPlaceholder = MsgrColor.muted
     static let searchText = MsgrColor.text
+
+    /// The ⌘F chip after the field (MSGR-32.3-IOS): 12 pt JetBrains Mono, padding 2 / 6, a 1 pt `--line` border,
+    /// radius 6, in the field's muted ink.
+    static let searchHintText = "⌘F"
+    static let searchHintSize = MsgrMetric.splitChatsSearchHintSize
+    static var searchHintFont: Font {
+        MsgrFont.scaled(MsgrFont.monoMedium, size: searchHintSize)
+    }
+
+    static let searchHintInk = MsgrColor.muted
+    static let searchHintBorder = MsgrColor.border
+    static let searchHintBorderWidth = MsgrMetric.splitChatsSearchHintBorderWidth
+    static let searchHintShape = RoundedRectangle(
+        cornerRadius: MsgrMetric.splitChatsSearchHintRadius, style: .continuous
+    )
+    static let searchHintPadding = EdgeInsets(
+        top: MsgrMetric.splitChatsSearchHintVertical, leading: MsgrMetric.splitChatsSearchHintHorizontal,
+        bottom: MsgrMetric.splitChatsSearchHintVertical, trailing: MsgrMetric.splitChatsSearchHintHorizontal
+    )
 
     // MARK: List pane
 

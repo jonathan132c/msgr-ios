@@ -22,6 +22,9 @@ import SwiftUI
 /// MSGR-5.7-IOS: a pending message request shows the Accept / Block / Report panel instead, a blocked peer "You
 /// blocked this person · Unblock"; while an own message is being edited, an "Editing message" bar with a cancel button
 /// sits above the field. The bars live in `ComposerView+Bars`.
+///
+/// MSGR-32.3-IOS: in the regular layout's conversation column with a hardware keyboard attached, Return sends,
+/// Shift-Return inserts a newline, and the field ends in the "Return to send" hint (`ComposerHardwareKeyboard`).
 struct ComposerView: View {
     @Bindable var model: ConversationModel
     /// MSGR-31.10-IOS: the Camera button's action — the shell's camera, sending to this conversation only. Nil draws no
@@ -30,6 +33,14 @@ struct ComposerView: View {
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// MSGR-32.3-IOS: Return sends and the "Return to send" hint shows only in the conversation column while a
+    /// hardware keyboard is attached; the compact screen never gets either.
+    @Environment(\.conversationChrome) private var chrome
+    @Environment(\.msgrHardwareKeyboardAttached) private var hardwareKeyboardAttached
+
+    private var hardwareReturnToSend: Bool {
+        chrome.layout == .column && hardwareKeyboardAttached
+    }
 
     var body: some View {
         VStack(spacing: ConversationStyle.composerGap) {
@@ -213,12 +224,14 @@ struct ComposerView: View {
         #endif
             .accessibilityLabel("Message")
             .accessibilityIdentifier("conversation-composer")
+            .modifier(ComposerHardwareKeyboard(enabled: hardwareReturnToSend, canSend: model.canSend) { model.send() })
             .padding(.horizontal, ConversationStyle.composerFieldPadding)
             .frame(minHeight: ConversationStyle.minHitTarget)
             .background(
                 ConversationStyle.fieldFill,
                 in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
             )
+            .msgrTestFrame("conversation-composer-field")
     }
 
     private func tileButton(

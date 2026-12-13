@@ -33,6 +33,14 @@ struct SplitShellView: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Whether a hardware keyboard is attached (MSGR-32.3-IOS): the injected monitor, else the live one.
+    @State private var keyboard: HardwareKeyboardMonitor
+
+    init(state: ShellState, destinations: ShellDestinations) {
+        self.state = state
+        self.destinations = destinations
+        _keyboard = State(initialValue: destinations.hardwareKeyboard ?? .live())
+    }
 
     var body: some View {
         Group {
@@ -96,6 +104,8 @@ struct SplitShellView: View {
                 }
             }
         }
+        // MSGR-32.3-IOS: the columns only — Settings' full-window layout and compact never see the signal.
+        .environment(\.msgrHardwareKeyboardAttached, keyboard.isAttached)
         .sheet(item: $state.chatsSheet) { sheet in
             ChatListSheetView(sheet: sheet, model: destinations.chatList) { conversationID in
                 state.chatsSheet = nil
