@@ -280,8 +280,12 @@ public extension MsgrMetric {
     /// How far a pinch shrinks or grows an item (derived — the artboard has no gesture values).
     static let cameraSendEditTextMinScale: CGFloat = 0.5
     static let cameraSendEditTextMaxScale: CGFloat = 4
-    /// The text entry field's height: the message field's 44 pt (`height: 44px`).
-    static let cameraSendEditTextFieldHeight: CGFloat = 44
+    /// MSGR-11.260-IOS: how far one VoiceOver Move action shifts a text item, as a share of the picture's width or
+    /// height (derived — the artboard has no accessibility values).
+    static let cameraSendEditTextNudge: CGFloat = 0.05
+    /// MSGR-11.260-IOS: the factor one VoiceOver adjust (swipe up / down) grows or shrinks a text item's scale by
+    /// (derived), so 0.5 → 4 takes about nine steps.
+    static let cameraSendEditTextScaleStep: CGFloat = 1.25
 
     // MARK: Tablet (MSGR-31.2-IOS: no tablet camera artboard exists)
 

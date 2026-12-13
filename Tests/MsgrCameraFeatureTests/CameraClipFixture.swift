@@ -13,8 +13,35 @@ enum CameraClipFixture {
     /// The fixture's grey (luma 64): text burned in white reads far brighter.
     static let shade: UInt8 = 0x40
 
+    /// How long the writer's input may stay not-ready before the fixture gives up (MSGR-11.260-IOS). Three tiny frames
+    /// are ready at once; only a stuck writer waits this long, and that fails the test instead of hanging the gate.
+    static let readyBudget: Duration = .seconds(10)
+
     enum Failure: Error {
+        /// The writer left `.writing` (failed or cancelled), with its error's description.
         case writerFailed(String)
+        /// The writer is still `.writing` but its input never became ready within the budget.
+        case inputNeverReady
+    }
+
+    /// Waits until the writer input is ready for more media (MSGR-11.260-IOS). Each pass checks, in order: ready, so
+    /// return; the writer no longer `.writing`, so it failed (`writerFailed`, with its error) — a failed writer never
+    /// makes its input ready again; the `deadline` passed, so `inputNeverReady`; otherwise yield and look again. The
+    /// three probes are closures so a test drives each branch without a real writer.
+    static func waitUntilReady(
+        isReady: () -> Bool,
+        status: () -> AVAssetWriter.Status,
+        error: () -> Error?,
+        deadline: ContinuousClock.Instant = .now + readyBudget
+    ) async throws {
+        while true {
+            if isReady() {
+                return
+            }
+            guard status() == .writing else { throw Failure.writerFailed(String(describing: error())) }
+            guard ContinuousClock.now < deadline else { throw Failure.inputNeverReady }
+            await Task.yield()
+        }
     }
 
     /// Writes the clip into `directory` and returns its bytes.
@@ -52,9 +79,9 @@ enum CameraClipFixture {
         writer.startSession(atSourceTime: .zero)
         for frame in 0 ..< 3 {
             let buffer = try pixelBuffer(width: width, height: height)
-            while !input.isReadyForMoreMediaData {
-                await Task.yield()
-            }
+            try await waitUntilReady(
+                isReady: { input.isReadyForMoreMediaData }, status: { writer.status }, error: { writer.error }
+            )
             guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 10)) else {
                 throw Failure.writerFailed(String(describing: writer.error))
             }

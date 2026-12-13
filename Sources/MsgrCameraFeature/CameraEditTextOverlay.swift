@@ -17,10 +17,19 @@ struct CameraEditTextOverlay: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // MSGR-11.260-IOS: only an item's centre is kept inside the picture (`CameraTextItem.clamped`), so text near an
+        // edge or scaled up overhangs it. Send's flatten and burn keep only the picture's own area, so the preview is
+        // clipped to the same rectangle and shows exactly what is sent.
+        .mask(alignment: .topLeading) {
+            Rectangle()
+                .frame(width: fitted.width, height: fitted.height)
+                .offset(x: fitted.minX, y: fitted.minY)
+        }
     }
 }
 
-/// One placed text item: its text (label), a hint, `camera-edit-text-item-<id>`.
+/// One placed text item: its text (label), a hint, `camera-edit-text-item-<id>`. Its drag-and-pinch gestures have
+/// VoiceOver equivalents (MSGR-11.260-IOS): four Move actions, and adjustable increment / decrement for its size.
 struct CameraEditTextItem: View {
     @Bindable var model: CameraSendModel
     let item: CameraTextItem
@@ -35,14 +44,42 @@ struct CameraEditTextItem: View {
             .font(CameraSendStyle.textFont(size: CameraTextLayout.fontSize(scale: scale, pictureSize: fitted.size)))
             .foregroundStyle(CameraSendStyle.textInk)
             .fixedSize()
+            // MSGR-11.260-IOS: a small item still has a 44 pt touch target; the text stays centred in it.
+            .frame(minWidth: CameraSendStyle.textItemMinTarget, minHeight: CameraSendStyle.textItemMinTarget)
             .contentShape(Rectangle())
             .highPriorityGesture(SimultaneousGesture(moving, resizing))
             .accessibilityElement()
             .accessibilityLabel(item.text)
+            .accessibilityValue(CameraSendPresenter.textItemValue(scale: item.scale))
             .accessibilityHint(CameraSendPresenter.textItemHint)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: resize(larger: true)
+                case .decrement: resize(larger: false)
+                @unknown default: break
+                }
+            }
+            .accessibilityAction(named: CameraSendPresenter.textItemMoveLeft) { nudge(dx: -1, dy: 0) }
+            .accessibilityAction(named: CameraSendPresenter.textItemMoveRight) { nudge(dx: 1, dy: 0) }
+            .accessibilityAction(named: CameraSendPresenter.textItemMoveUp) { nudge(dx: 0, dy: -1) }
+            .accessibilityAction(named: CameraSendPresenter.textItemMoveDown) { nudge(dx: 0, dy: 1) }
             .accessibilityIdentifier("camera-edit-text-item-\(item.id)")
-            // Placed last, so the item's frame (and its accessibility frame) is the text's, not the whole picture's.
+            // Placed last, so the item's frame (and its accessibility frame) is its 44 pt target, not the picture's.
             .position(x: fitted.minX + center.x * fitted.width, y: fitted.minY + center.y * fitted.height)
+    }
+
+    /// The item as the edit list holds it now: two actions in a row, before the view has re-rendered, each build on the
+    /// last one's result rather than on the value this view was drawn with.
+    private var current: CameraTextItem {
+        model.editList.texts.first { $0.id == item.id } ?? item
+    }
+
+    private func nudge(dx: CGFloat, dy: CGFloat) {
+        model.moveText(id: item.id, to: CameraTextLayout.nudged(current.center, dx: dx, dy: dy))
+    }
+
+    private func resize(larger: Bool) {
+        model.scaleText(id: item.id, to: CameraTextLayout.stepped(scale: current.scale, larger: larger))
     }
 
     private var moving: some Gesture {
@@ -67,7 +104,8 @@ struct CameraEditTextItem: View {
     }
 }
 
-/// Add text's panel under the top row while the tool is active: the entry field (styled like the message field) and a
+/// Add text's panel under the top row while the tool is active: the entry field (styled like the message field, so its
+/// height is the message field's `CameraSendStyle.fieldHeight`) and a
 /// 44 pt Done that places the draft over the picture.
 struct CameraEditTextPanel: View {
     @Bindable var model: CameraSendModel
@@ -83,7 +121,7 @@ struct CameraEditTextPanel: View {
             .font(CameraSendStyle.fieldFont)
             .foregroundStyle(CameraSendStyle.fieldInk)
             .padding(.horizontal, CameraSendStyle.fieldPadding)
-            .frame(minHeight: CameraSendStyle.textFieldHeight)
+            .frame(minHeight: CameraSendStyle.fieldHeight)
             .background(
                 CameraSendStyle.fieldFill,
                 in: RoundedRectangle(cornerRadius: CameraSendStyle.fieldCornerRadius)
