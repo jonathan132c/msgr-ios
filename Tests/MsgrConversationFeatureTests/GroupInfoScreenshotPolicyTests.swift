@@ -14,7 +14,7 @@ final class GroupInfoScreenshotPolicyTests: XCTestCase {
         var info = GroupInfoFixture.info
         info.isAdmin = false
         let groups = RecordingGroups(info: info)
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
 
         XCTAssertFalse(model.canChangeScreenshotRequirement)
@@ -34,7 +34,7 @@ final class GroupInfoScreenshotPolicyTests: XCTestCase {
         var info = GroupInfoFixture.info
         info.isPending = true
         let groups = RecordingGroups(info: info)
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
 
         XCTAssertFalse(model.canChangeScreenshotRequirement)
@@ -46,7 +46,7 @@ final class GroupInfoScreenshotPolicyTests: XCTestCase {
         let groups = RecordingGroups(info: GroupInfoFixture.info)
         let gate = DisbandGate()
         groups.screenshotGate = gate
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
         XCTAssertTrue(model.canChangeScreenshotRequirement)
         XCTAssertFalse(model.screenshotToggleOn)
@@ -69,7 +69,7 @@ final class GroupInfoScreenshotPolicyTests: XCTestCase {
     /// AC3: the client answers 403 → the switch reverts and "Only admins can change this" is shown.
     func testAnAdminWhoGetsA403RevertsAndSeesOnlyAdminsCanChangeThis() async {
         let groups = FixtureGroupManaging(screenshotOutcome: .notAllowed)
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
         XCTAssertFalse(model.screenshotToggleOn)
 
@@ -83,7 +83,7 @@ final class GroupInfoScreenshotPolicyTests: XCTestCase {
 
     func testAnyOtherFailureRevertsAndUsesTheGenericText() async {
         let groups = FixtureGroupManaging(screenshotOutcome: .failed)
-        let model = GroupInfoModel(conversationID: "c", groups: groups)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
 
         await model.setBlockScreenshotters(true)?.value
@@ -93,7 +93,7 @@ final class GroupInfoScreenshotPolicyTests: XCTestCase {
     }
 
     func testTheFixtureAppliesTheSwitchWhenNothingIsScripted() async {
-        let model = GroupInfoModel(conversationID: "c", groups: FixtureGroupManaging())
+        let model = GroupInfoModel(conversationID: "c", groups: FixtureGroupManaging(), mute: .unused)
         await model.load()
 
         await model.setBlockScreenshotters(true)?.value
