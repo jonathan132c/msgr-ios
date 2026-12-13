@@ -52,7 +52,8 @@ extension GroupStore {
                 db,
                 sql: "SELECT avatar FROM group_avatars WHERE group_id = ?",
                 arguments: [record.id]
-            )
+            ),
+            blockScreenshotters: record.blockScreenshotters
         )
     }
 }

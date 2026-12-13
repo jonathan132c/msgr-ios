@@ -17,7 +17,7 @@ private let linkPreviewMigrationOrder = [
     + ["v25_reaction_notifications", "v26_chat_background"]
     + ["v27_chat_background_revision", "v28_chat_background_index", "v29_chat_background_photos"]
     + ["v30_pending_shares", "v31_pending_shares_conversation", "v32_group_avatar", "v33_group_wipe"]
-    + ["v34_own_story_videos", "v35_direct_disbands", "v34_peer_screenshot_flag"]
+    + ["v34_own_story_videos", "v35_direct_disbands", "v36_screenshot_policy", "v34_peer_screenshot_flag"]
 
 /// MSGR-5.13-IOS: `v14_link_previews` and `MessageStore+LinkPreviews` — a card commits with its text, survives a
 /// restart (close + reopen of the encrypted file), never shows its thumbnail as an attachment bubble, a notification or
@@ -98,7 +98,7 @@ final class LinkPreviewStorageTests: XCTestCase {
         // v18_extension_notified, then MSGR-18.2-IOS's v19_muted, then MSGR-9.4-IOS's v19_backup_last_success, are
         // appended after it.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.dropLast().suffix(linkPreviewMigrationOrder.count)),
+            Array(MsgrMigrations.identifiers.suffix(linkPreviewMigrationOrder.count)),
             linkPreviewMigrationOrder
         )
     }

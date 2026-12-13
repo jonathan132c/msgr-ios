@@ -52,10 +52,11 @@ final class MsgrMigrationScreenshotPolicyTests: XCTestCase {
     }
 
     func testItIsTheNewestMigration() {
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v36_screenshot_policy")
+        // MSGR-33.7-IOS's v34_peer_screenshot_flag is appended after it.
+        XCTAssertEqual(MsgrMigrations.identifiers.dropLast().last, "v36_screenshot_policy")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(2)),
-            ["v35_direct_disbands", "v36_screenshot_policy"]
+            Array(MsgrMigrations.identifiers.suffix(3)),
+            ["v35_direct_disbands", "v36_screenshot_policy", "v34_peer_screenshot_flag"]
         )
     }
 }

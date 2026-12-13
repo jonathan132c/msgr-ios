@@ -22,7 +22,7 @@ final class MsgrMigrationScreenshotFlagTests: XCTestCase {
     func testItFollowsEveryShippedMigration() {
         XCTAssertEqual(
             Array(MsgrMigrations.identifiers.suffix(2)),
-            ["v35_direct_disbands", "v34_peer_screenshot_flag"]
+            ["v36_screenshot_policy", "v34_peer_screenshot_flag"]
         )
     }
 
