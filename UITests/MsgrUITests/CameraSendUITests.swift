@@ -268,7 +268,18 @@ final class CameraSendUITests: XCTestCase {
         XCTAssertTrue(toolbar.frame.insetBy(dx: -0.5, dy: -0.5).contains(crop.frame), "not on the Edit toolbar")
         // MSGR-31.18-IOS: the chip now holds Crop and rotate, Draw and Add text (the design's order), so Crop, its
         // first tool, may start left of the midline; the toolbar it sits in is what the artboard places on the right.
+        // MSGR-11.260-IOS: `crop.frame.minX > screen.midX` is NOT restored, on purpose and not for want of a check: the
+        // chip is 3 x 44 pt + 2 x 6 pt = 144 pt wide and ends left of the 44 pt Close, so on the 393 pt iPhone 15 the
+        // leading edge of its first tool falls left of the midline whatever the design intends. What the artboard
+        // fixes is checked on measured frames instead: the toolbar is on the right, Crop is its LEADING tool (Crop,
+        // Draw, Add text in that order, no overlap) and the chip ends left of Close.
         XCTAssertGreaterThan(toolbar.frame.midX, screen.midX, "the Edit toolbar is not on the right")
+        let draw = CameraUITests.element("camera-edit-draw", in: app)
+        let addText = CameraUITests.element("camera-edit-add-text", in: app)
+        XCTAssertTrue(draw.exists && addText.exists, "the toolbar lacks Draw or Add text")
+        XCTAssertLessThanOrEqual(crop.frame.maxX, draw.frame.minX + 0.5, "Crop and rotate is not before Draw")
+        XCTAssertLessThanOrEqual(draw.frame.maxX, addText.frame.minX + 0.5, "Draw is not before Add text")
+        XCTAssertLessThanOrEqual(addText.frame.maxX, close.frame.minX + 0.5, "the toolbar does not end left of Close")
         XCTAssertLessThan(crop.frame.maxY, screen.midY, "Crop and rotate is not at the top")
         XCTAssertLessThanOrEqual(crop.frame.maxX, close.frame.minX + 0.5, "Crop and rotate is not left of Close")
         XCTAssertEqual(crop.frame.midY, close.frame.midY, accuracy: 1, "Crop and rotate is not in the top row")

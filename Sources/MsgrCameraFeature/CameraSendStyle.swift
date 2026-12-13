@@ -179,8 +179,9 @@ public enum CameraSendStyle {
         .custom(MsgrFont.displayBold, fixedSize: size)
     }
 
-    /// The text entry field under the top row while Add text is active: the message field's 44 pt height.
-    public static let textFieldHeight = MsgrMetric.cameraSendEditTextFieldHeight
+    /// A placed text item's smallest touch target on each axis (MSGR-11.260-IOS): the text itself can be far smaller
+    /// (scale 0.5 on a short photo), so its frame is raised to the 44 pt minimum.
+    public static let textItemMinTarget = MsgrMetric.minHitTarget
 
     // MARK: Sheet
 

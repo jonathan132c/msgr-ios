@@ -123,4 +123,30 @@ final class CameraEditTextTests: XCTestCase {
         XCTAssertEqual(CameraTextLayout.scaled(from: 3, magnification: 3), CameraTextItem.maximumScale)
         XCTAssertEqual(CameraTextLayout.scaled(from: 0.6, magnification: 0.1), CameraTextItem.minimumScale)
     }
+
+    // MARK: VoiceOver move and resize (MSGR-11.260-IOS)
+
+    func testANudgeMovesTheCentreByTheTokensShareAndStaysInsideThePicture() {
+        XCTAssertEqual(MsgrMetric.cameraSendEditTextNudge, 0.05)
+        let origin = CGPoint(x: 0.5, y: 0.5)
+
+        let right = CameraTextLayout.nudged(origin, dx: 1, dy: 0)
+        let up = CameraTextLayout.nudged(origin, dx: 0, dy: -1)
+
+        XCTAssertEqual(right.x, 0.55, accuracy: 0.0001)
+        XCTAssertEqual(right.y, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(up.x, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(up.y, 0.45, accuracy: 0.0001)
+        XCTAssertEqual(CameraTextLayout.nudged(CGPoint(x: 1, y: 0), dx: 1, dy: -1), CGPoint(x: 1, y: 0))
+        XCTAssertEqual(CameraTextLayout.nudged(CGPoint(x: 0.02, y: 0.99), dx: -1, dy: 1), CGPoint(x: 0, y: 1))
+    }
+
+    func testASteppedScaleGrowsAndShrinksByTheTokensFactorWithinItsBounds() {
+        XCTAssertEqual(MsgrMetric.cameraSendEditTextScaleStep, 1.25)
+
+        XCTAssertEqual(CameraTextLayout.stepped(scale: 1, larger: true), 1.25, accuracy: 0.0001)
+        XCTAssertEqual(CameraTextLayout.stepped(scale: 1.25, larger: false), 1, accuracy: 0.0001)
+        XCTAssertEqual(CameraTextLayout.stepped(scale: 4, larger: true), CameraTextItem.maximumScale)
+        XCTAssertEqual(CameraTextLayout.stepped(scale: 0.5, larger: false), CameraTextItem.minimumScale)
+    }
 }
