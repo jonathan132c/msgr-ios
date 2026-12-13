@@ -81,7 +81,8 @@ final class ConversationHeaderAvatarTests: XCTestCase {
             cornerRadius: ConversationStyle.avatarCornerRadius,
             identifierPrefix: "conversation",
             pictureLabel: content.pictureLabel,
-            placeholderLabel: content.placeholderLabel
+            placeholderLabel: content.placeholderLabel,
+            allowsScreenshots: content.peerAllowsScreenshots
         ) { EmptyView() }
     }
 
@@ -95,7 +96,8 @@ final class ConversationHeaderAvatarTests: XCTestCase {
                 cornerRadius: 10,
                 identifierPrefix: "conversation",
                 pictureLabel: "p",
-                placeholderLabel: "i"
+                placeholderLabel: "i",
+                allowsScreenshots: false
             ) { EmptyView() }
         }
         XCTAssertEqual(tile(nil).state, .initials)

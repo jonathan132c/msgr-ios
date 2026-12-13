@@ -48,14 +48,16 @@
                         name: GroupInfoPresenter.you,
                         label: "Floor 3 rep",
                         isAdmin: true,
-                        isSelf: true
+                        isSelf: true,
+                        allowsScreenshots: false
                     ),
                     GroupInfoMember(
                         id: inesMemberID,
                         name: "Ines Vidal",
                         label: "Treasurer",
                         isAdmin: true,
-                        isSelf: false
+                        isSelf: false,
+                        allowsScreenshots: false
                     ),
                 ],
                 requests: [],

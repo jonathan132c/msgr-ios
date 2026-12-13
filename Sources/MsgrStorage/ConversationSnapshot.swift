@@ -345,6 +345,9 @@ public struct ConversationSnapshot: Equatable, Sendable {
     /// The photo the user chose as this conversation's background (MSGR-29.2-IOS, `conversations.chat_background`,
     /// v26), already metadata-stripped; nil for the default background.
     public let chatBackground: Data?
+    /// Whether the peer allows screenshots (MSGR-33.7-IOS, `peer_profiles.screenshots_allowed`, v34); always false for
+    /// groups and note to self.
+    public let peerAllowsScreenshots: Bool
 
     public init(
         id: String,
@@ -364,8 +367,10 @@ public struct ConversationSnapshot: Equatable, Sendable {
         username: String? = nil,
         nickname: String? = nil,
         contactName: String? = nil,
-        chatBackground: Data? = nil
+        chatBackground: Data? = nil,
+        peerAllowsScreenshots: Bool = false
     ) {
+        self.peerAllowsScreenshots = peerAllowsScreenshots
         self.chatBackground = chatBackground
         self.nickname = nickname
         self.contactName = contactName

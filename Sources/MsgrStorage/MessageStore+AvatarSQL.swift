@@ -21,4 +21,14 @@ extension MessageStore {
         (SELECT length(a.avatar) FROM groups g JOIN group_avatars a ON a.group_id = g.id
             WHERE c.kind = 'group' AND g.conversation_id = c.id) AS group_avatar_length
     """
+
+    /// SQL column for "does conversation `c`'s peer allow screenshots" (MSGR-33.7-IOS): the peer's
+    /// `peer_profiles.screenshots_allowed` for a DIRECT conversation, 0 for groups and note to self (the `kind` guard,
+    /// so a group never shows a member's dot as its own) and for a peer with no profile row. Shared by the chat list
+    /// and the conversation snapshot like the avatar token, and — because it reads `peer_profiles` — both live
+    /// observations re-emit when a profile fetch changes the flag, with no reopen.
+    static let peerScreenshotFlagSQL = """
+    COALESCE((SELECT p.screenshots_allowed FROM peer_profiles p
+        WHERE c.kind = 'direct' AND p.aci = c.recipient_aci), 0) AS peer_screenshots_allowed
+    """
 }

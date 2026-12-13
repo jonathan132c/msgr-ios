@@ -47,11 +47,17 @@ final class GroupInfoInspectorPresenterTests: XCTestCase {
 
     func testThePreviewShowsTheFirstThreeMembersWithTheirRole() {
         let members = (0 ..< 6).map {
-            GroupInfoMember(id: "m\($0)", name: "Member \($0)", label: nil, isAdmin: $0 == 1, isSelf: $0 == 0)
+            GroupInfoMember(
+                id: "m\($0)", name: "Member \($0)", label: nil, isAdmin: $0 == 1, isSelf: $0 == 0,
+                allowsScreenshots: $0 == 2
+            )
         }
         let preview = GroupInfoPresenter.previewMembers(members)
         XCTAssertEqual(preview.map(\.id), ["m0", "m1", "m2"])
         XCTAssertEqual(preview.map(GroupInfoPresenter.inspectorRole), ["", "Admin", ""])
         XCTAssertEqual(GroupInfoPresenter.previewMembers(Array(members.prefix(2))).count, 2)
+        // MSGR-33.7-IOS: the one-element row reads the warning dot as its label's last phrase, only when flagged.
+        XCTAssertEqual(GroupInfoPresenter.inspectorMemberLabel(members[2]), "Member 2, Allows screenshots")
+        XCTAssertEqual(GroupInfoPresenter.inspectorMemberLabel(members[1]), "Member 1, Admin")
     }
 }

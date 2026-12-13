@@ -17,6 +17,14 @@ import MsgrStorage
 /// launch, without re-registering — and never replace it. A failure (the device is locked, the database cannot open)
 /// is not cached; the next caller retries.
 ///
+/// Screenshot flag (MSGR-33.7-IOS): the hub hands the manager the ONE `PrivacyPreferencesCache` as its reader of
+/// `!blockScreenshots` (nil while unreadable, so an unreadable setting is never published) and registers exactly one
+/// observer per built parts that publishes on every `PrivacyPreferencesCache.blockScreenshotsChanged` of that cache;
+/// rebuilding the parts (another account) removes the old observer, and so does the hub's deinit. Without a cache
+/// (tests that are not about the flag) the reader is nil and nothing observes. The launch publish needs no trigger of
+/// its own: `DeliveryModel.runProfileLifecycle` already calls `uploadIfNeeded`, and the manager starts with the flag
+/// owed.
+///
 /// `@unchecked Sendable` because the lock guards the one mutable slot, the same precedent as `LaunchDatabase`.
 final class ProfileHub: @unchecked Sendable {
     /// What a registered credential's profile work goes through.
@@ -35,13 +43,32 @@ final class ProfileHub: @unchecked Sendable {
     private let database: LaunchDatabase
     private let baseURL: URL
     private let session: URLSession
+    private let preferences: PrivacyPreferencesCache?
     private var built: (aci: String, parts: Parts)?
+    private var settingObserver: (any NSObjectProtocol)?
 
-    /// `session` is the client's transport (`.shared` in the app; tests route it through a stub).
-    init(database: LaunchDatabase, baseURL: URL, session: URLSession = .shared) {
+    /// `session` is the client's transport (`.shared` in the app; tests route it through a stub). `preferences` is the
+    /// shell's one cache, the source of the screenshot flag the primary device publishes (nil publishes none).
+    init(
+        database: LaunchDatabase,
+        baseURL: URL,
+        session: URLSession = .shared,
+        preferences: PrivacyPreferencesCache? = nil
+    ) {
         self.database = database
         self.baseURL = baseURL
         self.session = session
+        self.preferences = preferences
+    }
+
+    deinit {
+        stopObservingScreenshotSetting()
+    }
+
+    /// The stored Block screenshots setting as the flag the primary device publishes (`!blockScreenshots`); nil while
+    /// the store cannot be read or when the hub has no cache — never a guessed value.
+    var screenshotsAllowed: Bool? {
+        preferences?.stored().map { !$0.blockScreenshots }
     }
 
     /// MSGR-32.8-IOS: drops the built parts, which hold stores over the database the unlink wipe retired; the next
@@ -64,20 +91,82 @@ final class ProfileHub: @unchecked Sendable {
         try profiles.ensureLocalProfileKey()
         let client = MsgrClient(baseURL: baseURL, credential: credential, session: session)
         let peers = PeerProfileStore(database: opened)
+        let preferences = preferences
+        let manager = ProfileManager(
+            profiles: profiles,
+            client: client,
+            screenshotsAllowed: { preferences?.stored().map { !$0.blockScreenshots } }
+        )
         let parts = Parts(
             profiles: profiles,
             peers: peers,
-            manager: ProfileManager(profiles: profiles, client: client),
+            manager: manager,
             refresher: ProfileRefresher(peers: peers, client: client),
             discoverability: DiscoverabilitySync(preferences: PreferencesStore(database: opened), client: client)
         )
         built = (credential.aci, parts)
+        stopObservingScreenshotSetting()
+        settingObserver = observeScreenshotSetting(of: manager)
         return parts
+    }
+
+    /// ONE observer per built parts: each content-free change signal of the shell's cache publishes the flag through
+    /// the manager (a linked device's manager answers false and sends nothing; a failure stays owed for the next
+    /// launch or foreground `uploadIfNeeded`). A block observer, not an async sequence, so it is registered before
+    /// `parts(for:)` returns and a change made right after can never be missed; every publish re-reads the CURRENT
+    /// setting, so overlapping changes converge on the last one.
+    private func observeScreenshotSetting(of manager: ProfileManager) -> (any NSObjectProtocol)? {
+        guard let preferences else { return nil }
+        return NotificationCenter.default.addObserver(
+            forName: PrivacyPreferencesCache.blockScreenshotsChanged,
+            object: preferences,
+            queue: nil
+        ) { _ in
+            Task.detached(priority: .utility) { _ = try? await manager.screenshotSettingChanged() }
+        }
+    }
+
+    /// One element per `PrivacyPreferencesCache.blockScreenshotsChanged` of this hub's cache (MSGR-33.7-IOS), for the
+    /// Profile screen's own dot; finishes at once without a cache. Registered before it returns, so a change made
+    /// right after is never missed; ending the consuming task removes the observer.
+    func screenshotSettingChanges() -> AsyncStream<Void> {
+        let preferences = preferences
+        return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            guard let preferences else {
+                continuation.finish()
+                return
+            }
+            let token = ObserverToken(NotificationCenter.default.addObserver(
+                forName: PrivacyPreferencesCache.blockScreenshotsChanged,
+                object: preferences,
+                queue: nil
+            ) { _ in
+                continuation.yield()
+            })
+            continuation.onTermination = { _ in NotificationCenter.default.removeObserver(token.observer) }
+        }
+    }
+
+    private func stopObservingScreenshotSetting() {
+        if let settingObserver {
+            NotificationCenter.default.removeObserver(settingObserver)
+        }
+        settingObserver = nil
     }
 
     /// The account's profile key for `MessageSender` to attach to every outgoing text; nil while it cannot be read.
     func localProfileKey(for credential: DeviceCredential) -> Data? {
         try? parts(for: credential).profiles.localProfileKey()
+    }
+}
+
+/// A NotificationCenter observer handed to a stream's termination handler; it is only ever passed to
+/// `removeObserver`, which is thread-safe.
+private final class ObserverToken: @unchecked Sendable {
+    let observer: any NSObjectProtocol
+
+    init(_ observer: any NSObjectProtocol) {
+        self.observer = observer
     }
 }
 
@@ -91,6 +180,24 @@ struct LiveProfileEditor: ProfileEditing {
     func load() async throws -> EditableProfile {
         let stored = try await hub.parts(for: credential).manager.current()
         return EditableProfile(name: stored?.name ?? "", about: stored?.about ?? "", avatar: stored?.avatar)
+    }
+
+    /// MSGR-33.7-IOS: the own avatar's dot is the flag this account publishes — the PRIMARY device's Block screenshots
+    /// setting, off. A linked device's own setting is not the account's, so it shows none; neither does an unreadable
+    /// one.
+    func allowsScreenshots() async -> Bool {
+        credential.deviceId == 1 && hub.screenshotsAllowed == true
+    }
+
+    /// The same answer, re-read after every successful save that changed Block screenshots (subscribed before the first
+    /// read, so a change in between is never lost).
+    func observeAllowsScreenshots(_ update: @MainActor @Sendable (Bool) -> Void) async {
+        let changes = hub.screenshotSettingChanges()
+        await update(allowsScreenshots())
+        for await _ in changes {
+            guard !Task.isCancelled else { return }
+            await update(allowsScreenshots())
+        }
     }
 
     func save(_ profile: EditableProfile) async throws(ProfileEditFailure) -> ProfileSaveResult {

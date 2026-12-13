@@ -61,10 +61,12 @@
                 let server = try PaidProofHTTP.Server(root: root, mode: mode)
                 PaidProofHTTP.install(server)
                 let client = server.client
+                let preferences = PrivacyPreferencesCache(database: launch)
                 return AppEnvironment(
                     baseURL: client.baseURL, keychain: keychain, database: launch,
-                    preferences: PrivacyPreferencesCache(database: launch),
-                    profiles: ProfileHub(database: launch, baseURL: client.baseURL), attachmentStore: attachments,
+                    preferences: preferences,
+                    profiles: ProfileHub(database: launch, baseURL: client.baseURL, preferences: preferences),
+                    attachmentStore: attachments,
                     attachmentTransport: URLSessionAttachmentTransport(session: server.session), backupAPI: client
                 )
             } catch { preconditionFailure("Paid backup proof fixture could not open its isolated store") }

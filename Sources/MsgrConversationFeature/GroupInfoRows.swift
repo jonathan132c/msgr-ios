@@ -76,7 +76,9 @@ struct GroupValueRow: View {
     }
 }
 
-/// A member's 40 pt initials tile ("You" on lime-on-moss for this account).
+/// A member's 40 pt initials tile ("You" on lime-on-moss for this account). MSGR-33.7-IOS: a member whose primary
+/// device allows screenshots carries the warning dot, `group-member-<id>-screenshot-warning`, applied AFTER the
+/// tile's `accessibilityHidden` so it stays an element inside the row's `.contain` group.
 struct GroupMemberAvatar: View {
     let member: GroupInfoMember
 
@@ -93,6 +95,11 @@ struct GroupMemberAvatar: View {
                 in: RoundedRectangle(cornerRadius: GroupInfoStyle.memberAvatarCornerRadius, style: .continuous)
             )
             .accessibilityHidden(true)
+            .msgrScreenshotWarning(
+                member.allowsScreenshots,
+                avatarSize: GroupInfoStyle.memberAvatarSize,
+                identifierPrefix: "group-member-\(member.id)"
+            )
     }
 }
 

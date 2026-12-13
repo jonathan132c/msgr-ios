@@ -278,6 +278,23 @@
     },
     {
       "paths": [
+        "Sources/MsgrDesign/MsgrAvatarView.swift",
+        "Sources/MsgrDesign/MsgrScreenshotWarningDot.swift",
+        "Sources/MsgrDesign/Tokens+ScreenshotWarning.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+ScreenshotWarning.swift",
+        "Sources/MsgrConversationFeature/ConversationFixture+ScreenshotWarning.swift",
+        "UITests/MsgrUITests/ScreenshotWarningDotUITests.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ScreenshotWarningDotUITests",
+        "MsgrUITests/ProfileAvatarUITests",
+        "MsgrUITests/OwnStoryAvatarUITests",
+        "MsgrUITests/ContactProfileUITests",
+        "MsgrUITests/GroupInfoUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrChatsFeature/**"
       ],
       "tests": [

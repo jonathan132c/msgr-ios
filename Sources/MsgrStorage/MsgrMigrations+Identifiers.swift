@@ -51,5 +51,6 @@ extension MsgrMigrations {
         "v33_group_wipe",
         "v34_own_story_videos",
         "v35_direct_disbands",
+        "v34_peer_screenshot_flag",
     ]
 }

@@ -12,6 +12,9 @@ import XCTest
 /// store with no `Authorization`, and a failed upload stays owed until a later attempt succeeds.
 final class ProfileManagerTests: XCTestCase {
     private static let putProfile = "PUT /v1/profile"
+    /// MSGR-33.7-IOS: these tests are about the name, about and avatar, so the setting is "unreadable" (nil) and the
+    /// screenshot flag stays out of every body here; `ProfileManagerFlagsTests` covers the flag on the same fixture.
+    private static let noFlag: @Sendable () -> Bool? = { nil }
 
     private var directory: URL?
 
@@ -62,7 +65,7 @@ final class ProfileManagerTests: XCTestCase {
             let key = try profiles.ensureLocalProfileKey()
             let server = ProtocolFixture.server()
             server.on(Self.putProfile, ProtocolFixture.accepted)
-            let manager = ProfileManager(profiles: profiles, client: server.client)
+            let manager = ProfileManager(profiles: profiles, client: server.client, screenshotsAllowed: Self.noFlag)
 
             try await manager.save(
                 name: ProfileName("Mara Lindqvist"),
@@ -107,7 +110,7 @@ final class ProfileManagerTests: XCTestCase {
         server.on("PUT /bucket/abc", RouteResponse(status: 200, body: Data()))
         server.on(Self.putProfile, ProtocolFixture.accepted)
 
-        try await ProfileManager(profiles: profiles, client: server.client)
+        try await ProfileManager(profiles: profiles, client: server.client, screenshotsAllowed: Self.noFlag)
             .save(name: ProfileName("Mara"), about: .empty, avatar: jpeg)
 
         let uploadURL = try XCTUnwrap(server.requests("POST /v1/profile/avatar/upload-url").first?.httpBody)
@@ -121,7 +124,7 @@ final class ProfileManagerTests: XCTestCase {
         XCTAssertEqual(try profiles.localProfile()?.avatarKey, "avatars/x/abc")
 
         // A later save that keeps the picture re-sends its key without uploading it again.
-        try await ProfileManager(profiles: profiles, client: server.client)
+        try await ProfileManager(profiles: profiles, client: server.client, screenshotsAllowed: Self.noFlag)
             .save(name: ProfileName("Mara L"), about: .empty, avatar: jpeg)
         XCTAssertEqual(server.requests("PUT /bucket/abc").count, 1)
         XCTAssertEqual(try sentProfile(server).json["avatarKey"] as? String, "avatars/x/abc")
@@ -132,7 +135,7 @@ final class ProfileManagerTests: XCTestCase {
         try profiles.ensureLocalProfileKey()
         let server = ProtocolFixture.server()
         server.on(Self.putProfile, RouteResponse(status: 503), ProtocolFixture.accepted)
-        let manager = ProfileManager(profiles: profiles, client: server.client)
+        let manager = ProfileManager(profiles: profiles, client: server.client, screenshotsAllowed: Self.noFlag)
 
         do {
             try await manager.save(name: ProfileName("Mara"), about: .empty, avatar: nil)
@@ -155,7 +158,7 @@ final class ProfileManagerTests: XCTestCase {
         let profiles = try ProfileStore(database: freshDatabase())
         try profiles.ensureLocalProfileKey()
         let server = ProtocolFixture.server()
-        let manager = ProfileManager(profiles: profiles, client: server.client)
+        let manager = ProfileManager(profiles: profiles, client: server.client, screenshotsAllowed: Self.noFlag)
 
         do {
             try await manager.save(name: nil, about: .empty, avatar: Data(count: ProfileCipher.maxAvatarCiphertext))

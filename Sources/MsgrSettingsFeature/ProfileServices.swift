@@ -42,4 +42,23 @@ public enum ProfileEditFailure: Error, Equatable, Sendable {
 public protocol ProfileEditing: Sendable {
     func load() async throws -> EditableProfile
     func save(_ profile: EditableProfile) async throws(ProfileEditFailure) -> ProfileSaveResult
+    /// Whether the own avatar carries the screenshot warning dot (MSGR-33.7-IOS): true only on the primary device while
+    /// its Block screenshots setting is off — the very flag it publishes. Read separately from `load()` so it never
+    /// counts as an unsaved edit.
+    func allowsScreenshots() async -> Bool
+    /// `allowsScreenshots()` now and again after every stored change of the setting it follows, until the calling task
+    /// is cancelled, so the own dot updates without reopening the screen.
+    func observeAllowsScreenshots(_ update: @MainActor @Sendable (Bool) -> Void) async
+}
+
+public extension ProfileEditing {
+    /// No dot unless the shell says so.
+    func allowsScreenshots() async -> Bool {
+        false
+    }
+
+    /// The current answer once: an editor whose flag never changes has nothing more to report.
+    func observeAllowsScreenshots(_ update: @MainActor @Sendable (Bool) -> Void) async {
+        await update(allowsScreenshots())
+    }
 }

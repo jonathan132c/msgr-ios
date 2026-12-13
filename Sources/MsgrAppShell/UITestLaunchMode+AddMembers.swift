@@ -53,6 +53,10 @@
             arguments: [String] = ProcessInfo.processInfo.arguments
         ) -> FixtureGroupManaging {
             var info = GroupInfoFixture.info
+            // MSGR-33.7-IOS: `-msgr-ui-test-screenshot-warning` reads the roster from the seeded store.
+            if let members = screenshotWarningMembers(database: database, arguments: arguments) {
+                info.members = members
+            }
             info.isAdmin = value(groupRoleArgument, arguments) != "member"
             let disbandHold = value(disbandHoldArgument, arguments).flatMap(Int.init).map { Duration.seconds($0) }
             guard let permission = addMembersPermission(arguments: arguments) else {

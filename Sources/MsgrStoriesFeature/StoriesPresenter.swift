@@ -1,5 +1,6 @@
 import Foundation
 import MsgrCore
+import MsgrDesign
 import MsgrStorage
 
 public struct PresentedStoryRow: Equatable, Sendable, Identifiable {
@@ -10,9 +11,13 @@ public struct PresentedStoryRow: Equatable, Sendable, Identifiable {
     public let isViewed: Bool
     public let tintIndex: Int
     public let newest: Int64
+    /// The author allows screenshots (MSGR-33.7-IOS): the avatar carries the warning dot, and the row — one VoiceOver
+    /// element — reads it as the label's last phrase. Never true for a group row.
+    public var allowsScreenshots = false
 
     public var accessibilityLabel: String {
-        "View \(name)’s story, \(meta)"
+        let label = "View \(name)’s story, \(meta)"
+        return allowsScreenshots ? "\(label), \(MsgrScreenshotWarningDot.label)" : label
     }
 }
 
@@ -40,7 +45,8 @@ public enum StoriesPresenter {
                 meta: "\(kind) · \(age(timestamp: newest, now: now))",
                 isViewed: updates.allSatisfy(\.viewed),
                 tintIndex: row.tintIndex,
-                newest: newest
+                newest: newest,
+                allowsScreenshots: !row.isGroup && row.allowsScreenshots
             )
         }.sorted { $0.newest == $1.newest ? $0.id < $1.id : $0.newest > $1.newest }
         return StoriesSections(new: presented.filter { !$0.isViewed }, viewed: presented.filter(\.isViewed))

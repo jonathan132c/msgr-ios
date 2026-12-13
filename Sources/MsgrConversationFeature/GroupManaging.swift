@@ -18,13 +18,17 @@ public struct GroupInfoMember: Equatable, Sendable, Identifiable {
     public let label: String?
     public let isAdmin: Bool
     public let isSelf: Bool
+    /// The member's primary device allows screenshots (MSGR-33.7-IOS): the row's tile carries the warning dot. A
+    /// required argument with no default, so every producer of a roster row decides; the fixture passes false.
+    public let allowsScreenshots: Bool
 
-    public init(id: String, name: String, label: String?, isAdmin: Bool, isSelf: Bool) {
+    public init(id: String, name: String, label: String?, isAdmin: Bool, isSelf: Bool, allowsScreenshots: Bool) {
         self.id = id
         self.name = name
         self.label = label
         self.isAdmin = isAdmin
         self.isSelf = isSelf
+        self.allowsScreenshots = allowsScreenshots
     }
 }
 
@@ -132,6 +136,10 @@ public enum GroupActionError: Error, Equatable, Sendable {
 public protocol GroupManaging: Sendable {
     /// The info screen's content for the group conversation `conversationID`.
     func groupInfo(conversationID: String) async throws -> GroupInfo
+    /// The stored `GroupInfo` now and after every stored change to it (MSGR-33.7-IOS: a profile fetch that changes a
+    /// member's screenshot flag), until the calling task is cancelled. Never reaches the network; returns when the
+    /// group can no longer be read. The default (fixtures, previews) reports nothing.
+    func observeGroupInfo(conversationID: String, _ update: @MainActor @Sendable (GroupInfo) -> Void) async
     /// Sets one permission (admins only).
     func setPermission(_ kind: GroupPermissionKind, to access: GroupAccess, conversationID: String) async throws
     /// Turns the invite link on (mint) or off (revoke).
@@ -175,6 +183,8 @@ public protocol GroupManaging: Sendable {
 }
 
 public extension GroupManaging {
+    func observeGroupInfo(conversationID _: String, _: @MainActor @Sendable (GroupInfo) -> Void) async {}
+
     func observeVerifiedMemberHandles(for _: Set<String>, _ update: @MainActor @Sendable (Set<String>) -> Void) async {
         await update([])
     }

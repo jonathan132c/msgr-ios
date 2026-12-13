@@ -181,7 +181,9 @@ struct InAppBannerView: View {
         let tint = Style.tint(banner.conversationID)
         return MsgrAvatarView(
             picture: banner.avatar, size: Metric.avatar, cornerRadius: Metric.avatarCorner,
-            identifierPrefix: "in-app-banner", pictureLabel: "", placeholderLabel: "", accessibilityHidden: true
+            identifierPrefix: "in-app-banner", pictureLabel: "", placeholderLabel: "",
+            allowsScreenshots: false, // MSGR-33.7-IOS: the banner is not one of the listed person surfaces.
+            accessibilityHidden: true
         ) {
             Text(AvatarMonogram.initials(for: banner.title)).font(Style.avatarFont).foregroundStyle(tint.foreground)
                 .lineLimit(1).minimumScaleFactor(Metric.avatarInitialsMinScale)

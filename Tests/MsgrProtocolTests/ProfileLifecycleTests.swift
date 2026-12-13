@@ -82,7 +82,12 @@ final class ProfileLifecycleTests: XCTestCase {
     /// `PUT /profile` actually sent).
     private func save(_ name: String, in world: World) async throws -> RouteResponse {
         world.alice.server.replace("PUT /v1/profile", ProtocolFixture.accepted)
-        let manager = ProfileManager(profiles: world.aliceProfiles, client: world.alice.server.client)
+        // MSGR-33.7-IOS: this lifecycle is about the name, so Alice's screenshot setting reads as unreadable (nil).
+        let manager = ProfileManager(
+            profiles: world.aliceProfiles,
+            client: world.alice.server.client,
+            screenshotsAllowed: { nil }
+        )
         try await manager.save(name: ProfileName(name), about: .empty, avatar: nil)
         let put = try XCTUnwrap(world.alice.server.requests("PUT /v1/profile").last?.httpBody)
         let sent = try MsgrWire.makeDecoder().decode(ProfileWriteRequest.self, from: put)

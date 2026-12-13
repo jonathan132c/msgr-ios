@@ -19,12 +19,14 @@ final class ProfileRoutesTests: XCTestCase {
         try await server.client.putProfile(ProfileWriteRequest(
             nameCiphertext: "bmFtZQ==",
             aboutCiphertext: "YQ==",
-            avatarKey: nil
+            avatarKey: nil,
+            flagsCiphertext: nil
         ))
         try await server.client.putProfile(ProfileWriteRequest(
             nameCiphertext: "bg==",
             aboutCiphertext: "YQ==",
-            avatarKey: "avatars/a/k"
+            avatarKey: "avatars/a/k",
+            flagsCiphertext: nil
         ))
 
         let requests = server.requests("PUT /v1/profile")
@@ -34,6 +36,47 @@ final class ProfileRoutesTests: XCTestCase {
             #"{"aboutCiphertext":"YQ==","avatarKey":"avatars\/a\/k","nameCiphertext":"bg=="}"#
         )
         XCTAssertEqual(requests.first?.value(forHTTPHeaderField: "Authorization"), "Basic QS4xOnA=")
+    }
+
+    /// MSGR-33.7-IOS: a nil `flagsCiphertext` is ABSENT from the body (never `null`, so the relay keeps its stored
+    /// value for a linked device), and a value is carried verbatim.
+    func testPutProfileOmitsANilFlagsCiphertextAndCarriesAValueVerbatim() async throws {
+        let server = RouteStubURLProtocol.makeServer(credential: Self.credential)
+        server.on("PUT /v1/profile", RouteResponse(status: 204, body: Data()))
+
+        try await server.client.putProfile(ProfileWriteRequest(
+            nameCiphertext: "bg==",
+            aboutCiphertext: "YQ==",
+            avatarKey: nil,
+            flagsCiphertext: nil
+        ))
+        try await server.client.putProfile(ProfileWriteRequest(
+            nameCiphertext: "bg==",
+            aboutCiphertext: "YQ==",
+            avatarKey: nil,
+            flagsCiphertext: "ASIi+/=="
+        ))
+
+        let requests = server.requests("PUT /v1/profile")
+        let omitted = try XCTUnwrap(Self.body(requests.first))
+        XCTAssertFalse(omitted.contains("flagsCiphertext"), "a nil flag must not be a key, not even null")
+        XCTAssertFalse(omitted.contains("null"))
+        XCTAssertEqual(
+            Self.body(requests.last),
+            #"{"aboutCiphertext":"YQ==","flagsCiphertext":"ASIi+\/==","nameCiphertext":"bg=="}"#
+        )
+    }
+
+    /// MSGR-33.7-IOS: the GET body with the account's sealed flag, with the key absent (an older relay) and with an
+    /// explicit null all decode; only the first carries a value.
+    func testTheProfileResponseDecodesWithAndWithoutFlagsCiphertext() throws {
+        let base = #""nameCiphertext":"bg==","aboutCiphertext":"YQ==","identityKey":"BQ==","updatedAt":"v1""#
+        func decode(_ json: String) throws -> ProfileResponse {
+            try MsgrWire.makeDecoder().decode(ProfileResponse.self, from: Data(json.utf8))
+        }
+        try XCTAssertEqual(decode("{\(base),\"flagsCiphertext\":\"ASIi\"}").flagsCiphertext, "ASIi")
+        try XCTAssertNil(decode("{\(base)}").flagsCiphertext)
+        try XCTAssertNil(decode("{\(base),\"flagsCiphertext\":null}").flagsCiphertext)
     }
 
     func testFetchProfileDecodesTheResponseAndMapsNotFoundToNil() async throws {

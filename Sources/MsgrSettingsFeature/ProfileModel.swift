@@ -27,6 +27,9 @@ public final class ProfileModel {
     public private(set) var message: String?
     public private(set) var messageIsFailure = false
     public private(set) var avatar: Data?
+    /// The own avatar carries the screenshot warning dot (MSGR-33.7-IOS): read with the stored profile, then kept
+    /// current by `observeScreenshotFlag()` while the screen is up.
+    public private(set) var allowsScreenshots = false
 
     public var name = "" {
         didSet {
@@ -84,7 +87,16 @@ public final class ProfileModel {
         } catch {
             show("Could not read your profile.", failure: true)
         }
+        allowsScreenshots = await editor.allowsScreenshots()
         phase = .ready
+    }
+
+    /// Follows the stored setting behind the own dot (MSGR-33.7-IOS) until the calling task (the screen's `.task`) is
+    /// cancelled, so a change made while the screen is up redraws the dot without reopening it.
+    public func observeScreenshotFlag() async {
+        await editor.observeAllowsScreenshots { [weak self] allowed in
+            self?.allowsScreenshots = allowed
+        }
     }
 
     /// A photo was picked: stored as a resized, metadata-free JPEG, or refused.

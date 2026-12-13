@@ -151,17 +151,28 @@ public struct GroupMemberSnapshot: Equatable, Sendable, Identifiable {
     public let label: String?
     public let role: GroupRole
     public let isSelf: Bool
+    /// Whether this member's primary device allows screenshots (MSGR-33.7-IOS, `peer_profiles.screenshots_allowed`);
+    /// always false for this account's own row (its setting is local, not a fetched profile).
+    public let allowsScreenshots: Bool
 
     public var id: String {
         memberID
     }
 
-    public init(memberID: String, name: String?, label: String?, role: GroupRole, isSelf: Bool) {
+    public init(
+        memberID: String,
+        name: String?,
+        label: String?,
+        role: GroupRole,
+        isSelf: Bool,
+        allowsScreenshots: Bool = false
+    ) {
         self.memberID = memberID
         self.name = name
         self.label = label
         self.role = role
         self.isSelf = isSelf
+        self.allowsScreenshots = allowsScreenshots
     }
 }
 

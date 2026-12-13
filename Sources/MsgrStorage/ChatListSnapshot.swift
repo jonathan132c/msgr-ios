@@ -92,6 +92,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     /// The newest message's tick when this account sent it (MSGR-31.14-IOS); nil when it is incoming, a system row or
     /// there is none.
     public let outgoingTick: ChatListTick?
+    /// Whether the peer's primary device allows screenshots (MSGR-33.7-IOS, `peer_profiles.screenshots_allowed`): true
+    /// only for a direct conversation whose peer's published flag opened to `true`. Always false for groups and note to
+    /// self (the SQL reads it by `kind`), and for an absent, unreadable or false flag.
+    public let allowsScreenshots: Bool
 
     public init(
         id: String,
@@ -108,8 +112,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         avatar: Data? = nil,
         isMuted: Bool = false,
         isBlocked: Bool = false,
-        outgoingTick: ChatListTick? = nil
+        outgoingTick: ChatListTick? = nil,
+        allowsScreenshots: Bool = false
     ) {
+        self.allowsScreenshots = allowsScreenshots
         self.outgoingTick = outgoingTick
         self.avatar = avatar
         self.isMuted = isMuted

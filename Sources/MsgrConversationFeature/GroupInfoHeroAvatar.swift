@@ -25,6 +25,8 @@ struct GroupInfoHeroAvatar: View {
             identifierPrefix: "group-hero",
             pictureLabel: GroupInfoPresenter.photoLabel(for: name),
             placeholderLabel: name,
+            // A group avatar never carries the screenshot warning dot (MSGR-33.7-IOS).
+            allowsScreenshots: false,
             accessibilityHidden: true
         ) {
             Text(initials)

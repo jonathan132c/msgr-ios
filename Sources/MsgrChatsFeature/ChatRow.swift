@@ -48,6 +48,9 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     public internal(set) var typingText: String?
     /// A group conversation (MSGR-6.16-IOS): its picture is the group photo, read as such by VoiceOver.
     public internal(set) var isGroup = false
+    /// The peer's primary device allows screenshots (MSGR-33.7-IOS): the avatar carries the warning dot. True only for
+    /// a direct conversation whose stored flag is true — never a group or note to self.
+    public internal(set) var allowsScreenshots = false
 
     /// Whether the row shows the unread treatment (accent time, badge).
     public var isUnread: Bool {
@@ -125,6 +128,7 @@ public struct ChatRowPresenter: Sendable {
             avatar: entry.kind == .noteToSelf ? nil : entry.avatar
         )
         row.isGroup = entry.kind == .group
+        row.allowsScreenshots = entry.kind == .direct && entry.allowsScreenshots
         return row
     }
 

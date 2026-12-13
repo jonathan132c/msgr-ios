@@ -219,6 +219,8 @@ struct StoryViewerHeader: View {
             identifierPrefix: "story-viewer",
             pictureLabel: StoryViewerPresenter.avatarPictureLabel(name: row.name),
             placeholderLabel: StoryViewerPresenter.avatarPlaceholderLabel(name: row.name),
+            // MSGR-33.7-IOS: the viewer header is not one of the listed person surfaces (the Stories list is).
+            allowsScreenshots: false,
             accessibilityHidden: true
         ) {
             Text(row.initials)

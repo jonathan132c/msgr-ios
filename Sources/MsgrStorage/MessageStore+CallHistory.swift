@@ -77,6 +77,9 @@ public struct CallHistoryEntry: Equatable, Sendable, Identifiable {
     public let connectedAt: Int64?
     public let endedAt: Int64?
     public let outcome: CallOutcome
+    /// The peer's primary device allows screenshots (MSGR-33.7-IOS, `peer_profiles.screenshots_allowed`): the row's
+    /// avatar carries the warning dot. A call is always with a direct peer; false without a stored true flag.
+    public let peerAllowsScreenshots: Bool
 
     public init(
         id: String,
@@ -87,8 +90,10 @@ public struct CallHistoryEntry: Equatable, Sendable, Identifiable {
         startedAt: Int64,
         connectedAt: Int64?,
         endedAt: Int64?,
-        outcome: CallOutcome
+        outcome: CallOutcome,
+        peerAllowsScreenshots: Bool = false
     ) {
+        self.peerAllowsScreenshots = peerAllowsScreenshots
         self.id = id
         self.conversationID = conversationID
         self.title = title
@@ -250,7 +255,7 @@ extension MessageStore {
             db,
             sql: """
             SELECT h.call_id, h.conversation_id, c.title, h.direction, h.video, h.started_at, h.connected_at,
-                h.ended_at, h.outcome
+                h.ended_at, h.outcome, \(peerScreenshotFlagSQL)
             FROM call_history h JOIN conversations c ON c.id = h.conversation_id
             ORDER BY h.started_at DESC, h.rowid DESC
             LIMIT ?
@@ -269,7 +274,8 @@ extension MessageStore {
                 startedAt: row["started_at"],
                 connectedAt: row["connected_at"],
                 endedAt: row["ended_at"],
-                outcome: outcome
+                outcome: outcome,
+                peerAllowsScreenshots: row["peer_screenshots_allowed"]
             )
         }
     }

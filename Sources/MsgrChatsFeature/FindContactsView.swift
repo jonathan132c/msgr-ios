@@ -84,6 +84,12 @@ public struct FindContactsView: View {
                     .frame(width: ChatListStyle.avatarSize, height: ChatListStyle.avatarSize)
                     .background(ChatListStyle.requestIconBackground, in: Circle())
                     .msgrVerifiedAvatar(verified == true)
+                    // MSGR-33.7-IOS: the row is one VoiceOver element, so its label reads the dot (below).
+                    .msgrScreenshotWarning(
+                        contact.allowsScreenshots,
+                        avatarSize: ChatListStyle.avatarSize,
+                        identifierPrefix: traceID
+                    )
                 Text(contact.displayName)
                     .font(ChatListStyle.nameFont)
                     .foregroundStyle(ChatListStyle.name)
@@ -93,7 +99,10 @@ public struct FindContactsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MsgrPressStyle(traceID: traceID))
-        .accessibilityLabel("\(mark). Contact name, \(contact.displayName)")
+        .accessibilityLabel(
+            "\(mark). Contact name, \(contact.displayName)"
+                + (contact.allowsScreenshots ? ", \(MsgrScreenshotWarningDot.label)" : "")
+        )
         .accessibilityValue(verificationValue)
         .accessibilityIdentifier("find-contacts-row")
     }

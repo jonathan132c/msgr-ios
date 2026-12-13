@@ -50,6 +50,7 @@ public struct ProfileView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(PrivacySettingsStyle.screenBackground.ignoresSafeArea())
         .task { await model.load() }
+        .task { await model.observeScreenshotFlag() }
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
             Task {
@@ -68,6 +69,12 @@ public struct ProfileView: View {
                 .frame(width: MsgrMetric.avatarSize, height: MsgrMetric.avatarSize)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
+                // MSGR-33.7-IOS: after the clip and the hide, so the dot is neither cut off nor hidden.
+                .msgrScreenshotWarning(
+                    model.allowsScreenshots,
+                    avatarSize: MsgrMetric.avatarSize,
+                    identifierPrefix: "profile"
+                )
             Button {
                 showsPhotoPicker = true
             } label: {

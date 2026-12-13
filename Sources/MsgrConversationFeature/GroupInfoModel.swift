@@ -126,6 +126,16 @@ public final class GroupInfoModel {
         }
     }
 
+    /// Keeps the shown group equal to the stored one while the screen is up (MSGR-33.7-IOS): a profile fetch that
+    /// changes a member's screenshot flag redraws that row's dot without reopening the screen. Runs until the calling
+    /// task (the screen's `.task`) is cancelled.
+    public func observe() async {
+        await groups.observeGroupInfo(conversationID: conversationID) { [weak self] stored in
+            self?.info = stored
+            self?.phase = .ready
+        }
+    }
+
     // MARK: - Actions
 
     /// Sets one permission (admins only; a no-op otherwise or when unchanged).

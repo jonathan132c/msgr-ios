@@ -69,6 +69,10 @@ struct LiveContactDiscovery: ContactDiscovering {
         let matches = outcome.matches.map { DiscoveredMatch(numberHash: $0.numberHash, aci: $0.aci) }
         try? DiscoveredContactStore(database: database())
             .replaceMatches(matches, now: Int64((now().timeIntervalSince1970 * 1000).rounded()))
+        // MSGR-33.7-IOS: each match's stored screenshot flag, for the picker's warning dot; unreadable = no dot.
+        let flagged = (try? PeerProfileStore(database: database()).screenshotsAllowedAcis(
+            outcome.matches.map(\.aci)
+        )) ?? []
         var seen = Set<String>()
         return outcome.matches.compactMap { match in
             guard seen.insert(match.aci).inserted else { return nil }
@@ -76,7 +80,8 @@ struct LiveContactDiscovery: ContactDiscovering {
             return DiscoveredContact(
                 aci: match.aci,
                 displayName: name.isEmpty ? Self.unnamedContact : name,
-                contactName: name.isEmpty ? nil : name
+                contactName: name.isEmpty ? nil : name,
+                allowsScreenshots: flagged.contains(match.aci.lowercased())
             )
         }
     }

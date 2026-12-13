@@ -23,15 +23,19 @@ public struct DiscoveredContact: Equatable, Hashable, Sendable, Identifiable {
     /// The contact's nonblank address-book name; nil when it has none. Never the picker's placeholder, so a
     /// placeholder can never become a stored name.
     public let contactName: String?
+    /// The account's stored screenshot flag opened to true (MSGR-33.7-IOS): the picker row's avatar carries the
+    /// warning dot. Read from `peer_profiles` with the matches, never from the lookup itself.
+    public let allowsScreenshots: Bool
 
     public var id: String {
         aci
     }
 
-    public init(aci: String, displayName: String, contactName: String?) {
+    public init(aci: String, displayName: String, contactName: String?, allowsScreenshots: Bool = false) {
         self.aci = aci
         self.displayName = displayName
         self.contactName = contactName
+        self.allowsScreenshots = allowsScreenshots
     }
 }
 

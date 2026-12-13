@@ -76,11 +76,27 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
         return preferences
     }
 
+    /// Content-free signal (MSGR-33.7-IOS) that a successful save changed Block screenshots; posted with this cache as
+    /// its `object` so only the hub built over this cache reacts (the `messagePreviewsChanged` precedent, scoped).
+    static let blockScreenshotsChanged = Notification.Name("msgr.block-screenshots-changed")
+
     func save(_ preferences: PrivacyPreferences) throws {
+        let screenshotsChanged = try persist(preferences)
+        // After the lock is released: an observer may read this cache at once.
+        if screenshotsChanged {
+            NotificationCenter.default.post(name: Self.blockScreenshotsChanged, object: self)
+        }
+    }
+
+    /// Writes `preferences` and caches them; true when Block screenshots differs from the cached value (or nothing was
+    /// cached yet), which is the only change the primary device's published screenshot flag follows.
+    private func persist(_ preferences: PrivacyPreferences) throws -> Bool {
         lock.lock()
         defer { lock.unlock() }
+        let previous = cached
         try PreferencesStore(database: database.database(), attachmentFiles: attachmentFiles).write(preferences)
         cached = preferences
+        return previous?.blockScreenshots != preferences.blockScreenshots
     }
 
     func loadDiscoverabilityChoice() throws -> FindByNumber? {

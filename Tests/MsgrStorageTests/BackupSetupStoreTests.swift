@@ -27,7 +27,7 @@ final class BackupSetupStoreTests: XCTestCase {
 
     func testV13PrecedesV14AndStartsBackupsOffWithNoTier() throws {
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(30)),
+            Array(MsgrMigrations.identifiers.suffix(31)),
             [
                 "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index", "v16_profile_versions",
                 "v16_account_state", "v16_contact_names", "v17_onboarding", "v18_extension_notified", "v19_muted",
@@ -43,6 +43,7 @@ final class BackupSetupStoreTests: XCTestCase {
                 "v33_group_wipe",
                 "v34_own_story_videos",
                 "v35_direct_disbands",
+                "v34_peer_screenshot_flag",
             ]
         )
         let database = try open()

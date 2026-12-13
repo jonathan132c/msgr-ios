@@ -177,6 +177,8 @@ struct ConversationRowView: View {
             identifierPrefix: "chat-row-\(row.id)",
             pictureLabel: ChatRowPresenter.avatarLabel(for: row),
             placeholderLabel: ChatRowPresenter.placeholderLabel(for: row),
+            // MSGR-33.7-IOS: the dot is its own element beside the row's one stop (the tile itself stays hidden).
+            allowsScreenshots: row.allowsScreenshots,
             accessibilityHidden: true
         ) {
             placeholder

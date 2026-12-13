@@ -157,8 +157,10 @@ extension GroupInfoInspectorView {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(GroupInfoPresenter.accessibilityLabel(member))
+        .accessibilityLabel(GroupInfoPresenter.inspectorMemberLabel(member))
         .accessibilityIdentifier("group-inspector-member-\(member.id)")
+        // DEBUG probe (MSGR-33.7-IOS): the label VoiceOver reads for this row.
+        .msgrTestValue("group-inspector-member-\(member.id)", GroupInfoPresenter.inspectorMemberLabel(member))
     }
 
     // MARK: Leave group

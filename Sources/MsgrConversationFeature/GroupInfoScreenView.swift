@@ -57,6 +57,7 @@ public struct GroupInfoScreenView: View {
         .background(GroupInfoStyle.screenBackground.ignoresSafeArea())
         .msgrSensitiveScreen(.conversation)
         .task { await model.load() }
+        .task { await model.observe() }
         .onChange(of: model.didLeave) { _, left in
             if left {
                 onBack()

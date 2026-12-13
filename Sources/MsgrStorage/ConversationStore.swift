@@ -275,7 +275,8 @@ public final class ConversationStore: Sendable {
                         (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
                          ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_id,
                         \(MessageStore.verifiedSQL) AS is_verified,
-                        \(MessageStore.peerAvatarTokenSQL)
+                        \(MessageStore.peerAvatarTokenSQL),
+                        \(MessageStore.peerScreenshotFlagSQL)
                     FROM conversations c
                     WHERE \(state)
                 ) x
@@ -304,7 +305,8 @@ public final class ConversationStore: Sendable {
                 avatar: avatars.resolve(db, row),
                 isMuted: row["muted"],
                 isBlocked: row["blocked"],
-                outgoingTick: outgoingTick(row)
+                outgoingTick: outgoingTick(row),
+                allowsScreenshots: row["peer_screenshots_allowed"]
             )
         }
     }

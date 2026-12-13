@@ -12,19 +12,23 @@ public struct AddMemberCandidate: Equatable, Sendable, Identifiable {
     public let lastMessagedAt: Int64?
     /// Already in the group: listed checked and disabled with "Already in this group".
     public let isMember: Bool
+    /// The person's stored screenshot flag opened to true (MSGR-33.7-IOS): their row's avatar carries the warning dot.
+    public let allowsScreenshots: Bool
 
     public init(
         id: String,
         name: String,
         username: String? = nil,
         lastMessagedAt: Int64? = nil,
-        isMember: Bool = false
+        isMember: Bool = false,
+        allowsScreenshots: Bool = false
     ) {
         self.id = id
         self.name = name
         self.username = username
         self.lastMessagedAt = lastMessagedAt
         self.isMember = isMember
+        self.allowsScreenshots = allowsScreenshots
     }
 }
 

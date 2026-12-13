@@ -124,6 +124,36 @@ final class ConversationInspectorRenderTests: XCTestCase {
         XCTAssertTrue(closed)
     }
 
+    /// MSGR-33.7-IOS task 4: the inspector's member preview carries the warning dot for a member whose flag is true —
+    /// drawn on that member's tile and read as the one-element row's last phrase — and nothing for the others. Red
+    /// against an `InspectorMemberAvatar` without `msgrScreenshotWarning`.
+    func testTheGroupInspectorsMemberPreviewCarriesTheScreenshotWarningDot() async throws {
+        var info = GroupInfoFixture.info
+        let flaggedID = try XCTUnwrap(info.members.first(where: { !$0.isSelf })?.id)
+        info.members = info.members.map { member in
+            GroupInfoMember(
+                id: member.id, name: member.name, label: member.label, isAdmin: member.isAdmin,
+                isSelf: member.isSelf, allowsScreenshots: member.id == flaggedID
+            )
+        }
+        let model = GroupInfoModel(conversationID: "c", groups: RecordingGroups(info: info), mute: .unused)
+        host(ConversationInspectorView(isGroup: true, onClose: {}, content: {
+            GroupInfoInspectorView(model: model, onClose: {}, onDisband: {}, onSeeAll: {})
+        }))
+
+        await waitForProbe("the member preview is drawn") { MsgrTestProbe.values["group-inspector-members"] != nil }
+        let previewed = try XCTUnwrap(MsgrTestProbe.values["group-inspector-members"]).split(separator: ",")
+            .map(String.init)
+        XCTAssertTrue(previewed.contains(flaggedID), "the flagged member is not in the preview")
+        for id in previewed {
+            let flagged = id == flaggedID
+            let dot = MsgrTestProbe.values[MsgrScreenshotWarningDot.identifier(prefix: "group-inspector-member-\(id)")]
+            XCTAssertEqual(dot, flagged ? "shown" : "none", "member \(id)")
+            let label = try XCTUnwrap(MsgrTestProbe.values["group-inspector-member-\(id)"])
+            XCTAssertEqual(label.hasSuffix(", \(MsgrScreenshotWarningDot.label)"), flagged, "member \(id): \(label)")
+        }
+    }
+
     /// The Conversation artboard's chat, started and loaded over a real encrypted temp database, and its profile.
     private func loadedProfile() async throws -> ContactProfileModel {
         let directory = FileManager.default.temporaryDirectory

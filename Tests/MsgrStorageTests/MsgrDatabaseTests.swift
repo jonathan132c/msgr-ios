@@ -78,6 +78,8 @@ private let shippedMigrationOrder = [
     "v33_group_wipe",
     "v34_own_story_videos",
     "v35_direct_disbands",
+    // MSGR-33.7-IOS: the peer's screenshot flag, appended after every shipped migration.
+    "v34_peer_screenshot_flag",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

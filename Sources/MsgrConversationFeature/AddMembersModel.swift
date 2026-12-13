@@ -13,6 +13,8 @@ public struct AddMembersRow: Equatable, Sendable, Identifiable {
     /// Already a member: checked, disabled, dimmed.
     public let isMember: Bool
     public let isVerified: Bool
+    /// The person allows screenshots (MSGR-33.7-IOS): the row's avatar carries the warning dot.
+    public let allowsScreenshots: Bool
 
     public var initials: String {
         AvatarMonogram.initials(for: name)
@@ -145,7 +147,8 @@ public final class AddMembersModel {
                 line: line,
                 isChecked: candidate.isMember || picked.contains(candidate.id),
                 isMember: candidate.isMember,
-                isVerified: verifiedHandles.contains(candidate.id)
+                isVerified: verifiedHandles.contains(candidate.id),
+                allowsScreenshots: candidate.allowsScreenshots
             )
         }
     }
@@ -343,7 +346,8 @@ public final class AddMembersModel {
             name: candidate.name,
             username: candidate.username,
             lastMessagedAt: candidate.lastMessagedAt,
-            isMember: true
+            isMember: true,
+            allowsScreenshots: candidate.allowsScreenshots
         )
     }
 

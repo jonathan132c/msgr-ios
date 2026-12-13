@@ -130,6 +130,11 @@ public enum MsgrAvatarState: String, Equatable, Sendable {
 /// tile out of the accessibility tree where the caller's own element reads the picture state instead (`state`), so
 /// VoiceOver stops once. Every size comes from the caller's style, which maps to `MsgrMetric`; this view spells no
 /// color.
+///
+/// MSGR-33.7-IOS: `allowsScreenshots` draws the warning dot (`MsgrScreenshotWarningDot`) at the tile's top-left when
+/// the person's stored flag opened to true. It is a REQUIRED argument with no default, so every caller decides at
+/// compile time (a group avatar, Note to Self and every surface that is not a person pass false). The dot is applied
+/// after `accessibilityHidden`, so it stays its own element when the caller hides the tile.
 public struct MsgrAvatarView<Placeholder: View>: View {
     private let image: CGImage?
     private let size: CGFloat
@@ -137,6 +142,7 @@ public struct MsgrAvatarView<Placeholder: View>: View {
     private let identifierPrefix: String
     private let pictureLabel: String
     private let placeholderLabel: String
+    private let allowsScreenshots: Bool
     private let isAccessibilityHidden: Bool
     private let placeholder: Placeholder
 
@@ -156,6 +162,7 @@ public struct MsgrAvatarView<Placeholder: View>: View {
         identifierPrefix: String,
         pictureLabel: String,
         placeholderLabel: String,
+        allowsScreenshots: Bool,
         accessibilityHidden: Bool = false,
         @ViewBuilder placeholder: () -> Placeholder
     ) {
@@ -165,6 +172,7 @@ public struct MsgrAvatarView<Placeholder: View>: View {
         self.identifierPrefix = identifierPrefix
         self.pictureLabel = pictureLabel
         self.placeholderLabel = placeholderLabel
+        self.allowsScreenshots = allowsScreenshots
         isAccessibilityHidden = accessibilityHidden
         self.placeholder = placeholder()
     }
@@ -194,5 +202,7 @@ public struct MsgrAvatarView<Placeholder: View>: View {
         }
         .accessibilityIdentifier(state.identifier(prefix: identifierPrefix))
         .accessibilityHidden(isAccessibilityHidden)
+        // After `accessibilityHidden`, so a caller that hides the tile (the chat row) still exposes the dot.
+        .msgrScreenshotWarning(allowsScreenshots, avatarSize: size, identifierPrefix: identifierPrefix)
     }
 }

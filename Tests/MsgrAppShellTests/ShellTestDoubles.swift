@@ -228,7 +228,8 @@ struct ShellFixture {
         return ProfileHub.Parts(
             profiles: profiles,
             peers: peers,
-            manager: ProfileManager(profiles: profiles, client: server.client),
+            // MSGR-33.7-IOS: these parts are for suites that are not about the screenshot flag (nil = unreadable).
+            manager: ProfileManager(profiles: profiles, client: server.client, screenshotsAllowed: { nil }),
             refresher: ProfileRefresher(peers: peers, client: server.client),
             discoverability: DiscoverabilitySync(
                 preferences: PreferencesStore(database: database),

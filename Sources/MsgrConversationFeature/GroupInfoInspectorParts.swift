@@ -73,6 +73,8 @@ struct InspectorValueRow: View {
 }
 
 /// A member's 36 pt initials tile of radius 12 ("You" for this account), hidden from VoiceOver (the row reads it).
+/// MSGR-33.7-IOS: a member whose primary device allows screenshots carries the warning dot,
+/// `group-inspector-member-<id>-screenshot-warning`; the one-element row reads it as its label's last phrase.
 struct InspectorMemberAvatar: View {
     let member: GroupInfoMember
 
@@ -88,6 +90,16 @@ struct InspectorMemberAvatar: View {
             )
             .background(tint.background, in: ConversationInspectorStyle.memberAvatarShape)
             .accessibilityHidden(true)
+            .msgrScreenshotWarning(
+                member.allowsScreenshots,
+                avatarSize: ConversationInspectorStyle.memberAvatarSize,
+                identifierPrefix: "group-inspector-member-\(member.id)"
+            )
+            // DEBUG probe: the dot is drawn on this tile ("shown") or not ("none").
+            .msgrTestValue(
+                MsgrScreenshotWarningDot.identifier(prefix: "group-inspector-member-\(member.id)"),
+                member.allowsScreenshots ? "shown" : "none"
+            )
     }
 }
 

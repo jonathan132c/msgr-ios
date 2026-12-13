@@ -8,15 +8,22 @@ import Foundation
 
 /// `PUT /profile` request: the sealed name and about text (standard base64, each 1–4096 decoded bytes on the server)
 /// and, when the profile has an avatar, the object key `POST /profile/avatar/upload-url` issued for it.
+///
+/// `flagsCiphertext` (MSGR-33.7-IOS, `docs/profile-cipher.md` "Flags") is the sealed screenshot flag, written by the
+/// PRIMARY device only. It is a required initializer argument with no default so every caller states whether it owns
+/// the flag, and `nil` is OMITTED from the body (the synthesized encoder never writes `null`): the relay keeps its
+/// stored value when the key is absent, which is exactly what a linked device's write must do.
 public struct ProfileWriteRequest: Codable, Equatable, Sendable {
     public let nameCiphertext: String
     public let aboutCiphertext: String
     public let avatarKey: String?
+    public let flagsCiphertext: String?
 
-    public init(nameCiphertext: String, aboutCiphertext: String, avatarKey: String?) {
+    public init(nameCiphertext: String, aboutCiphertext: String, avatarKey: String?, flagsCiphertext: String?) {
         self.nameCiphertext = nameCiphertext
         self.aboutCiphertext = aboutCiphertext
         self.avatarKey = avatarKey
+        self.flagsCiphertext = flagsCiphertext
     }
 }
 
@@ -26,25 +33,32 @@ public struct ProfileWriteRequest: Codable, Equatable, Sendable {
 /// `updatedAt` (MSGR-1.13-SERVER, required, never null) is the server's OPAQUE version token of the stored profile: it
 /// changes on every `PUT /profile`. It is compared for equality only — never parsed or ordered as a time — so a client
 /// can tell "the same profile as last time" (keep the cached avatar) from "a new one" (download it again).
+///
+/// `flagsCiphertext` (MSGR-33.7-IOS, MSGR-33.2-SERVER) is the account's sealed screenshot flag; absent or `null` (a
+/// relay that has none yet, or an account that never published one) decodes to nil, which a reader treats as "no
+/// flag" — never a decode failure, so an older relay cannot break a profile fetch.
 public struct ProfileResponse: Codable, Equatable, Sendable {
     public let nameCiphertext: String
     public let aboutCiphertext: String
     public let identityKey: String
     public let updatedAt: String
     public let avatarUrl: String?
+    public let flagsCiphertext: String?
 
     public init(
         nameCiphertext: String,
         aboutCiphertext: String,
         identityKey: String,
         updatedAt: String,
-        avatarUrl: String?
+        avatarUrl: String?,
+        flagsCiphertext: String? = nil
     ) {
         self.nameCiphertext = nameCiphertext
         self.aboutCiphertext = aboutCiphertext
         self.identityKey = identityKey
         self.updatedAt = updatedAt
         self.avatarUrl = avatarUrl
+        self.flagsCiphertext = flagsCiphertext
     }
 }
 

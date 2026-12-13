@@ -350,7 +350,8 @@ extension MessageStore {
             username: nonBlank(conversation["peer_username"]),
             nickname: nonBlank(conversation["peer_nickname"]),
             contactName: nonBlank(conversation["peer_contact_name"]),
-            chatBackground: photo
+            chatBackground: photo,
+            peerAllowsScreenshots: conversation["peer_screenshots_allowed"]
         )
     }
 
@@ -365,6 +366,7 @@ extension MessageStore {
                     WHERE r.id = c.id AND r.chat_background_revision IS NOT NULL) AS chat_background_revision,
                 \(verifiedSQL) AS is_verified,
                 \(peerAvatarTokenSQL),
+                \(peerScreenshotFlagSQL),
                 (SELECT p.name FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
                     AS peer_profile_name,
                 (SELECT p.username FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)

@@ -19,7 +19,32 @@ extension LiveConversationMessaging: GroupManaging {
             _ = try? await parts.manager.refreshSettlingAvatar(groupID: record.id)
         }
         let snapshot = try parts.groups.info(conversationID: conversationID, localAci: credential.aci)
-        return Self.info(snapshot, baseURL: baseURL)
+        return Self.info(snapshot, baseURL: baseURL, ownAllowsScreenshots: ownAllowsScreenshots)
+    }
+
+    /// The stored roster, live (MSGR-33.7-IOS): `GroupStore.infoUpdates` re-reads the snapshot after every committed
+    /// change it read — a peer profile's screenshot flag included — mapped exactly as `groupInfo` maps it. No refresh,
+    /// no network; a failed read (or an unbuildable store) ends it, and the screen keeps what it shows.
+    func observeGroupInfo(conversationID: String, _ update: @MainActor @Sendable (GroupInfo) -> Void) async {
+        guard let parts = try? resolve() else { return }
+        let baseURL = baseURL
+        let updates = parts.groups.infoUpdates(conversationID: conversationID, localAci: credential.aci)
+        do {
+            for try await snapshot in updates {
+                guard !Task.isCancelled else { return }
+                await update(Self.info(snapshot, baseURL: baseURL, ownAllowsScreenshots: ownAllowsScreenshots))
+            }
+        } catch {
+            return
+        }
+    }
+
+    /// Whether this account's own row carries the screenshot warning dot (MSGR-33.7-IOS): only on the primary device,
+    /// whose Block screenshots setting IS the account's published flag, and only while the setting reads as off (an
+    /// unreadable store answers `unreadableFallback`, whose Block screenshots is on, so no dot). A linked device's own
+    /// setting is not the account's, so it shows none.
+    var ownAllowsScreenshots: Bool {
+        credential.deviceId == 1 && !preferences().blockScreenshots
     }
 
     func setPermission(_ kind: GroupPermissionKind, to access: GroupAccess, conversationID: String) async throws {
@@ -165,15 +190,17 @@ extension LiveConversationMessaging: GroupManaging {
     }
 
     /// The screen's `GroupInfo` for a stored snapshot: "You" for this account, "Unknown" for an unnamed member, the
-    /// invite link as `<base>/g/<linkId>`.
-    static func info(_ snapshot: GroupInfoSnapshot, baseURL: URL) -> GroupInfo {
+    /// invite link as `<base>/g/<linkId>`. MSGR-33.7-IOS: each other member carries the stored flag of its profile; the
+    /// own row takes `ownAllowsScreenshots` (the local setting, see `ownAllowsScreenshots`).
+    static func info(_ snapshot: GroupInfoSnapshot, baseURL: URL, ownAllowsScreenshots: Bool = false) -> GroupInfo {
         let members = snapshot.members.map { member in
             GroupInfoMember(
                 id: member.memberID,
                 name: member.isSelf ? GroupInfoPresenter.you : (member.name ?? ConversationPresenter.unknownName),
                 label: member.label,
                 isAdmin: member.role == .admin,
-                isSelf: member.isSelf
+                isSelf: member.isSelf,
+                allowsScreenshots: member.isSelf ? ownAllowsScreenshots : member.allowsScreenshots
             )
         }
         let pending = Set(snapshot.members.filter { $0.role == .pending }.map(\.memberID))

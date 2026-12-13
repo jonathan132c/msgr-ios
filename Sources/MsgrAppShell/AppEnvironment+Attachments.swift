@@ -3,10 +3,16 @@ import MsgrAPI
 import MsgrCameraFeature
 import MsgrConversationFeature
 import MsgrProtocol
+import MsgrStorage
 
 /// The attachment parts of the composition root (MSGR-5.5-IOS): ONE encrypted attachment store, ONE object transport
 /// and, on iOS, the live voice recorder.
 extension AppEnvironment {
+    /// Removes expired disappearing messages' files from `attachmentStore` (every store that runs `deleteExpired`).
+    var attachmentFiles: any AttachmentFileRemoving {
+        EncryptedAttachmentFileRemover(store: attachmentStore)
+    }
+
     /// The App Group container's `attachments` (MSGR-4.21-IOS), or a fresh temporary directory in a DEBUG UI-test
     /// launch. Built once per process (`launch`), before any viewer or composer exists, so this is where the plaintext
     /// a dead process left behind is purged.

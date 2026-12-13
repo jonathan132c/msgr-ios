@@ -69,11 +69,6 @@ struct AppEnvironment: Sendable {
     /// MSGR-32.8-IOS: where the device-auth clients' 401 signal goes (`makeDeviceClient`): the shell's `DeviceUnlink`.
     let unlinkRelay = DeviceUnlinkRelay()
 
-    /// Removes expired disappearing messages' files from `attachmentStore` (every store that runs `deleteExpired`).
-    var attachmentFiles: any AttachmentFileRemoving {
-        EncryptedAttachmentFileRemover(store: attachmentStore)
-    }
-
     /// Built on first access (the first `ShellView`), exactly once.
     static let launch: AppEnvironment = {
         #if DEBUG
@@ -86,12 +81,13 @@ struct AppEnvironment: Sendable {
         let attachmentStore = makeAttachmentStore()
         let database = makeDatabase(keychain: keychain, attachmentStore: attachmentStore)
         let files = EncryptedAttachmentFileRemover(store: attachmentStore)
+        let preferences = PrivacyPreferencesCache(database: database, attachmentFiles: files)
         return AppEnvironment(
             baseURL: baseURL,
             keychain: keychain,
             database: database,
-            preferences: PrivacyPreferencesCache(database: database, attachmentFiles: files),
-            profiles: ProfileHub(database: database, baseURL: baseURL),
+            preferences: preferences,
+            profiles: ProfileHub(database: database, baseURL: baseURL, preferences: preferences),
             attachmentStore: attachmentStore,
             attachmentTransport: makeAttachmentTransport()
         )

@@ -179,7 +179,8 @@ struct ConversationHeader: View {
             cornerRadius: ConversationStyle.avatarCornerRadius,
             identifierPrefix: "conversation",
             pictureLabel: content.pictureLabel,
-            placeholderLabel: content.placeholderLabel
+            placeholderLabel: content.placeholderLabel,
+            allowsScreenshots: content.peerAllowsScreenshots
         ) {
             initials
         }

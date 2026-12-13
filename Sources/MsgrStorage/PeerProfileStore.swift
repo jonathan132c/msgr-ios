@@ -22,12 +22,22 @@ public struct FetchedProfile: Equatable, Sendable {
     /// The server's opaque `updatedAt` token of the fetched profile (MSGR-2.15-IOS), compared for equality only; nil
     /// when the fetch carried none.
     public let version: String?
+    /// Whether the peer's sealed flag opened to exactly `screenshotsAllowed: true` (MSGR-33.7-IOS). False for an
+    /// absent, unreadable or false flag alike: the dot shows only for true.
+    public let screenshotsAllowed: Bool
 
-    public init(name: ProfileName?, about: ProfileAbout?, avatar: Data?, version: String? = nil) {
+    public init(
+        name: ProfileName?,
+        about: ProfileAbout?,
+        avatar: Data?,
+        version: String? = nil,
+        screenshotsAllowed: Bool = false
+    ) {
         self.name = name
         self.about = about
         self.avatar = avatar
         self.version = version
+        self.screenshotsAllowed = screenshotsAllowed
     }
 }
 
@@ -59,6 +69,8 @@ public struct PeerProfile: Equatable, Sendable {
     public var nickname: String?
     /// ms-epoch of the last nickname change, a set or a removal (v20); nil before any.
     public var nicknameUpdatedAt: Int64?
+    /// Whether the peer's last opened flag was `screenshotsAllowed: true` (v34, MSGR-33.7-IOS); false until one was.
+    public var screenshotsAllowed = false
 
     /// The name every screen shows (`DisplayNameRule`): the nickname, else the profile name, else the username, else
     /// the device contact name, else nil.
@@ -91,7 +103,8 @@ public struct PeerProfile: Equatable, Sendable {
 /// - `learnProfileKey` asks for a fetch (`needs_fetch` = 1) only when the key is new or changed, so a second message
 ///   carrying the same key never re-fetches. A fetch result is recorded only against the key it was fetched with, so a
 ///   key that changed meanwhile keeps its fetch owed.
-/// - A failure never clears what a previous fetch learned.
+/// - A failure never clears what a previous fetch learned (a transient one keeps the screenshot flag too); only a
+///   completed answer replaces it — `recordFetch` stores the opened value, `recordFetchWithoutProfile` clears it.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class PeerProfileStore: Sendable {
     /// A profile key's only valid length.
@@ -141,11 +154,14 @@ public final class PeerProfileStore: Sendable {
             try db.execute(
                 sql: """
                 UPDATE peer_profiles
-                SET name = ?, about = ?, avatar = ?, profile_version = ?, fetched_at = ?, next_fetch_at = NULL,
-                    fetch_attempts = 0, needs_fetch = 0
+                SET name = ?, about = ?, avatar = ?, profile_version = ?, screenshots_allowed = ?, fetched_at = ?,
+                    next_fetch_at = NULL, fetch_attempts = 0, needs_fetch = 0
                 WHERE aci = ? AND profile_key = ?
                 """,
-                arguments: [profile.name?.value, profile.about?.value, profile.avatar, profile.version, now, aci, key]
+                arguments: [
+                    profile.name?.value, profile.about?.value, profile.avatar, profile.version,
+                    profile.screenshotsAllowed, now, aci, key,
+                ]
             )
             guard db.changesCount == 1 else { return false }
             try Self.refreshTitle(db, aci: aci)
@@ -155,6 +171,8 @@ public final class PeerProfileStore: Sendable {
 
     /// Records a completed fetch that yielded no usable profile (404 or an answer `key` does not open): the fetch is no
     /// longer owed, so it is not retried hot, and whatever an earlier fetch learned (or the username) stays the name.
+    /// The screenshot flag is the one exception (MSGR-33.7-IOS): a completed answer with nothing this key opens leaves
+    /// nothing to open a `true` from, so the flag is cleared — a warning never outlives the profile that carried it.
     /// False when `aci`'s key is no longer `key`.
     @discardableResult
     public func recordFetchWithoutProfile(aci: String, key: Data, now: Int64) throws(MsgrStorageError) -> Bool {
@@ -162,7 +180,8 @@ public final class PeerProfileStore: Sendable {
         return try write { db in
             try db.execute(
                 sql: """
-                UPDATE peer_profiles SET fetched_at = ?, next_fetch_at = NULL, fetch_attempts = 0, needs_fetch = 0
+                UPDATE peer_profiles
+                SET fetched_at = ?, next_fetch_at = NULL, fetch_attempts = 0, needs_fetch = 0, screenshots_allowed = 0
                 WHERE aci = ? AND profile_key = ?
                 """,
                 arguments: [now, aci, key]
@@ -238,7 +257,8 @@ public final class PeerProfileStore: Sendable {
                 needsFetch: row["needs_fetch"],
                 profileVersion: row["profile_version"],
                 nickname: row["nickname"],
-                nicknameUpdatedAt: row["nickname_updated_at"]
+                nicknameUpdatedAt: row["nickname_updated_at"],
+                screenshotsAllowed: row["screenshots_allowed"]
             )
         }
     }

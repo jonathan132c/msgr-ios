@@ -41,7 +41,14 @@ final class GroupInfoModelTests: XCTestCase {
     func testAMemberCannotChangeAdminsOnlyThings() async {
         var info = GroupInfoFixture.info
         info.isAdmin = false
-        info.requests = [GroupInfoMember(id: "p", name: "Priya Nair", label: nil, isAdmin: false, isSelf: false)]
+        info.requests = [GroupInfoMember(
+            id: "p",
+            name: "Priya Nair",
+            label: nil,
+            isAdmin: false,
+            isSelf: false,
+            allowsScreenshots: false
+        )]
         let groups = RecordingGroups(info: info)
         let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
         await model.load()
@@ -55,7 +62,14 @@ final class GroupInfoModelTests: XCTestCase {
 
     func testRequestsInviteLinkEditTimerAndLeaveGoThroughTheSeam() async {
         var info = GroupInfoFixture.info
-        let priya = GroupInfoMember(id: "p", name: "Priya Nair", label: nil, isAdmin: false, isSelf: false)
+        let priya = GroupInfoMember(
+            id: "p",
+            name: "Priya Nair",
+            label: nil,
+            isAdmin: false,
+            isSelf: false,
+            allowsScreenshots: false
+        )
         info.requests = [priya]
         let groups = RecordingGroups(info: info)
         let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
@@ -194,6 +208,19 @@ final class RecordingGroups: GroupManaging, @unchecked Sendable {
 
     func groupInfo(conversationID _: String) async throws -> GroupInfo {
         lock.withLock { info }
+    }
+
+    /// MSGR-33.7-IOS: the stored-group updates `observeGroupInfo` relays (set before the model observes), and a hook
+    /// called once each was handed to the model.
+    var storedUpdates: AsyncStream<GroupInfo>?
+    var onRelayed: (@Sendable () -> Void)?
+
+    func observeGroupInfo(conversationID _: String, _ update: @MainActor @Sendable (GroupInfo) -> Void) async {
+        guard let storedUpdates else { return }
+        for await stored in storedUpdates {
+            await update(stored)
+            onRelayed?()
+        }
     }
 
     func setPermission(_ kind: GroupPermissionKind, to access: GroupAccess, conversationID: String) async throws {

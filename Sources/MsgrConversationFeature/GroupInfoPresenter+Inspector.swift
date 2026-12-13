@@ -49,6 +49,13 @@ extension GroupInfoPresenter {
         member.isAdmin ? adminBadge : ""
     }
 
+    /// A previewed member row's VoiceOver label. The row is ONE element, so (MSGR-33.7-IOS) a member whose flag is true
+    /// reads the warning dot as the label's last phrase: "Ines Vidal, Allows screenshots".
+    static func inspectorMemberLabel(_ member: GroupInfoMember) -> String {
+        let label = accessibilityLabel(member)
+        return member.allowsScreenshots ? "\(label), \(MsgrScreenshotWarningDot.label)" : label
+    }
+
     /// The members the inspector previews: the first `membersPreviewCount`, in the roster's order (this account first).
     static func previewMembers(_ members: [GroupInfoMember]) -> [GroupInfoMember] {
         Array(members.prefix(membersPreviewCount))

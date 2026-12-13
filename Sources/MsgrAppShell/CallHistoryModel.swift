@@ -17,9 +17,13 @@ struct CallHistoryRow: Equatable, Sendable, Identifiable {
     let isMissed: Bool
     let isVideo: Bool
     let direction: CallDirection
-    /// What VoiceOver reads: "<name>, <detail>, <time>".
+    /// The peer allows screenshots (MSGR-33.7-IOS): the avatar carries the warning dot, and the row — one VoiceOver
+    /// element, so the dot is not its own — reads it as the label's last phrase.
+    var allowsScreenshots = false
+    /// What VoiceOver reads: "<name>, <detail>, <time>[, Allows screenshots]".
     var accessibilityLabel: String {
-        [name, detail, timeLabel].filter { !$0.isEmpty }.joined(separator: ", ")
+        [name, detail, timeLabel, allowsScreenshots ? MsgrScreenshotWarningDot.label : ""]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 
@@ -62,7 +66,8 @@ struct CallHistoryPresenter: Sendable {
             timeLabel: timeLabel(entry.startedAt),
             isMissed: entry.outcome == .missed,
             isVideo: entry.video,
-            direction: entry.direction
+            direction: entry.direction,
+            allowsScreenshots: entry.peerAllowsScreenshots
         )
     }
 

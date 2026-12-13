@@ -37,6 +37,11 @@ struct AddMembersChips: View {
                     tint.background,
                     in: RoundedRectangle(cornerRadius: AddMembersStyle.chipAvatarCornerRadius, style: .continuous)
                 )
+                .msgrScreenshotWarning(
+                    person.allowsScreenshots,
+                    avatarSize: AddMembersStyle.chipAvatarSize,
+                    identifierPrefix: "add-members-chip-\(person.id)"
+                )
             Text(AddMembersPresenter.firstName(person.name))
                 .font(AddMembersStyle.chipFont)
                 .foregroundStyle(AddMembersStyle.text)
@@ -113,6 +118,12 @@ struct AddMembersRowView: View {
                         in: RoundedRectangle(cornerRadius: AddMembersStyle.avatarCornerRadius, style: .continuous)
                     )
                     .msgrVerifiedAvatar(row.isVerified)
+                    // MSGR-33.7-IOS: the row is one VoiceOver element, so its label reads the dot (below).
+                    .msgrScreenshotWarning(
+                        row.allowsScreenshots,
+                        avatarSize: AddMembersStyle.avatarSize,
+                        identifierPrefix: "add-members-row-\(row.id)"
+                    )
                 VStack(alignment: .leading, spacing: AddMembersStyle.rowLineGap) {
                     Text(row.name)
                         .font(AddMembersStyle.strongFont)
@@ -134,7 +145,10 @@ struct AddMembersRowView: View {
         .opacity(row.isMember ? AddMembersStyle.memberOpacity : 1)
         // The Button itself stays the accessibility element (its label replaced below), so `.disabled` reaches
         // VoiceOver and XCUITest as not-enabled; wrapping it in `.accessibilityElement(children: .ignore)` dropped it.
-        .accessibilityLabel("\(mark). Contact name, \(detail)")
+        .accessibilityLabel(
+            "\(mark). Contact name, \(detail)"
+                + (row.allowsScreenshots ? ", \(MsgrScreenshotWarningDot.label)" : "")
+        )
         .accessibilityValue(row.isVerified ? "Marked by you, \(selection)" : selection)
         .accessibilityAddTraits(.isToggle)
         .accessibilityIdentifier("add-members-row-\(row.id)")

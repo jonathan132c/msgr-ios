@@ -1,0 +1,38 @@
+key: MSGR-33.7-IOS
+# MSGR-33.7-IOS (the red warning dot on the avatar of anyone who allows screenshots) adds ONE field to the profile
+# handoff and one cipher field. Every fact below is what the production iOS code does:
+#   Sources/MsgrAPI/WireTypes+Profile.swift (ProfileWriteRequest.flagsCiphertext: String?, omitted — never null — when
+#   nil, so a linked device's body has no such key; ProfileResponse.flagsCiphertext: String?, absent or null decodes to nil),
+#   Sources/MsgrProtocol/ProfileManager.swift (only the primary device, deviceId 1, writes it), ProfileRefresher (opens it
+#   with the peer's profile key) and ProfileCipher (docs/profile-cipher.md "Flags", pinned by ProfileCipherVectorTests
+#   against contracts/schemas/profile-cipher-v1.json's flagsTrue / flagsFalse vectors). Pinned by ProfileRoutesTests,
+#   ProfileManagerFlagsTests, ProfileWiringFlagsTests and ProfileRefresherFlagsTests.
+exposes:
+- name: profile-put-request-flags
+  type: mock
+  spec:
+    fields: [nameCiphertext, aboutCiphertext, avatarKey, flagsCiphertext]
+    wire:
+      nameCiphertext: {name: nameCiphertext, nullable: false, optional: false}
+      aboutCiphertext: {name: aboutCiphertext, nullable: false, optional: false}
+      avatarKey: {name: avatarKey, nullable: false, optional: true}
+      # Standard padded base64 of the 61-byte sealed canonical JSON. ABSENT (never null) from a linked device's PUT and
+      # whenever the primary's setting cannot be read; the relay keeps its stored value when it is omitted.
+      flagsCiphertext: {name: flagsCiphertext, nullable: false, optional: true}
+- name: profile-flags-cipher-v1
+  type: mock
+  spec:
+    path: schemas/profile-cipher-v1.json   # the flags field, its 32-byte bucket and the flagsTrue / flagsFalse vectors
+    fields: [fieldInfo, paddingBuckets, wireEncoding, vectors]
+dependsOn:
+- name: msgr-server-profile-get-response-v1
+  requires:
+    fields:
+    - flagsCiphertext
+    wire:
+      # MSGR-33.2-SERVER: the account's sealed screenshot flag. Optional for this client: absent (an account that never
+      # published one, or a relay without the field) and null both mean "no flag" and show no dot.
+      flagsCiphertext:
+        name: flagsCiphertext
+        nullable: false
+        optional: true

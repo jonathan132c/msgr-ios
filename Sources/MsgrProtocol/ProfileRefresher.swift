@@ -32,6 +32,10 @@ public enum ProfileRefreshOutcome: Equatable, Sendable {
 /// - The avatar is downloaded again only when the response's opaque `updatedAt` token differs from the one stored with
 ///   the current avatar (MSGR-2.15-IOS): an unchanged profile costs no object-store GET, a changed one always replaces
 ///   the stored JPEG on this fetch, never cached forever.
+/// - The peer's screenshot flag (MSGR-33.7-IOS) is opened from the same response with the same key and stored with the
+///   fetch: `true` only when `flagsCiphertext` opens to exactly `screenshotsAllowed: true`; absent, tampered or
+///   non-canonical is stored as false and never fails the fetch. A transient failure (the `failed` outcome) keeps the
+///   previously stored flag; a 404 or an undecryptable name clears it.
 /// - `refreshPending` calls never overlap: a call made while one runs waits for it and then runs once more, so a key
 ///   learned meanwhile is not missed and no peer is fetched twice at once.
 /// - An actor; nothing here logs.
@@ -134,6 +138,12 @@ public actor ProfileRefresher {
             .flatMap(ProfileAbout.init)
         let stored = try? peers.profile(aci: fetch.aci)
         let avatar = await avatar(response, key: key, stored: stored)
+        // MSGR-33.7-IOS: the dot shows only for a flag that opens to exactly `true`; absent, unreadable (tampered or
+        // non-canonical) and false all store false. Read from THIS response only, so neither a failed avatar download
+        // nor an unreadable flag ever changes the name, about or avatar, and neither changes the other.
+        let allowsScreenshots = response.flagsCiphertext.flatMap {
+            ProfileCipher.openFlags($0, profileKey: key)
+        } ?? false
         let recorded = try? peers.recordFetch(
             aci: fetch.aci,
             key: key,
@@ -141,7 +151,8 @@ public actor ProfileRefresher {
                 name: ProfileName(rawName),
                 about: about,
                 avatar: avatar.jpeg,
-                version: avatar.version
+                version: avatar.version,
+                screenshotsAllowed: allowsScreenshots
             ),
             now: nowMilliseconds
         )
