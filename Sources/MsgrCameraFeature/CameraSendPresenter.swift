@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// Every string the review-and-send screen shows or speaks (MSGR-31.14-IOS, design/msgr/CameraSend.dc.html). Pure, so
 /// CameraSendPresenterTests pins each one.
 public enum CameraSendPresenter {
@@ -49,7 +51,17 @@ public enum CameraSendPresenter {
     public static let textFieldLabel = "Text"
     public static let textFieldPlaceholder = "Type your text"
     public static let textDoneLabel = "Done"
-    public static let textItemHint = "Drag to move, pinch to resize"
+    /// MSGR-11.260-IOS: the hint names what VoiceOver can do (swipe to resize, the Move actions), not the gestures.
+    public static let textItemHint = "Swipe up or down to resize. Use actions to move."
+    public static let textItemMoveLeft = "Move left"
+    public static let textItemMoveRight = "Move right"
+    public static let textItemMoveUp = "Move up"
+    public static let textItemMoveDown = "Move down"
+
+    /// A placed item's size read aloud: its scale as a percentage ("Size 125 %").
+    public static func textItemValue(scale: CGFloat) -> String {
+        "Size \(Int((scale * 100).rounded())) %"
+    }
 
     /// A crop preset's pill label (also its accessibility label); nil for a free crop, which has no pill.
     public static func cropLabel(_ crop: CameraCrop) -> String? {

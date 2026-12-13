@@ -217,8 +217,15 @@ final class CameraSendModelTextTests: XCTestCase {
         XCTAssertEqual(CameraSendPresenter.textFieldLabel, "Text")
         XCTAssertEqual(CameraSendPresenter.textFieldPlaceholder, "Type your text")
         XCTAssertEqual(CameraSendPresenter.textDoneLabel, "Done")
-        XCTAssertEqual(CameraSendPresenter.textItemHint, "Drag to move, pinch to resize")
+        XCTAssertEqual(CameraSendPresenter.textItemHint, "Swipe up or down to resize. Use actions to move.")
+        XCTAssertEqual(CameraSendPresenter.textItemMoveLeft, "Move left")
+        XCTAssertEqual(CameraSendPresenter.textItemMoveRight, "Move right")
+        XCTAssertEqual(CameraSendPresenter.textItemMoveUp, "Move up")
+        XCTAssertEqual(CameraSendPresenter.textItemMoveDown, "Move down")
+        XCTAssertEqual(CameraSendPresenter.textItemValue(scale: 1.25), "Size 125 %")
+        XCTAssertEqual(CameraSendPresenter.textItemValue(scale: 0.5), "Size 50 %")
         XCTAssertEqual(CameraSendStyle.textInk, MsgrColor.cameraInk)
-        XCTAssertGreaterThanOrEqual(CameraSendStyle.textFieldHeight, MsgrMetric.minHitTarget)
+        XCTAssertGreaterThanOrEqual(CameraSendStyle.fieldHeight, MsgrMetric.minHitTarget)
+        XCTAssertEqual(CameraSendStyle.textItemMinTarget, MsgrMetric.minHitTarget)
     }
 }

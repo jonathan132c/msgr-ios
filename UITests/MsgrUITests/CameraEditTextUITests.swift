@@ -102,4 +102,54 @@ final class CameraEditTextUITests: XCTestCase {
         item.pinch(withScale: 2, velocity: 1)
         Self.wait("the pinch did not grow the text") { item.frame.height > moved.height * 1.3 }
     }
+
+    /// Types `text`, presses Done and returns the placed item (it lands at the picture's centre).
+    @MainActor
+    private static func placeText(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        CameraUITests.element("camera-edit-add-text", in: app).tap()
+        let field = CameraUITests.element("camera-edit-text-field", in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: UIWait.standard))
+        field.tap()
+        field.typeText(text)
+        CameraUITests.element("camera-edit-text-done", in: app).tap()
+        let item = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "camera-edit-text-item-")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: UIWait.standard), "the typed text was not placed")
+        return item
+    }
+
+    /// MSGR-11.260-IOS: with Draw active a stroke that STARTS on a text item draws (the stroke count reads "1 stroke")
+    /// and leaves the text where it was; before, the item's own drag won the touch and moved it.
+    @MainActor
+    func testWithDrawActiveAStrokeStartingOnTextDrawsAndLeavesTheTextInPlace() {
+        let app = Self.review()
+        let item = Self.placeText("Hi", in: app)
+        CameraUITests.element("camera-edit-draw", in: app).tap()
+        let area = CameraUITests.element("camera-edit-draw-area", in: app)
+        XCTAssertTrue(area.waitForExistence(timeout: UIWait.standard), "Draw shows no drawing area")
+        let before = item.frame
+
+        let start = item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 100, dy: 0)))
+
+        Self.wait("the stroke that started on the text was not drawn") { (area.value as? String) == "1 stroke" }
+        XCTAssertEqual(item.frame.midX, before.midX, accuracy: 1, "the stroke moved the text sideways")
+        XCTAssertEqual(item.frame.midY, before.midY, accuracy: 1, "the stroke moved the text vertically")
+    }
+
+    /// MSGR-11.260-IOS: an item pinched down to its smallest keeps a measured frame of at least 44 x 44 pt, and reads
+    /// its size ("Size 100 %", then "Size 50 %") to VoiceOver.
+    @MainActor
+    func testASmallTextItemKeepsA44PointTarget() {
+        let app = Self.review()
+        let item = Self.placeText("Hi", in: app)
+        XCTAssertEqual(item.value as? String, "Size 100 %", "VoiceOver is not told the item's size")
+        // Two pinches: one may stop short of the 0.5 minimum, and the clamp holds the second there.
+        item.pinch(withScale: 0.5, velocity: -1)
+        item.pinch(withScale: 0.5, velocity: -1)
+        Self.wait("the pinches did not shrink the text to its smallest") { (item.value as? String) == "Size 50 %" }
+
+        XCTAssertGreaterThanOrEqual(item.frame.width, 44 - 0.5, "the item is narrower than 44 pt")
+        XCTAssertGreaterThanOrEqual(item.frame.height, 44 - 0.5, "the item is shorter than 44 pt")
+    }
 }

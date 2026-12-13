@@ -140,7 +140,10 @@ struct CameraEditedPhoto: View {
                     cropFrame(fitted: fitted, picture: picture)
                 } else {
                     // MSGR-31.18-IOS: the text items over the edited picture (hidden while the crop is reframed).
+                    // MSGR-11.260-IOS: inert while Draw is active, so a stroke that starts on a text item reaches
+                    // `drawDrag` below instead of moving the text (each item's high-priority drag would win it).
                     CameraEditTextOverlay(model: model, fitted: fitted)
+                        .allowsHitTesting(!drawing)
                 }
                 // MSGR-31.17-IOS: the stroke under the finger, and any committed stroke whose render is still in
                 // flight, drawn live over the photo until the flattener's render shows it. MSGR-11.238-IOS: mounted
