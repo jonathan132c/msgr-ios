@@ -33,6 +33,8 @@ struct SplitShellView: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The split view's own size class, handed to the sheet (whose content iPadOS makes compact; MSGR-32.6-IOS).
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Whether a hardware keyboard is attached (MSGR-32.3-IOS): the injected monitor, else the live one — built once,
     /// on first appearance, never in `init` (SwiftUI re-runs `init` on every parent render and keeps only the first
     /// `@State` value, so an eager `.live()` would probe and subscribe for nothing each time).
@@ -114,7 +116,9 @@ struct SplitShellView: View {
         // MSGR-32.3-IOS: the columns only — Settings' full-window layout and compact never see the signal.
         .environment(\.msgrHardwareKeyboardAttached, keyboard?.isAttached ?? false)
         .sheet(item: $state.chatsSheet) { sheet in
-            ChatListSheetView(sheet: sheet, model: destinations.chatList) { conversationID in
+            ChatListSheetView(
+                sheet: sheet, model: destinations.chatList, presentingSizeClass: horizontalSizeClass
+            ) { conversationID in
                 state.chatsSheet = nil
                 state.selectConversation(conversationID)
             }

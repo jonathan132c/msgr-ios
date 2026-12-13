@@ -3207,3 +3207,57 @@ the Privacy Account section, present on the phone (Duo included) and absent on t
 | Step 2: iPad rows and screens | |
 | Step 3: phone rows; iPad after the unlink | |
 | Step 4: Duo folded / unfolded | |
+
+## MSGR-32.6-IOS — the New message form sheet with a hardware keyboard
+
+**Status: PENDING.** A real iPad with a hardware keyboard, and an iPad running iPadOS 17, are observed only here; a
+blank field means not observed, never passed.
+
+What is automated: NewMessageSearchTests (the filter, Contacts / Results, the empty state verbatim),
+NewMessageContactsTests, ChatListModelNewMessageTests, NewMessageSheetStyleTests and TokensNewMessageTests on every
+`swift test`; SplitChatsShellTests (app-hosted: a pick clears the sheet and selects that chat); and
+IPadNewMessageSheetUITests (`make uitest-ipad`: ⌘N, the measured 540 x 660 centred sheet over the unmoved chat list
+column, the cancel shortcut by ⌘., Cancel, the pick into the conversation column, the empty state) on the iPadOS 26
+simulator. A synthesized Escape never reaches the app's key commands on that simulator, so Escape itself is not
+automated. What only this check shows: ⌘N and Escape from a real hardware keyboard, the sheet's look on iPadOS 17 (where `presentationSizing` does
+not exist, so the system's default sheet wraps the same fixed 540 x 660 content), and Escape from a pushed screen.
+
+**Actions**
+
+1. Use an iPad with a hardware keyboard and a build of this commit, a registered account with several accepted 1:1
+   chats (one with a known username), a group, a blocked chat and a message request. Open **Chats** at full screen.
+2. Press **Command-N**. Read the sheet.
+3. Type `zz`; clear it; type part of a contact's name, then part of a username without the "@".
+4. Press **Escape**. Press **Command-N** again and tap **Cancel**.
+5. Press **Command-N**, tap a contact.
+6. Press **Command-N**, tap **Find by username**, then press **Escape**.
+7. On an iPad running iPadOS 17, repeat steps 2 and 5. In Split View narrowed to compact width, tap the New message
+   button.
+
+**Expected observation**
+
+- Step 2: a centred form sheet, smaller than the window, over the dimmed split view, titled **New message**, with
+  **Cancel**, the "Name, username or number" field, the rows New group / Find by username / Find by phone number (each
+  only where its capability exists), then **Contacts**: the accepted, unblocked 1:1 chats by name, no group, no Note to
+  Self, no blocked chat, no request.
+- Step 3: `zz` hides the action rows, relabels the list **Results** and reads "No contacts match. Search by exact
+  username to reach someone new; they'll get a message request."; clearing it restores the rows; a name or username part
+  filters the list, ignoring case and accents.
+- Step 4: Escape closes the sheet; Cancel closes it.
+- Step 5: the sheet closes and that chat is selected in the list and open in the conversation column.
+- Step 6: Escape does NOT close the pushed screen (Back does); recorded as the known limit.
+- Step 7: on iPadOS 17 the same content in the system's sheet (note its size); at compact width the full-screen sheet
+  of the iPhone, unchanged.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: sheet, rows, contacts | |
+| Step 3: filter, empty state | |
+| Step 4: Escape, Cancel | |
+| Step 5: pick selects and opens the chat | |
+| Step 6: Escape on a pushed screen | |
+| Step 7: iPadOS 17 and compact width | |

@@ -13,6 +13,7 @@
     "MsgrUITests/IPadInitialSyncUITests",
     "MsgrUITests/IPadChatSelectionUITests",
     "MsgrUITests/IPadKeyboardShortcutsUITests",
+    "MsgrUITests/IPadNewMessageSheetUITests",
     "MsgrUITests/IPadSettingsSplitUITests",
     "MsgrUITests/IPadCallUITests",
     "MsgrUITests/IPadInspectorUITests"
@@ -31,6 +32,7 @@
         "UITests/MsgrUITests/IPadInitialSyncUITests.swift",
         "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
         "UITests/MsgrUITests/IPadKeyboardShortcutsUITests.swift",
+        "UITests/MsgrUITests/IPadNewMessageSheetUITests.swift",
         "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
         "UITests/MsgrUITests/IPadCallUITests.swift",
         "UITests/MsgrUITests/IPadInspectorUITests.swift",
@@ -49,6 +51,7 @@
         "MsgrUITests/IPadInitialSyncUITests",
         "MsgrUITests/IPadChatSelectionUITests",
         "MsgrUITests/IPadKeyboardShortcutsUITests",
+        "MsgrUITests/IPadNewMessageSheetUITests",
         "MsgrUITests/IPadSettingsSplitUITests",
         "MsgrUITests/IPadCallUITests",
         "MsgrUITests/IPadInspectorUITests"
@@ -66,6 +69,7 @@
     "UITests/MsgrUITests/IPadInitialSyncUITests.swift",
     "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
     "UITests/MsgrUITests/IPadKeyboardShortcutsUITests.swift",
+    "UITests/MsgrUITests/IPadNewMessageSheetUITests.swift",
     "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
     "UITests/MsgrUITests/IPadCallUITests.swift",
     "UITests/MsgrUITests/IPadInspectorUITests.swift",
