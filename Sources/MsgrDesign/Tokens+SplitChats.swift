@@ -80,4 +80,16 @@ public extension MsgrMetric {
     static let splitConversationListHorizontal: CGFloat = 40
     static let splitConversationListBottom: CGFloat = 16
     static let splitBubbleMaxWidth: CGFloat = 460
+
+    // MARK: Hardware keyboard hints (MSGR-32.3-IOS)
+
+    /// The search field's ⌘F chip (`font-size: 12px; padding: 2px 6px; border: 1px solid var(--line); radius 6`).
+    static let splitChatsSearchHintSize: CGFloat = 12
+    static let splitChatsSearchHintVertical: CGFloat = 2
+    static let splitChatsSearchHintHorizontal: CGFloat = 6
+    static let splitChatsSearchHintRadius: CGFloat = 6
+    static let splitChatsSearchHintBorderWidth: CGFloat = 1
+    /// The composer's "Return to send" hint (`font-size: 12px`, 10 pt after the field's text).
+    static let splitComposerHintSize: CGFloat = 12
+    static let splitComposerHintGap: CGFloat = 10
 }

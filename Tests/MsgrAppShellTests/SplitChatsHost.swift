@@ -39,8 +39,12 @@ final class SplitChatsHost {
     /// Seeds a database, builds the models and hosts `SplitShellView`; `accountMode` stands in for the idiom.
     /// MSGR-32.5-IOS: `adaptive` hosts `AdaptiveShellView` instead, whose size class the test flips with `flip(to:)`
     /// (the SwiftUI-level equivalent of a trait override: the shell reads `\.horizontalSizeClass`, never the device).
+    /// MSGR-32.3-IOS: `hardwareKeyboard` stands in for the attached-keyboard signal.
     init(
-        accountMode: AccountMode? = nil, size: CGSize = CGSize(width: 1180, height: 820), adaptive: Bool = false
+        accountMode: AccountMode? = nil,
+        hardwareKeyboard: HardwareKeyboardMonitor? = nil,
+        size: CGSize = CGSize(width: 1180, height: 820),
+        adaptive: Bool = false
     ) throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("SplitChatsHost-\(UUID().uuidString)", isDirectory: true)
@@ -70,7 +74,8 @@ final class SplitChatsHost {
                     )
                 )
             },
-            accountMode: accountMode
+            accountMode: accountMode,
+            hardwareKeyboard: hardwareKeyboard
         )
         self.destinations = destinations
         self.size = size

@@ -33,6 +33,16 @@ struct SplitShellView: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Whether a hardware keyboard is attached (MSGR-32.3-IOS): the injected monitor, else the live one — built once,
+    /// on first appearance, never in `init` (SwiftUI re-runs `init` on every parent render and keeps only the first
+    /// `@State` value, so an eager `.live()` would probe and subscribe for nothing each time).
+    @State private var keyboard: HardwareKeyboardMonitor?
+
+    init(state: ShellState, destinations: ShellDestinations) {
+        self.state = state
+        self.destinations = destinations
+        _keyboard = State(initialValue: destinations.hardwareKeyboard)
+    }
 
     var body: some View {
         Group {
@@ -52,8 +62,13 @@ struct SplitShellView: View {
             }
         }
         .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
+        .onAppear {
+            if keyboard == nil {
+                keyboard = .live()
+            }
+        }
         #if DEBUG
-            .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
+        .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
         #endif
     }
 
@@ -96,6 +111,8 @@ struct SplitShellView: View {
                 }
             }
         }
+        // MSGR-32.3-IOS: the columns only — Settings' full-window layout and compact never see the signal.
+        .environment(\.msgrHardwareKeyboardAttached, keyboard?.isAttached ?? false)
         .sheet(item: $state.chatsSheet) { sheet in
             ChatListSheetView(sheet: sheet, model: destinations.chatList) { conversationID in
                 state.chatsSheet = nil

@@ -53,6 +53,13 @@ final class ConversationStyleColumnTests: XCTestCase {
         XCTAssertEqual(ConversationStyle.columnButtonFill.fill(isEnabled: false), .flat(MsgrColor.surface))
     }
 
+    /// MSGR-32.3-IOS: the composer's "Return to send" hint (iPadMain.dc.html line 120).
+    func testTheComposerReturnHintMatchesTheArtboard() {
+        XCTAssertEqual(ConversationStyle.composerHintSize, 12)
+        XCTAssertEqual(ConversationStyle.composerHintGap, 10)
+        XCTAssertEqual(ConversationStyle.composerHintInk, MsgrColor.muted)
+    }
+
     func testTheChromeDefaultsToTheCompactScreenWithNoChatInfoSwitch() {
         let chrome = ConversationChrome()
         XCTAssertEqual(chrome.layout, .screen)

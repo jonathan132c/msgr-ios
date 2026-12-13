@@ -238,6 +238,9 @@ public struct ConversationPresenter: Sendable {
     /// MSGR-31.10-IOS: the composer's Camera button (the app's camera, sending to this conversation only).
     public static let cameraLabel = "Camera"
 
+    /// MSGR-32.3-IOS: the composer's hint while a hardware keyboard is attached in the conversation column.
+    public static let returnToSendHint = "Return to send"
+
     public let calendar: Calendar
     public let locale: Locale
     public let tintCount: Int

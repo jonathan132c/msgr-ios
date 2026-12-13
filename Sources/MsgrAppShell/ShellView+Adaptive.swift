@@ -83,6 +83,9 @@ struct ShellDestinations {
     /// means this device's own `AccountMode.current`, so `AccountMode.swift` stays the one place the idiom is read; a
     /// hosted test injects `.pad` or `.phone` here instead of a launch argument.
     var accountMode: AccountMode?
+    /// The hardware-keyboard signal the regular layout publishes (MSGR-32.3-IOS). nil — the app, always — means the
+    /// live GameController monitor (`HardwareKeyboardMonitor.live()`); a hosted test injects one with a fake probe.
+    var hardwareKeyboard: HardwareKeyboardMonitor?
 
     /// The destinations in the design's order; Stories only while Privacy's Stories switch is on (MSGR-23.3-IOS).
     var visibleTabs: [MsgrTab] {

@@ -24,10 +24,23 @@ final class ChatListColumnStyleTests: XCTestCase {
         XCTAssertEqual(ChatListColumnStyle.newMessageIconSize, 22)
         XCTAssertEqual(ChatListColumnStyle.newMessageFill, MsgrColor.accentFade)
         XCTAssertEqual(ChatListColumnStyle.newMessageInk, MsgrColor.onAccent)
-        XCTAssertEqual(ChatListColumnStyle.newMessageLabel, "New message", "the tooltip's ⌘N is a later piece")
+        XCTAssertEqual(ChatListColumnStyle.newMessageLabel, "New message", "the spoken label carries no shortcut")
+        XCTAssertEqual(ChatListColumnStyle.newMessageTooltip, "New message (⌘N)", "the artboard's title attribute")
     }
 
-    func testTheSearchFieldMatchesTheArtboardAndHasNoShortcutHint() {
+    func testTheSearchFieldShowsTheArtboardsCommandFChip() {
+        XCTAssertEqual(ChatListColumnStyle.searchHintText, "⌘F")
+        XCTAssertEqual(ChatListColumnStyle.searchHintSize, 12)
+        XCTAssertEqual(
+            ChatListColumnStyle.searchHintPadding, EdgeInsets(top: 2, leading: 6, bottom: 2, trailing: 6)
+        )
+        XCTAssertEqual(ChatListColumnStyle.searchHintBorderWidth, 1)
+        XCTAssertEqual(ChatListColumnStyle.searchHintBorder, MsgrColor.border, "the chip's outline is --line")
+        XCTAssertEqual(ChatListColumnStyle.searchHintInk, MsgrColor.muted)
+        XCTAssertEqual(MsgrMetric.splitChatsSearchHintRadius, 6)
+    }
+
+    func testTheSearchFieldMatchesTheArtboard() {
         XCTAssertEqual(ChatListColumnStyle.searchPrompt, "Search on this device")
         XCTAssertEqual(ChatListColumnStyle.searchPadding, EdgeInsets(top: 6, leading: 16, bottom: 10, trailing: 16))
         XCTAssertEqual(ChatListColumnStyle.searchHeight, 44)
