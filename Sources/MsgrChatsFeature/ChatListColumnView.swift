@@ -9,8 +9,9 @@ import SwiftUI
 ///
 /// The title is the selected folder's own name (`ChatListModel.columnTitle`: "All chats" by default, "Work", "Unread"),
 /// 28 pt Bricolage Grotesque bold, one line, truncating at the tail, identifier `title-chats` (the compact title's own,
-/// which the iPad UI pass already finds). Every value comes from `ChatListColumnStyle`. The artboard's ⌘N tooltip and
-/// ⌘F hint belong to the hardware-keyboard piece and are not drawn.
+/// which the iPad UI pass already finds). Every value comes from `ChatListColumnStyle`. MSGR-32.3-IOS: the New message
+/// button's tooltip reads "New message (⌘N)", the search field ends in the artboard's ⌘F chip, and each bump of
+/// `searchFocusRequest` (the shell's ⌘F) focuses the field.
 ///
 /// Its rows show decrypted previews, so the whole column is the sensitive `.chatList` screen, as `ChatListView` is.
 /// The compact `ChatListView` is untouched: this is the regular-width sibling over the SAME `ChatListModel`, rows and
@@ -25,6 +26,10 @@ public struct ChatListColumnView<Leading: View>: View {
     private let onOpenRequests: @MainActor () -> Void
     private let onNewMessage: @MainActor () -> Void
     private let leading: Leading
+    /// The shell's ⌘F counter: every change focuses the search field (MSGR-32.3-IOS).
+    private let searchFocusRequest: Int
+
+    @FocusState private var searchFocused: Bool
 
     /// The row menu's Delete for me / Disband, confirmed and performed exactly as `ChatListView` does.
     @State private var removing: ChatRemovalRequest?
@@ -35,12 +40,14 @@ public struct ChatListColumnView<Leading: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// `selectedConversationID` is the open conversation (its row is selected); nil selects none.
+    /// `searchFocusRequest` is a counter, not a flag: each change focuses the search field.
     public init(
         model: ChatListModel?,
         selectedConversationID: String?,
         onOpen: @escaping @MainActor (String) -> Void,
         onOpenRequests: @escaping @MainActor () -> Void,
         onNewMessage: @escaping @MainActor () -> Void,
+        searchFocusRequest: Int = 0,
         @ViewBuilder leading: () -> Leading
     ) {
         self.model = model
@@ -48,6 +55,7 @@ public struct ChatListColumnView<Leading: View>: View {
         self.onOpen = onOpen
         self.onOpenRequests = onOpenRequests
         self.onNewMessage = onNewMessage
+        self.searchFocusRequest = searchFocusRequest
         self.leading = leading()
     }
 
@@ -126,6 +134,7 @@ public struct ChatListColumnView<Leading: View>: View {
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(ChatListColumnStyle.newMessageLabel)
         .accessibilityIdentifier("chats-new-message")
+        .msgrTooltip(ChatListColumnStyle.newMessageTooltip, id: "chats-new-message")
         .msgrTestAction("chats-new-message", perform: onNewMessage)
     }
 
@@ -148,11 +157,16 @@ public struct ChatListColumnView<Leading: View>: View {
             .foregroundStyle(ChatListColumnStyle.searchText)
             .tint(ChatListStyle.accent)
             .autocorrectionDisabled()
+            .focused($searchFocused)
             .accessibilityIdentifier("chats-search")
+            .msgrTestValue("chats-search-focused", searchFocused ? "true" : "false")
+            ChatListSearchHint()
         }
         .padding(.horizontal, ChatListColumnStyle.searchInnerPadding)
         .frame(minHeight: ChatListColumnStyle.searchHeight)
         .background(ChatListColumnStyle.searchFill, in: ChatListColumnStyle.searchShape)
+        .onChange(of: searchFocusRequest) { searchFocused = true }
+        .msgrTestFrame("chats-search-field")
     }
 
     private var searchBinding: Binding<String> {
@@ -264,5 +278,29 @@ public struct ChatListColumnView<Leading: View>: View {
         .msgrTestFrame("chats-message-request")
         .msgrTestAction("chats-message-request", perform: onOpenRequests)
         .msgrTestValue("chats-message-request", "\(title), \(subtitle)")
+    }
+}
+
+/// The artboard's ⌘F chip (MSGR-32.3-IOS): mono 12 pt in a 1 pt `--line` outline. It is decorative — the shortcut is
+/// listed in the system's ⌘ overlay — so VoiceOver skips it rather than stopping on a lone "⌘F" glyph; with VoiceOver
+/// off (the UI tests) it keeps its identifier.
+private struct ChatListSearchHint: View {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+
+    var body: some View {
+        Text(ChatListColumnStyle.searchHintText)
+            .font(ChatListColumnStyle.searchHintFont)
+            .foregroundStyle(ChatListColumnStyle.searchHintInk)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(ChatListColumnStyle.searchHintPadding)
+            .overlay {
+                ChatListColumnStyle.searchHintShape.strokeBorder(
+                    ChatListColumnStyle.searchHintBorder, lineWidth: ChatListColumnStyle.searchHintBorderWidth
+                )
+            }
+            .accessibilityHidden(voiceOverEnabled)
+            .accessibilityIdentifier("chats-search-hint")
+            .msgrTestFrame("chats-search-hint")
     }
 }

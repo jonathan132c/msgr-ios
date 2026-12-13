@@ -3008,6 +3008,67 @@ real rotation, a real Split View resize and touch.
 | Step 6: compact flip keeps the info; Back returns to the conversation | |
 | Step 7: a hidden sidebar stays hidden | |
 
+## MSGR-32.3-IOS — the Chats split view with a real hardware keyboard
+
+**Status: PENDING.** What a real keyboard, the system shortcut overlay and a pointer show on a physical iPad is observed
+only here; a blank field means not observed, never passed.
+
+What is automated: ChatListKeyboardShortcutTests, ComposerReturnKeyTests, HardwareKeyboardMonitorTests and
+UITestHardwareKeyboardTests on every `swift test`; SplitChatsKeyboardTests (the production views hosted in an AppKit
+window: the four shortcut actions, the tooltip string, the ⌘F chip and "Return to send" hint frames, the hint following the
+keyboard signal, none on the compact screen); SplitChatsKeyCommandsTests (app-hosted at a literal regular trait: the
+`UIKeyCommand`s the overlay lists); IPadKeyboardShortcutsUITests (`make uitest-ipad`: ⌘[ and ⌘] as hardware key events on
+the iPad Pro 11-inch simulator with the composer focused, the hint with the keyboard forced attached and detached, the ⌘F
+chip). What only this check shows: XCUITest on the iOS 17.5 simulator (and on the iPad iOS 26.0 one `make uitest-ipad` uses) does not deliver letter shortcuts (⌘N, ⌘F) or an
+unmodified Return / Shift-Return to the app, so those key events are observed only here; and the system overlay itself,
+the pointer tooltip, the real keyboard connect / disconnect signal and input-method behaviour.
+
+**Actions**
+
+1. Use a real iPad with a Magic Keyboard or Bluetooth keyboard (and, for step 3, an iPad running iPadOS 26), a build of
+   this commit, and an account with several chats.
+2. Open Chats in the split view and hold **⌘** for a second.
+3. Hover a pointer over the **New message** button in the chat list header and wait for the tooltip. On iPadOS 26 also
+   open the menu bar and find the four commands.
+4. Look at the search field and at the composer of an open chat. Press **⌘N**, then close the sheet; with the cursor in
+   the composer press **⌘F**, type a name, then press **⌘]** and **⌘[**.
+5. In a chat, type `hello` and press **Return**; type `one`, press **Shift-Return**, type `two`, then press **Return**.
+   Press **Return** on an empty composer.
+6. Disconnect the keyboard (switch it off or detach it), then reconnect it. Watch the composer while you do.
+7. Fold an iPhone Duo (or narrow the iPad to a compact width) with a keyboard attached and press **Return** in a chat.
+8. With an input method for Chinese, Japanese or Korean selected, type a few letters so a candidate is underlined and
+   press **Return**.
+
+**Expected observation**
+
+- Step 2: the overlay lists **New message**, **Search**, **Previous chat** and **Next chat** with ⌘N, ⌘F, ⌘[ and ⌘].
+- Step 3: the tooltip reads "New message (⌘N)".
+- Step 4: the search field ends in a small ⌘F chip; the composer ends in the muted "Return to send" hint inside its
+  field. ⌘N opens New message; ⌘F moves the cursor to "Search on this device" even from the composer, and what is typed
+  filters the list; ⌘] / ⌘[ choose the next / previous chat in the list and the conversation column shows it, stopping at
+  the first and last rows.
+- Step 5: Return sends "hello"; Shift-Return starts a new line, and Return sends the two-line message; Return on an empty
+  composer does nothing (no blank line).
+- Step 6: the hint disappears when the keyboard goes and returns when it comes back, and Return is a newline while it is
+  gone.
+- Step 7: compact width shows no hint and Return inserts a newline, exactly as before this change.
+- Step 8: KNOWN LIMITATION — SwiftUI exposes no marked-text state, so Return may send the message instead of confirming
+  the candidate. Record what happens.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iPadOS version / keyboard | |
+| Build (commit SHA) | |
+| Step 2: overlay lists the four commands | |
+| Step 3: tooltip text (and iPadOS 26 menu bar) | |
+| Step 4: chip, hint, ⌘N, ⌘F from the composer, ⌘[ / ⌘] and the ends | |
+| Step 5: Return, Shift-Return, empty Return | |
+| Step 6: hint follows connect / disconnect | |
+| Step 7: compact unchanged | |
+| Step 8: Return with marked text | |
+
 ## MSGR-32.9-IOS — resize a live call between regular and compact width
 
 **Status: PENDING.** A real Split View, Stage Manager or foldable size-class flip during a call is observed only here

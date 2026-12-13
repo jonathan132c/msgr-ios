@@ -69,6 +69,17 @@ final class TokensSplitChatsTests: XCTestCase {
         XCTAssertEqual(MsgrMetric.splitBubbleMaxWidth, 460)
     }
 
+    /// MSGR-32.3-IOS: the ⌘F chip (iPadMain.dc.html line 72) and the composer's "Return to send" hint (line 120).
+    func testTheKeyboardHints() {
+        XCTAssertEqual(MsgrMetric.splitChatsSearchHintSize, 12)
+        XCTAssertEqual(MsgrMetric.splitChatsSearchHintVertical, 2)
+        XCTAssertEqual(MsgrMetric.splitChatsSearchHintHorizontal, 6)
+        XCTAssertEqual(MsgrMetric.splitChatsSearchHintRadius, 6)
+        XCTAssertEqual(MsgrMetric.splitChatsSearchHintBorderWidth, 1)
+        XCTAssertEqual(MsgrMetric.splitComposerHintSize, 12)
+        XCTAssertEqual(MsgrMetric.splitComposerHintGap, 10)
+    }
+
     func testEveryTouchTargetClearsTheMinimumAndTheCompactBubbleCapIsUntouched() {
         for size in [
             MsgrMetric.splitChatsNewMessageSize, MsgrMetric.splitChatsSearchHeight,

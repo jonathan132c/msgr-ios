@@ -24,12 +24,14 @@ struct SplitChatsColumns: View {
     /// decides how Chat info shows its info — the 360 pt inspector, or the MSGR-32.12-IOS push screen — and nothing
     /// else, so the placement is settled before Chat info is tapped.
     let inspectorFits: Bool
+    /// ⌘F's counter (MSGR-32.3-IOS): the shortcut bumps it, the chat list column focuses its search field.
+    @State private var searchFocusRequest = 0
 
     var body: some View {
         HStack(spacing: 0) {
             SplitChatListColumn(
                 state: state, destinations: destinations, showsConversation: !layout.showsDetail,
-                inspectorShown: layout.showsInspector
+                inspectorShown: layout.showsInspector, searchFocusRequest: searchFocusRequest
             )
             .frame(width: layout.contentWidth)
             #if DEBUG
@@ -50,6 +52,13 @@ struct SplitChatsColumns: View {
                 #endif
             }
         }
+        // MSGR-32.3-IOS: the hardware-keyboard commands, on the ancestor both columns share.
+        .background {
+            SplitChatsKeyboardShortcuts(
+                state: state, destinations: destinations, conversationInListColumn: !layout.showsDetail,
+                searchFocusRequest: $searchFocusRequest
+            )
+        }
     }
 }
 
@@ -64,6 +73,8 @@ private struct SplitChatListColumn: View {
     let showsConversation: Bool
     /// MSGR-32.5-IOS: the info inspector closed the sidebar; the toggle then reads "Show sidebar" and closes it.
     let inspectorShown: Bool
+    /// ⌘F's counter (MSGR-32.3-IOS), handed to `ChatListColumnView(searchFocusRequest:)`.
+    let searchFocusRequest: Int
 
     var body: some View {
         NavigationStack(path: showsConversation ? $state.chatPath : $state.chatsColumnPath) {
@@ -73,6 +84,7 @@ private struct SplitChatListColumn: View {
                 onOpen: state.selectConversation,
                 onOpenRequests: openRequests,
                 onNewMessage: { state.chatsSheet = .newMessage },
+                searchFocusRequest: searchFocusRequest,
                 leading: { SidebarToggleButton(state: state, inspectorShown: inspectorShown) }
             )
             .task { destinations.chatList?.start() }

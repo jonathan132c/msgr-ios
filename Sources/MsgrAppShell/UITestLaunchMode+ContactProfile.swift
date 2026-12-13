@@ -40,7 +40,8 @@
 
         /// A UI-test conversation's messaging and safety numbers: the storage-backed `UITestConversationMessaging` for
         /// the scroll / link-preview launches, the call fixture, the contact-profile launch and MSGR-29.2-IOS's
-        /// chat-background pick launch (Noop otherwise, which never reaches a server); the store-backed verified flag
+        /// chat-background pick launch and MSGR-32.3-IOS's hardware-keyboard launch (so a Return-send is observable;
+        /// Noop otherwise, which never reaches a server); the store-backed verified flag
         /// for the contact-profile launch, the pinned fixture otherwise.
         static func conversationSeams(
             database: LaunchDatabase,
@@ -48,7 +49,8 @@
         ) -> (any ConversationMessaging, any SafetyNumberVerifying) {
             let profile = contactProfileFixture() != nil
             let local = UITestConversationMessaging.isActive || UITestCallFixture.isRequested || profile ||
-                UITestInAppBanner.isRequested || chatBackgroundStoreRequested() || storeMuteRequested()
+                UITestInAppBanner.isRequested || chatBackgroundStoreRequested() || storeMuteRequested() ||
+                UITestHardwareKeyboard.isRequested
             let messaging: any ConversationMessaging = local
                 ? UITestConversationMessaging(database: database, attachmentStore: attachmentStore)
                 : NoopConversationMessaging()
