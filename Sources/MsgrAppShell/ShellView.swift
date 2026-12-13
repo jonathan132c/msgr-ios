@@ -249,7 +249,7 @@ public struct ShellView: View {
         .overlay(alignment: .leading) { uiTestCallProbe }
         .uiTestNotificationTap()
         .uiTestNotificationBanner()
-        .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
+        .blockScreenshotsEnvironment(privacy)
         .preferredColorScheme(MsgrAppearance.resolvedScheme(for: AppearanceSettingModel.shared.choice))
     }
 

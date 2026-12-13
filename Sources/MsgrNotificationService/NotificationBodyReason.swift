@@ -48,6 +48,9 @@ public struct NotificationBodyReason: Equatable, Sendable {
         case reaction
         /// Nothing to announce: the empty content.
         case nothingNew = "nothing-new"
+        /// MSGR-33.10-IOS: the message's chat is locked (its screenshot requirement applies while this device allows
+        /// screenshots, or that could not be read): the content-free "New message", no title, no text.
+        case screenshotLocked = "screenshot-locked"
     }
 
     public let token: Token

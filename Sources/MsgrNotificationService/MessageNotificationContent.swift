@@ -21,5 +21,16 @@
             content.threadIdentifier = title
             content.userInfo = NotificationPayload.userInfo(messageID: messageID)
         }
+
+        /// MSGR-33.10-IOS: the content of a LOCKED chat's message (its screenshot requirement applies while this device
+        /// allows screenshots): no title, no subtitle, the generic "New message", a fixed thread that names no
+        /// conversation, and the tap route — never a sender, a name or any text.
+        public static func applyLocked(to content: UNMutableNotificationContent, messageID: String) {
+            content.title = NotificationPayload.lockedTitle
+            content.subtitle = ""
+            content.body = NotificationPayload.genericBody
+            content.threadIdentifier = NotificationPayload.lockedThread
+            content.userInfo = NotificationPayload.userInfo(messageID: messageID)
+        }
     }
 #endif

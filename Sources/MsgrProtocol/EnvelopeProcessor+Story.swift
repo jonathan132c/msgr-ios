@@ -25,7 +25,11 @@ extension EnvelopeProcessor {
         // MSGR-33.15-IOS: a 1:1 groupDisband is recorded for confirmation before any conversation routing, so it
         // never reaches the sender's 1:1 chat (EnvelopeProcessor+GroupDisband.swift).
         if envelope.groupId == nil {
-            return try groupDisband(document, envelope: envelope, receivedAt: receivedAt, context: context)
+            if let disband = try groupDisband(document, envelope: envelope, receivedAt: receivedAt, context: context) {
+                return disband
+            }
+            // MSGR-33.10-IOS: a peer's screenshotPolicy is applied here too, never routed to a conversation row.
+            return try screenshotPolicy(document, envelope: envelope, receivedAt: receivedAt, context: context)
         }
         return nil
     }

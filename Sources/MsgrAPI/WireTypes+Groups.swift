@@ -36,17 +36,21 @@ public struct CreateGroupRequest: Codable, Equatable, Sendable {
     public let stateCiphertext: Data
     public let permissions: GroupPermissionsWire
     public let inviteLinkApproval: Bool?
+    /// MSGR-33.2-SERVER / MSGR-33.10-IOS: the admin's screenshot requirement; nil is omitted (relay default false).
+    public let blockScreenshotters: Bool?
 
     public init(
         members: [GroupMemberWire],
         stateCiphertext: Data,
         permissions: GroupPermissionsWire,
-        inviteLinkApproval: Bool? = nil
+        inviteLinkApproval: Bool? = nil,
+        blockScreenshotters: Bool? = nil
     ) {
         self.members = members
         self.stateCiphertext = stateCiphertext
         self.permissions = permissions
         self.inviteLinkApproval = inviteLinkApproval
+        self.blockScreenshotters = blockScreenshotters
     }
 }
 
@@ -69,6 +73,9 @@ public struct GroupResponse: Codable, Equatable, Sendable {
     public let permissions: GroupPermissionsWire
     public let stateCiphertext: Data
     public let inviteLinkApproval: Bool
+    /// MSGR-33.10-IOS: the group's screenshot requirement as the relay holds it. Nil when the relay does not return the
+    /// field yet (a relay without MSGR-33.2-SERVER): the stored value is then left unchanged, never read as false.
+    public let blockScreenshotters: Bool?
 
     public init(
         id: String,
@@ -76,8 +83,10 @@ public struct GroupResponse: Codable, Equatable, Sendable {
         members: [GroupMemberWire],
         permissions: GroupPermissionsWire,
         stateCiphertext: Data,
-        inviteLinkApproval: Bool
+        inviteLinkApproval: Bool,
+        blockScreenshotters: Bool? = nil
     ) {
+        self.blockScreenshotters = blockScreenshotters
         self.id = id
         self.revision = revision
         self.members = members
@@ -95,14 +104,19 @@ public struct GroupPatchRequest: Codable, Equatable, Sendable {
     public let permissions: GroupPermissionsWire?
     public let stateCiphertext: Data?
     public let inviteLinkApproval: Bool?
+    /// MSGR-33.10-IOS: an admin's change of the group's screenshot requirement; nil is omitted, so every existing
+    /// PATCH body keeps its bytes.
+    public let blockScreenshotters: Bool?
 
     public init(
         revision: Int,
         members: [GroupMemberWire]? = nil,
         permissions: GroupPermissionsWire? = nil,
         stateCiphertext: Data? = nil,
-        inviteLinkApproval: Bool? = nil
+        inviteLinkApproval: Bool? = nil,
+        blockScreenshotters: Bool? = nil
     ) {
+        self.blockScreenshotters = blockScreenshotters
         self.revision = revision
         self.members = members
         self.permissions = permissions

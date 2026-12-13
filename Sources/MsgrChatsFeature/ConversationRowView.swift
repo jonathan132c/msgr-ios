@@ -25,6 +25,13 @@ struct ConversationRowView: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    /// MSGR-33.10-IOS: with the other side's screenshot requirement applying and this device allowing screenshots, the
+    /// row is locked: its preview line reads "Locked: screenshots allowed" (no draft, typing or attachment glyph).
+    @Environment(\.msgrBlockScreenshots) private var blockScreenshots
+
+    private var isLocked: Bool {
+        row.isLocked(blockScreenshots: blockScreenshots)
+    }
 
     var body: some View {
         // MSGR-2.15-IOS: the avatar tile is drawn OVER the row's button, in the slot the button leaves for it. It is
@@ -33,7 +40,9 @@ struct ConversationRowView: View {
         // still opens the conversation.
         let tile = avatar
         ZStack(alignment: .leading) {
-            rowButton(label: ChatRowPresenter.rowAccessibilityLabel(for: row, avatar: tile.state))
+            rowButton(label: ChatRowPresenter.rowAccessibilityLabel(
+                for: row, avatar: tile.state, blockScreenshots: blockScreenshots
+            ))
             tile
                 .msgrVerifiedAvatar(row.isVerified, identifier: "chat-row-verified-\(row.id)")
                 .padding(.leading, inset)
@@ -64,7 +73,10 @@ struct ConversationRowView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         // MSGR-22.4-IOS: while typing, the label's trailing phrase is the copy; the hidden preview is not read.
-        .accessibilityValue(row.typingText == nil ? row.preview : "")
+        .accessibilityValue(
+            row.typingText == nil || isLocked
+                ? ChatRowPresenter.previewLine(for: row, blockScreenshots: blockScreenshots) : ""
+        )
         .accessibilityAddTraits(selection == true ? [.isButton, .isSelected] : [.isButton])
         .accessibilityIdentifier("chat-row-\(row.id)")
         .msgrPressContextMenu(isEnabled: row.folderID != nil || !folders.isEmpty || onDelete != nil || disband != nil) {
@@ -139,11 +151,11 @@ struct ConversationRowView: View {
     @ViewBuilder private var previewLine: some View {
         let reduced = ChatRowTypingMotion.isReduced(system: systemReduceMotion)
         ZStack(alignment: .leading) {
-            if let typing = row.typingText {
+            if let typing = row.typingText, !isLocked {
                 ChatRowTypingView(conversationID: row.id, text: typing)
                     .transition(Self.swap(reduced: reduced))
             } else {
-                Text(row.preview)
+                Text(ChatRowPresenter.previewLine(for: row, blockScreenshots: blockScreenshots))
                     .font(ChatListStyle.bodyFont)
                     .foregroundStyle(ChatListStyle.preview)
                     .lineLimit(1)

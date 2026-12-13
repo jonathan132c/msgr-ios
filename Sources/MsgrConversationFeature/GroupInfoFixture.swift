@@ -136,12 +136,16 @@
         /// MSGR-11.232-IOS: how long `disband` stays in flight (nil = it returns at once), so a UI test can act on the
         /// screen while the disband runs.
         let disbandHold: Duration?
+        /// MSGR-33.10-IOS: when set, `setBlockScreenshotters` throws it instead of applying the switch.
+        let screenshotOutcome: GroupActionError?
 
         public init(
             info: GroupInfo = GroupInfoFixture.info,
             addMembers: AddMembersFixture = AddMembersFixture(),
-            disbandHold: Duration? = nil
+            disbandHold: Duration? = nil,
+            screenshotOutcome: GroupActionError? = nil
         ) {
+            self.screenshotOutcome = screenshotOutcome
             self.info = info
             addFixture = addMembers
             self.disbandHold = disbandHold
@@ -166,6 +170,14 @@
 
         public func setInviteApproval(_ required: Bool, conversationID _: String) {
             info.inviteLinkApproval = required
+        }
+
+        /// MSGR-33.10-IOS: applies the switch unless `screenshotOutcome` scripts a failure (a 403 as `.notAllowed`).
+        public func setBlockScreenshotters(_ on: Bool, conversationID _: String) async throws {
+            if let screenshotOutcome {
+                throw screenshotOutcome
+            }
+            info.blockScreenshotters = on
         }
 
         public func approve(memberID: String, conversationID _: String) {

@@ -58,9 +58,9 @@ final class MsgrMigrationOnboardingTests: XCTestCase {
         // MSGR-23.17-IOS's v24_own_stories follows it.
         // MSGR-19.5-IOS's v25_reaction_notifications follows that.
         // MSGR-29.2-IOS's chat background migrations follow that.
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v35_direct_disbands")
+        XCTAssertEqual(MsgrMigrations.identifiers.dropLast().last, "v35_direct_disbands")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(25)),
+            Array(MsgrMigrations.identifiers.dropLast().suffix(25)),
             [
                 "v16_account_state", "v16_contact_names", "v17_onboarding", "v18_extension_notified", "v19_muted",
                 "v19_backup_last_success", "v20_nicknames",
