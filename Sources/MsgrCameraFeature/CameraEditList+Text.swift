@@ -34,6 +34,11 @@ public struct CameraTextItem: Hashable, Sendable, Identifiable {
         self.scale = Self.clamped(scale)
     }
 
+    // MSGR-11.260-IOS: only the CENTRE is clamped, on purpose. Text near an edge or scaled up can overhang the picture;
+    // clamping its extent would need CoreText measurement in this model and would move text in the flatten and the
+    // burn.
+    // Send keeps the picture's own area only, so the live preview is clipped to the picture (`CameraEditTextOverlay`)
+    // and shows exactly what is sent.
     static func clamped(_ point: CGPoint) -> CGPoint {
         CGPoint(x: min(max(point.x, 0), 1), y: min(max(point.y, 0), 1))
     }
@@ -100,5 +105,20 @@ public enum CameraTextLayout {
     /// The scale a pinch of `magnification` makes of `scale` (clamped).
     public static func scaled(from scale: CGFloat, magnification: CGFloat) -> CGFloat {
         CameraTextItem.clamped(scale * magnification)
+    }
+
+    /// MSGR-11.260-IOS: the unit centre one VoiceOver Move action makes of `center` — `dx` / `dy` steps (each -1, 0 or
+    /// 1) of `cameraSendEditTextNudge` of the picture — clamped inside the picture like a drag.
+    public static func nudged(_ center: CGPoint, dx: CGFloat, dy: CGFloat) -> CGPoint {
+        CameraTextItem.clamped(CGPoint(
+            x: center.x + dx * MsgrMetric.cameraSendEditTextNudge, y: center.y + dy * MsgrMetric.cameraSendEditTextNudge
+        ))
+    }
+
+    /// MSGR-11.260-IOS: the scale one VoiceOver adjust makes of `scale` — a step of `cameraSendEditTextScaleStep`
+    /// larger or smaller, clamped like a pinch.
+    public static func stepped(scale: CGFloat, larger: Bool) -> CGFloat {
+        let step = MsgrMetric.cameraSendEditTextScaleStep
+        return CameraTextItem.clamped(larger ? scale * step : scale / step)
     }
 }

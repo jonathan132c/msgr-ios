@@ -93,6 +93,25 @@ final class CameraEditTextOverlayRenderTests: XCTestCase {
         XCTAssertLessThan(ink.height, 40, "the preview's text is not near the 32 pt base size (\(ink))")
     }
 
+    /// MSGR-11.260-IOS: only the item's centre is clamped, so text near an edge or scaled up overhangs the picture;
+    /// Send's flatten and burn cut that overhang, so the preview must not show it either.
+    func testTextOverhangingThePictureIsClippedToIt() throws {
+        let model = try model(kind: .photo)
+        model.toggleTool(.addText)
+        model.textDraft = "Hi"
+        model.commitText()
+        let id = try XCTUnwrap(model.editList.texts.first?.id)
+        model.moveText(id: id, to: CGPoint(x: 1, y: 0.5))
+        model.scaleText(id: id, to: 2)
+        let fitted = CGRect(x: 95, y: 0, width: 200, height: 300)
+
+        let ink = try XCTUnwrap(inkBox(CameraEditTextOverlay(model: model, fitted: fitted)), "the text is not drawn")
+
+        XCTAssertLessThan(ink.minX, fitted.maxX, "the half of the text inside the picture is not drawn (\(ink))")
+        XCTAssertLessThanOrEqual(ink.maxX, fitted.maxX + 0.5, "the preview shows text Send cuts off (\(ink))")
+        XCTAssertGreaterThanOrEqual(ink.minX, fitted.minX - 0.5, "the preview draws left of the picture (\(ink))")
+    }
+
     func testAClipsTextIsDrawnOverTheWholeAreaUntilItsSizeIsKnown() throws {
         let model = try model(kind: .video)
         model.toggleTool(.addText)

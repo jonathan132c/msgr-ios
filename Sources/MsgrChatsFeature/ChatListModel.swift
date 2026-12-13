@@ -72,13 +72,17 @@ public final class ChatListModel {
         requestCount > 0 && filter == .all && trimmedSearch.isEmpty
     }
 
-    @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> ConversationStore
+    /// True after the New message sheet's contact read failed (ChatListModel+NewMessage.swift), so the sheet says so
+    /// rather than reading as "no contacts".
+    public internal(set) var newMessageContactsFailed = false
+
+    @ObservationIgnored let makeStore: @Sendable () throws(MsgrStorageError) -> ConversationStore
     @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored let locale: Locale
     @ObservationIgnored private let searchDebounce: Duration
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
-    @ObservationIgnored private var store: ConversationStore?
+    @ObservationIgnored var store: ConversationStore?
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private var opening: Task<Void, Never>?
     @ObservationIgnored private var pendingSearch: Task<Void, Never>?

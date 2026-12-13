@@ -101,6 +101,23 @@ final class SplitChatsShellTests: XCTestCase {
         }
     }
 
+    /// MSGR-32.6-IOS AC3 (the hosted half): at the regular trait the sheet is the form sheet, and picking Mara in it
+    /// dismisses the sheet (`chatsSheet` cleared) and selects her chat — the `.id`-keyed conversation column's key.
+    func testPickingAContactInNewMessageSelectsItsChat() async throws {
+        let harness = try await started()
+        XCTAssertTrue(MsgrTestProbe.activate("chats-new-message"))
+        await waitForProbe("the form sheet lists Mara") {
+            MsgrTestProbe.actions["new-message-contact-mara-okafor"] != nil
+        }
+        XCTAssertEqual(harness.state.chatsSheet, .newMessage)
+        XCTAssertNil(harness.state.selectedConversationID)
+
+        XCTAssertTrue(MsgrTestProbe.activate("new-message-contact-mara-okafor"))
+
+        XCTAssertNil(harness.state.chatsSheet, "the pick dismissed the sheet")
+        XCTAssertEqual(harness.state.selectedConversationID, "mara-okafor")
+    }
+
     /// MSGR-32.5-IOS replaced MSGR-32.12-IOS's push at this width (1180 pt): Chat info is the 360 pt inspector.
     func testChatInfoOpensTheContactInspector() async throws {
         let harness = try await started()

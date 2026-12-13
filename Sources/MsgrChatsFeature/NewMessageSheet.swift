@@ -157,7 +157,7 @@ struct NewMessageSheet: View {
 
 /// New group (MSGR-6.3-IOS): a name, the Admin approval switch for its invite link, and Create group, which opens the
 /// new group conversation. Members join through the invite link (Group info → Invite link → Share or Copy).
-private struct NewGroupSection: View {
+struct NewGroupSection: View {
     let model: ChatListModel?
     let onCreated: @MainActor (String) -> Void
 
