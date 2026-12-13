@@ -73,8 +73,9 @@ public struct ConversationView: View {
             if model.isChatBackgroundLoading || model.chatBackgroundFailed {
                 ChatBackgroundStatus(model: model)
             }
-            pinnedAndMessages
-            ComposerView(model: model, onCamera: onCamera)
+            ConversationLockSwitch(
+                model: model, onCamera: onCamera, blockScreenshots: blockScreenshots, messages: pinnedAndMessages
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(ConversationStyle.screenBackground.ignoresSafeArea())

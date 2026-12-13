@@ -47,6 +47,12 @@ extension LiveConversationMessaging: GroupManaging {
         try await update(group(conversationID), GroupChange(inviteLinkApproval: required))
     }
 
+    /// MSGR-33.10-IOS: the admins' Require screenshot blocking switch, ONE PATCH; a 403 reaches the screen as
+    /// `.notAllowed` ("Only admins can change this"), anything else as `.failed`.
+    func setBlockScreenshotters(_ on: Bool, conversationID: String) async throws {
+        try await update(group(conversationID), GroupChange(blockScreenshotters: on))
+    }
+
     func approve(memberID: String, conversationID: String) async throws {
         let record = try group(conversationID)
         guard let aci = try resolve().groups.aci(memberID: memberID) else { throw GroupActionError.failed }
@@ -146,7 +152,11 @@ extension LiveConversationMessaging: GroupManaging {
     }
 
     private func matches(conversationID: String, where test: (String) -> Bool) throws -> [GroupMessageMatch] {
-        let snapshot = try resolve().messages.snapshot(conversationID: conversationID)
+        // MSGR-33.10-IOS: a locked group (its admins' requirement applies while this device allows screenshots) returns
+        // nothing from in-chat search or Mentions; the messages are kept and appear once unlocked.
+        let messages = try resolve().messages
+        guard !messages.isScreenshotLocked(conversationID: conversationID) else { return [] }
+        let snapshot = try messages.snapshot(conversationID: conversationID)
         return snapshot.messages.reversed().compactMap { message in
             guard message.kind == .text, let body = message.body, test(body) else { return nil }
             let sender = message.direction == .outgoing ? GroupInfoPresenter.you : (message.senderName ?? "Unknown")
@@ -190,7 +200,8 @@ extension LiveConversationMessaging: GroupManaging {
             requests: members.filter { pending.contains($0.id) && !$0.isSelf },
             isAdmin: own?.role == .admin,
             isPending: snapshot.membership == .pending || own?.role == .pending,
-            picture: snapshot.avatar
+            picture: snapshot.avatar,
+            blockScreenshotters: snapshot.blockScreenshotters
         )
     }
 }

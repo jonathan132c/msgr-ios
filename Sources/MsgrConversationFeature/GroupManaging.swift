@@ -50,6 +50,8 @@ public struct GroupInfo: Equatable, Sendable {
     public var isPending: Bool
     /// MSGR-6.16-IOS: the group photo's decrypted JPEG, drawn in the header instead of the initials; nil = initials.
     public var picture: Data?
+    /// MSGR-33.10-IOS: whether the group's admins require every member's device to block screenshots.
+    public var blockScreenshotters: Bool
 
     public init(
         name: String,
@@ -63,8 +65,10 @@ public struct GroupInfo: Equatable, Sendable {
         requests: [GroupInfoMember],
         isAdmin: Bool,
         isPending: Bool,
-        picture: Data? = nil
+        picture: Data? = nil,
+        blockScreenshotters: Bool = false
     ) {
+        self.blockScreenshotters = blockScreenshotters
         self.picture = picture
         self.name = name
         self.description = description
@@ -138,6 +142,10 @@ public protocol GroupManaging: Sendable {
     func setInviteLink(enabled: Bool, conversationID: String) async throws
     /// Whether joins through the link wait for an admin.
     func setInviteApproval(_ required: Bool, conversationID: String) async throws
+    /// MSGR-33.10-IOS: requires (or stops requiring) every member's device to block screenshots (admins only; PATCH
+    /// `blockScreenshotters`). Throws `GroupActionError.notAllowed` on a 403, `.failed` otherwise; nothing changed
+    /// then.
+    func setBlockScreenshotters(_ on: Bool, conversationID: String) async throws
     /// Approves a pending joiner (Requests).
     func approve(memberID: String, conversationID: String) async throws
     /// Rejects a pending joiner (Requests).
@@ -193,6 +201,8 @@ public struct NoopGroupManaging: GroupManaging {
     public func setInviteLink(enabled _: Bool, conversationID _: String) async throws {}
 
     public func setInviteApproval(_: Bool, conversationID _: String) async throws {}
+
+    public func setBlockScreenshotters(_: Bool, conversationID _: String) async throws {}
 
     public func approve(memberID _: String, conversationID _: String) async throws {}
 

@@ -164,6 +164,10 @@ public final class ConversationModel {
         didSet { reportViewedIfNeeded() }
     }
 
+    public var deviceBlocksScreenshots = false {
+        didSet { reportViewedIfNeeded() }
+    }
+
     @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore
     @ObservationIgnored let messaging: any ConversationMessaging
     @ObservationIgnored let attachmentAccess: any ConversationAttachmentAccess
@@ -180,8 +184,8 @@ public final class ConversationModel {
     @ObservationIgnored let timeLabels: ConversationTimeLabelFormatter
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored var typingExpiry: Task<Void, Never>?
-    @ObservationIgnored private var idleStop: Task<Void, Never>?
-    @ObservationIgnored private var throttle = TypingThrottle()
+    @ObservationIgnored var idleStop: Task<Void, Never>?
+    @ObservationIgnored var throttle = TypingThrottle()
     @ObservationIgnored private(set) var snapshot: ConversationSnapshot?
     @ObservationIgnored var reportedUnread: Set<String> = []
     /// MSGR-22.4-IOS: the process's ONE typing state (nil: the stored `typingSince`), its latest value and reader.
@@ -300,24 +304,6 @@ public final class ConversationModel {
                 await self?.removeUnstoredText(messageID)
                 self?.sendFailed = true
             }
-        }
-    }
-
-    private func composerChanged() {
-        // No typing indicator reaches a pending request or a blocked peer (MSGR-5.7-IOS), nor comes from restoring a
-        // stored draft, which is not typing (MSGR-4.26-IOS).
-        guard composerMode == .compose, !draftState.isRestoring else { return }
-        let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
-        if let action {
-            sendTyping(action)
-        }
-        idleStop?.cancel()
-        guard !draft.isEmpty else { return }
-        let sleep = sleep
-        idleStop = Task { [weak self] in
-            guard await (try? sleep(.seconds(TypingThrottle.idleStop))) != nil, !Task.isCancelled, let self,
-                  let action = throttle.tick(at: now()) else { return }
-            sendTyping(action)
         }
     }
 

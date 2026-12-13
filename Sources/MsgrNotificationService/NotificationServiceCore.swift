@@ -179,12 +179,17 @@
                 deliverOriginal()
                 return
             }
-            MessageNotificationContent.apply(
-                to: content,
-                title: rewrite.title,
-                preview: rewrite.preview,
-                messageID: rewrite.messageID
-            )
+            if rewrite.isLocked {
+                // MSGR-33.10-IOS: a locked chat's message shows no title, no sender and no text.
+                MessageNotificationContent.applyLocked(to: content, messageID: rewrite.messageID)
+            } else {
+                MessageNotificationContent.apply(
+                    to: content,
+                    title: rewrite.title,
+                    preview: rewrite.preview,
+                    messageID: rewrite.messageID
+                )
+            }
             content.sound = sounding ? MessageNotificationSound.sound : nil
             guard let handler = take() else { return }
             claimed()

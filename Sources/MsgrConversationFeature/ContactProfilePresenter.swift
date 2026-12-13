@@ -22,6 +22,8 @@ public struct ContactProfileDetails: Equatable, Sendable {
     /// The stored address-book name of the chosen contact (MSGR-2.12-IOS); what a nickname replaces when no profile
     /// name or username is known. Nil when none is stored.
     public var contactName: String?
+    /// This account's stored Require screenshot blocking switch for the peer (MSGR-33.10-IOS).
+    public var ownScreenshotRequirement = false
 
     public init(
         profileName: String? = nil,
@@ -30,8 +32,10 @@ public struct ContactProfileDetails: Equatable, Sendable {
         isMuted: Bool = false,
         isBlocked: Bool = false,
         nickname: String? = nil,
-        contactName: String? = nil
+        contactName: String? = nil,
+        ownScreenshotRequirement: Bool = false
     ) {
+        self.ownScreenshotRequirement = ownScreenshotRequirement
         self.nickname = nickname
         self.contactName = contactName
         self.profileName = profileName
@@ -50,7 +54,8 @@ public struct ContactProfileDetails: Equatable, Sendable {
             isMuted: snapshot.isMuted,
             isBlocked: snapshot.isBlocked,
             nickname: snapshot.isGroup ? nil : snapshot.nickname,
-            contactName: snapshot.isGroup ? nil : snapshot.contactName
+            contactName: snapshot.isGroup ? nil : snapshot.contactName,
+            ownScreenshotRequirement: snapshot.ownScreenshotRequirement
         )
     }
 }

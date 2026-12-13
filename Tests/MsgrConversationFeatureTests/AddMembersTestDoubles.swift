@@ -172,6 +172,7 @@ final class ScriptedAddGroups: GroupManaging, @unchecked Sendable {
     func setPermission(_: GroupPermissionKind, to _: GroupAccess, conversationID _: String) async throws {}
     func setInviteLink(enabled _: Bool, conversationID _: String) async throws {}
     func setInviteApproval(_: Bool, conversationID _: String) async throws {}
+    func setBlockScreenshotters(_: Bool, conversationID _: String) async throws {}
     func approve(memberID _: String, conversationID _: String) async throws {}
     func reject(memberID _: String, conversationID _: String) async throws {}
     func setTimer(seconds _: Int, conversationID _: String) async throws {}

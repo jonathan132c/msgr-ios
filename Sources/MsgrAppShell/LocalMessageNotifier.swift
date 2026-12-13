@@ -30,7 +30,13 @@
             silent: Bool
         ) -> UNMutableNotificationContent {
             let content = UNMutableNotificationContent()
-            MessageNotificationContent.apply(to: content, title: title, preview: preview, messageID: messageID)
+            if title == NotificationPayload.lockedTitle {
+                // MSGR-33.10-IOS: the empty title marks a locked chat (a real title is never empty:
+                // `NotificationPayload.title(from:)`): no name, no text, a fixed thread.
+                MessageNotificationContent.applyLocked(to: content, messageID: messageID)
+            } else {
+                MessageNotificationContent.apply(to: content, title: title, preview: preview, messageID: messageID)
+            }
             content.sound = silent ? nil : MessageNotificationSound.sound
             return content
         }

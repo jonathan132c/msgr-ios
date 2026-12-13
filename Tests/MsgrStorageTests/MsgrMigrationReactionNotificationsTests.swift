@@ -23,7 +23,7 @@ final class MsgrMigrationReactionNotificationsTests: XCTestCase {
     func testItFollowsEveryShippedMigration() {
         XCTAssertEqual(
             // MSGR-29.2-IOS's chat background migrations follow it.
-            Array(MsgrMigrations.identifiers.suffix(12)),
+            Array(MsgrMigrations.identifiers.dropLast().suffix(12)),
             [
                 "v24_own_stories", "v25_reaction_notifications", "v26_chat_background", "v27_chat_background_revision",
                 "v28_chat_background_index",

@@ -98,7 +98,7 @@ extension EnvelopeProcessor {
         envelope: IncomingEnvelope
     ) -> IncomingContent {
         switch document {
-        case let .text(timestamp, body, quote, _, timer, _, _):
+        case let .text(timestamp, body, quote, _, timer, _, _, _):
             .groupText(
                 groupID: groupID.lowercased(),
                 timestamp: timestamp,
