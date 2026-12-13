@@ -32,6 +32,7 @@ public enum CameraSendPresenter {
         switch tool {
         case .cropRotate: "Crop and rotate"
         case .draw: "Draw"
+        case .addText: "Add text"
         }
     }
 
@@ -40,8 +41,15 @@ public enum CameraSendPresenter {
         switch tool {
         case .cropRotate: "⌗"
         case .draw: "✎"
+        case .addText: "Aa"
         }
     }
+
+    /// MSGR-31.18-IOS: Add text's entry field, its Done button, and a placed item's hint (its label is its text).
+    public static let textFieldLabel = "Text"
+    public static let textFieldPlaceholder = "Type your text"
+    public static let textDoneLabel = "Done"
+    public static let textItemHint = "Drag to move, pinch to resize"
 
     /// A crop preset's pill label (also its accessibility label); nil for a free crop, which has no pill.
     public static func cropLabel(_ crop: CameraCrop) -> String? {

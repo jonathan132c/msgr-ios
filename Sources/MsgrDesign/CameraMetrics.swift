@@ -265,6 +265,24 @@ public extension MsgrMetric {
     /// No artboard value — derived from the Crop and rotate panel.
     static let cameraSendDrawPanelRowGap: CGFloat = 6
 
+    // MARK: Add text (MSGR-31.18-IOS, design/msgr/CameraSend.dc.html)
+
+    // The CameraSend artboard draws the Add text tool button ('Add text', 'Aa') but no text item, so the item borrows
+    // the story composer's canvas text (design/msgr/StoryCompose.dc.html: `font-family: 'Bricolage Grotesque';
+    // font-weight: 700; font-size: 32px`, white) over the artboard's `$preview` width of 390. Its ink is the existing
+    // white `MsgrColor.cameraInk`.
+
+    /// A text item's size at scale 1 (`font-size: 32px`) on a picture whose short side is the reference width.
+    static let cameraSendEditTextSize: CGFloat = 32
+    /// The width the 32 pt size is drawn against (`"$preview":{"width":390}`): the size follows the picture's short
+    /// side, so the flattened photo and the preview agree at any resolution.
+    static let cameraSendEditTextReferenceWidth: CGFloat = 390
+    /// How far a pinch shrinks or grows an item (derived — the artboard has no gesture values).
+    static let cameraSendEditTextMinScale: CGFloat = 0.5
+    static let cameraSendEditTextMaxScale: CGFloat = 4
+    /// The text entry field's height: the message field's 44 pt (`height: 44px`).
+    static let cameraSendEditTextFieldHeight: CGFloat = 44
+
     // MARK: Tablet (MSGR-31.2-IOS: no tablet camera artboard exists)
 
     /// The landscape sheet's share of the screen on a regular-width device: large and centred. No artboard draws the
