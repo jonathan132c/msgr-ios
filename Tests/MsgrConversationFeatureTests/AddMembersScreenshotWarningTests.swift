@@ -34,6 +34,15 @@ final class AddMembersScreenshotWarningTests: XCTestCase {
         XCTAssertEqual(model.rows.map(\.allowsScreenshots), [true, false])
     }
 
+    /// The chip's button label replaces the dot's own, so the label itself must end with the dot's phrase.
+    func testAChipReadsTheDotOnlyWhenThePersonAllowsScreenshots() {
+        XCTAssertEqual(
+            AddMembersPresenter.chipLabel(name: "Amir Nasser", allowsScreenshots: true),
+            "Remove Amir, Allows screenshots"
+        )
+        XCTAssertEqual(AddMembersPresenter.chipLabel(name: "Mara Okafor", allowsScreenshots: false), "Remove Mara")
+    }
+
     func testTheFlagSurvivesBeingAdded() async {
         let model = await makeModel()
         model.toggle("amir")

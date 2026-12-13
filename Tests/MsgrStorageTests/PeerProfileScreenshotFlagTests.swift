@@ -285,3 +285,41 @@ final class PeerProfileScreenshotFlagTests: XCTestCase {
         consumer.cancel()
     }
 }
+
+extension PeerProfileScreenshotFlagTests {
+    /// A fetch that brings the flag already stored never names the column in an UPDATE: GRDB wakes every observation
+    /// that reads `screenshots_allowed` (Group info's roster, the Stories query, the chat list) on any UPDATE that SETs
+    /// it, whatever the value. A TEMP `AFTER UPDATE OF` trigger fires exactly on such a statement, so it counts the
+    /// writes an observation would see. Red while recordFetch / recordFetchWithoutProfile set the column every time.
+    func testAnUnchangedFlagIsNeverRewritten() throws {
+        let queue = try XCTUnwrap(database).queue
+        let peers = try peers()
+        try peers.learnProfileKey(aci: Self.peer, key: Self.key)
+        try record(allowed: false)
+        try queue.write { db in
+            try db.execute(sql: """
+            CREATE TEMP TABLE flag_writes (n INTEGER NOT NULL);
+            CREATE TEMP TRIGGER count_flag_writes AFTER UPDATE OF screenshots_allowed ON peer_profiles
+            BEGIN INSERT INTO flag_writes (n) VALUES (1); END;
+            """)
+        }
+        func writes() throws -> Int {
+            try queue.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM temp.flag_writes") ?? 0 }
+        }
+
+        try record(allowed: false)
+        try record(allowed: false)
+        XCTAssertEqual(try writes(), 0, "a fetch with the same flag rewrote it")
+        try record(allowed: true)
+        XCTAssertEqual(try writes(), 1, "a changed flag is written")
+        XCTAssertEqual(try peers.profile(aci: Self.peer)?.screenshotsAllowed, true)
+        try record(allowed: true)
+        XCTAssertEqual(try writes(), 1)
+
+        XCTAssertTrue(try peers.recordFetchWithoutProfile(aci: Self.peer, key: Self.key, now: 4))
+        XCTAssertEqual(try writes(), 2, "a completed fetch with no profile clears a true")
+        XCTAssertEqual(try peers.profile(aci: Self.peer)?.screenshotsAllowed, false)
+        XCTAssertTrue(try peers.recordFetchWithoutProfile(aci: Self.peer, key: Self.key, now: 5))
+        XCTAssertEqual(try writes(), 2, "an already-clear flag was rewritten")
+    }
+}

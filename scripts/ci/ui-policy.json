@@ -368,7 +368,9 @@
         "MsgrUITests/ProfileAvatarUITests",
         "MsgrUITests/OwnStoryAvatarUITests",
         "MsgrUITests/ContactProfileUITests",
-        "MsgrUITests/GroupInfoUITests"
+        "MsgrUITests/GroupInfoUITests",
+        "MsgrUITests/LinkedDevicesUITests",
+        "MsgrUITests/IPadLinkUITests"
       ]
     },
     {

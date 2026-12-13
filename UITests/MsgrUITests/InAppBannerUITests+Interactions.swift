@@ -221,11 +221,16 @@ extension InAppBannerUITests {
         // started near 37 ms, so the old two-frame cap left ~8 ms of headroom and flaked. Four frames still
         // catches an added start delay of roughly 45 ms or more; testRelayArrivalShowsMaraWithin500msAndTapOpens
         // bounds only gross ingress-to-frame latency (0.5 s including the relay round trip).
+        // Samples still at the hidden start pose (-66, transparent) were read before the entry's animation reached
+        // the presentation tree, yet the animation's clock started with its transaction: a loaded run sampled -66
+        // at 29 ms and -28 at 46 ms, which no start offset fits. They carry no easing or timing, so the fit starts
+        // at the first moving frame; a late start still shows as moving frames past the window above.
+        let moving = Array(frames.drop { $0.y <= 54 - 120 + 0.25 && $0.opacity <= 0.001 })
         let delay = try XCTUnwrap((-33 ... 66).map { Double($0) / 1000 }.min { left, right in
-            entryError(frames, delay: left) < entryError(frames, delay: right)
+            entryError(moving, delay: left) < entryError(moving, delay: right)
         })
-        XCTAssertLessThanOrEqual(sqrt(entryError(frames, delay: delay) / Double(frames.count)), 3)
-        for frame in frames {
+        XCTAssertLessThanOrEqual(sqrt(entryError(moving, delay: delay) / Double(moving.count)), 3)
+        for frame in moving {
             XCTAssertEqual(frame.y, expectedEntryY(at: frame.seconds - delay), accuracy: 6)
         }
         let measuredDuration = settled.seconds - delay

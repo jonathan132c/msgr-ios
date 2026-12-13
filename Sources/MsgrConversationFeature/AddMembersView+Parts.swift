@@ -14,7 +14,10 @@ struct AddMembersChips: View {
                         .buttonStyle(MsgrPressStyle(paintsLabel: false))
                         .frame(minHeight: AddMembersStyle.minHitTarget)
                         .contentShape(Rectangle())
-                        .accessibilityLabel(AddMembersPresenter.removeLabel(name: person.name))
+                        .accessibilityLabel(AddMembersPresenter.chipLabel(
+                            name: person.name,
+                            allowsScreenshots: person.allowsScreenshots
+                        ))
                         .accessibilityIdentifier("add-members-chip-\(person.id)")
                 }
             }

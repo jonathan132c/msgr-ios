@@ -1,3 +1,4 @@
+import Foundation
 import GRDB
 
 /// The pickers' screenshot warning (MSGR-33.7-IOS): a batched read of `peer_profiles.screenshots_allowed` for the
@@ -30,5 +31,20 @@ public extension PeerProfileStore {
             }
             return flagged
         }
+    }
+}
+
+extension PeerProfileStore {
+    /// Writes the fetched flag ONLY when it changed, like `refreshTitle`: GRDB re-runs every observation reading
+    /// `screenshots_allowed` (the chat list, Group info's roster, the Stories query) for any UPDATE that sets the
+    /// column, whatever its value, so a fetch bringing the stored flag must not name it. Same key guard as the fetch.
+    static func refreshScreenshotFlag(_ db: Database, aci: String, key: Data, allowed: Bool) throws {
+        try db.execute(
+            sql: """
+            UPDATE peer_profiles SET screenshots_allowed = ?
+            WHERE aci = ? AND profile_key = ? AND screenshots_allowed IS NOT ?
+            """,
+            arguments: [allowed, aci, key, allowed]
+        )
     }
 }

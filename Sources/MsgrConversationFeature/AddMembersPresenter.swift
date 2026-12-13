@@ -1,5 +1,6 @@
 import Foundation
 import MsgrCore
+import MsgrDesign
 
 /// Add members' copy (design/msgr/AddMembers.dc.html, MSGR-6.5-IOS), pure: every string the artboard spells is spelled
 /// here once, and the same inputs always draw the same text.
@@ -85,6 +86,12 @@ public enum AddMembersPresenter {
     /// A chip's button: "Remove Mara".
     public static func removeLabel(name: String) -> String {
         "Remove \(firstName(name))"
+    }
+
+    /// A chip's whole VoiceOver label (MSGR-33.7-IOS): the button's label replaces the dot's own, so the dot is read
+    /// as its last phrase — "Remove Mara, Allows screenshots" — and only when the person allows screenshots.
+    public static func chipLabel(name: String, allowsScreenshots: Bool) -> String {
+        removeLabel(name: name) + (allowsScreenshots ? ", \(MsgrScreenshotWarningDot.label)" : "")
     }
 
     /// The empty search result: `No one matches "zed"`.

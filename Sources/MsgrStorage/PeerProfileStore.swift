@@ -154,16 +154,16 @@ public final class PeerProfileStore: Sendable {
             try db.execute(
                 sql: """
                 UPDATE peer_profiles
-                SET name = ?, about = ?, avatar = ?, profile_version = ?, screenshots_allowed = ?, fetched_at = ?,
+                SET name = ?, about = ?, avatar = ?, profile_version = ?, fetched_at = ?,
                     next_fetch_at = NULL, fetch_attempts = 0, needs_fetch = 0
                 WHERE aci = ? AND profile_key = ?
                 """,
                 arguments: [
-                    profile.name?.value, profile.about?.value, profile.avatar, profile.version,
-                    profile.screenshotsAllowed, now, aci, key,
+                    profile.name?.value, profile.about?.value, profile.avatar, profile.version, now, aci, key,
                 ]
             )
             guard db.changesCount == 1 else { return false }
+            try Self.refreshScreenshotFlag(db, aci: aci, key: key, allowed: profile.screenshotsAllowed)
             try Self.refreshTitle(db, aci: aci)
             return true
         }
@@ -181,12 +181,14 @@ public final class PeerProfileStore: Sendable {
             try db.execute(
                 sql: """
                 UPDATE peer_profiles
-                SET fetched_at = ?, next_fetch_at = NULL, fetch_attempts = 0, needs_fetch = 0, screenshots_allowed = 0
+                SET fetched_at = ?, next_fetch_at = NULL, fetch_attempts = 0, needs_fetch = 0
                 WHERE aci = ? AND profile_key = ?
                 """,
                 arguments: [now, aci, key]
             )
-            return db.changesCount == 1
+            guard db.changesCount == 1 else { return false }
+            try Self.refreshScreenshotFlag(db, aci: aci, key: key, allowed: false)
+            return true
         }
     }
 
