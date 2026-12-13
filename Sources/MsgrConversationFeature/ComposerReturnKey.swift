@@ -26,22 +26,41 @@ enum ComposerReturnKey {
 /// `enabled`, Return sends (`ComposerReturnKey`) and the field's row ends in the "Return to send" hint, 10 pt after
 /// the text, inside the field's own fill. Disabled, the content is wrapped in a one-child stack and nothing else
 /// changes.
+///
+/// The hint never squeezes the text: it shows only while the row keeps a `composerHintMinField` (44 pt) field beside
+/// it and its gap (`showsHint`), measured at the current Dynamic Type size. The narrowest three-column layout (the
+/// iPad Pro 11-inch in portrait, a 246 pt conversation column) has no such room, so the hint gives way there.
 struct ComposerHardwareKeyboard: ViewModifier {
     let enabled: Bool
     let canSend: Bool
     let send: @MainActor () -> Void
+    /// The field row's width and the hint's own width, both measured.
+    @State private var rowWidth: CGFloat = 0
+    @State private var hintWidth: CGFloat = 0
+
+    /// Whether a `hintWidth` hint and its gap fit in a `rowWidth` row beside a 44 pt field. Unmeasured, it does not.
+    static func showsHint(rowWidth: CGFloat, hintWidth: CGFloat) -> Bool {
+        guard rowWidth > 0, hintWidth > 0 else { return false }
+        return rowWidth - hintWidth - ConversationStyle.composerHintGap >= ConversationStyle.composerHintMinField
+    }
 
     func body(content: Content) -> some View {
         HStack(spacing: ConversationStyle.composerHintGap) {
             content
-            if enabled {
-                Text(ConversationPresenter.returnToSendHint)
-                    .font(ConversationStyle.composerHintFont)
-                    .foregroundStyle(ConversationStyle.composerHintInk)
-                    .lineLimit(1)
-                    .fixedSize()
+            if enabled, Self.showsHint(rowWidth: rowWidth, hintWidth: hintWidth) {
+                hint
                     .accessibilityIdentifier("conversation-return-hint")
                     .msgrTestFrame("conversation-return-hint")
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+        .background(alignment: .leading) {
+            if enabled {
+                // The hint's width at the current text size, measured whether or not it is shown.
+                hint
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { hintWidth = $0 }
             }
         }
         .onKeyPress(.return, phases: .down) { press in
@@ -58,5 +77,13 @@ struct ComposerHardwareKeyboard: ViewModifier {
                 return .ignored
             }
         }
+    }
+
+    private var hint: some View {
+        Text(ConversationPresenter.returnToSendHint)
+            .font(ConversationStyle.composerHintFont)
+            .foregroundStyle(ConversationStyle.composerHintInk)
+            .lineLimit(1)
+            .fixedSize()
     }
 }

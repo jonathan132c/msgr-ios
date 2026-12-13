@@ -37,6 +37,12 @@ final class SplitChatsKeyboardTests: XCTestCase {
         return host
     }
 
+    private func waitForRows() async {
+        await waitForSplit("the chat list column lists the seven rows") {
+            MsgrTestProbe.values["chat-list-rows"] == ChatListFixture.splitOrder.joined(separator: ",")
+        }
+    }
+
     private func open(_ conversationID: String, in host: SplitChatsHost) async {
         XCTAssertTrue(MsgrTestProbe.activate("chat-row-\(conversationID)"), "no \(conversationID) row to choose")
         await waitForSplit("\(conversationID)'s composer is drawn") {
@@ -99,6 +105,23 @@ final class SplitChatsKeyboardTests: XCTestCase {
         await waitForSplit("the search field takes focus") { MsgrTestProbe.values["chats-search-focused"] == "true" }
     }
 
+    /// The two-column fallback (the unfolded Duo's 669 pt, MSGR-32.11-IOS) pushes the open conversation over the list
+    /// root, so ⌘F must close it too or the focused field stays covered.
+    func testSearchInTheTwoColumnFallbackClosesTheOpenConversationAndFocusesTheField() async throws {
+        let host = try SplitChatsHost(size: CGSize(width: 669, height: 951))
+        self.host = host
+        await waitForSplit("the fallback lists the seven rows") {
+            MsgrTestProbe.values["chat-list-rows"] == ChatListFixture.splitOrder.joined(separator: ",")
+        }
+        XCTAssertNil(MsgrTestProbe.frames["split-conversation-column"], "669 pt laid out a conversation column")
+        XCTAssertTrue(MsgrTestProbe.activate("chat-row-dad"))
+        await waitForSplit("Dad is pushed over the list") { host.shown("dad") != nil }
+
+        XCTAssertTrue(MsgrTestProbe.activate("shortcut-search"))
+        XCTAssertEqual(host.state.chatPath, [], "⌘F left the conversation pushed over the search field")
+        await waitForSplit("the search field takes focus") { MsgrTestProbe.values["chats-search-focused"] == "true" }
+    }
+
     // MARK: - Tooltip and ⌘F hint
 
     func testTheNewMessageTooltipReadsTheArtboardsTitle() async throws {
@@ -135,6 +158,33 @@ final class SplitChatsKeyboardTests: XCTestCase {
         )
         XCTAssertTrue(column.contains(hint))
         XCTAssertGreaterThan(hint.minX, composer.midX, "the hint is not after the text")
+    }
+
+    /// The iPad Pro 11-inch in portrait keeps three columns with a 246 pt conversation column: no room for the hint and
+    /// a 44 pt field, so the hint gives way and the field keeps the width it has without a keyboard.
+    func testTheHintGivesWayInTheNarrowestThreeColumnLayout() async throws {
+        let size = CGSize(width: 834, height: 1194)
+        let detachedHost = try SplitChatsHost(hardwareKeyboard: HardwareKeyboardMonitor(center: NotificationCenter()) {
+            false
+        }, size: size)
+        host = detachedHost
+        await waitForRows()
+        await open("dad", in: detachedHost)
+        let detachedWidth = try XCTUnwrap(MsgrTestProbe.frames["conversation-composer-field"]).width
+        detachedHost.tearDown()
+        host = nil
+
+        let attachedHost = try SplitChatsHost(hardwareKeyboard: HardwareKeyboardMonitor(center: NotificationCenter()) {
+            true
+        }, size: size)
+        host = attachedHost
+        await waitForRows()
+        await open("dad", in: attachedHost)
+        let column = try XCTUnwrap(MsgrTestProbe.frames["split-conversation-column"])
+        XCTAssertLessThan(column.width, 300, "834 pt did not give the narrow three-column layout: \(column)")
+        XCTAssertNil(MsgrTestProbe.frames["conversation-return-hint"], "the hint squeezed the field in \(column)")
+        let attachedWidth = try XCTUnwrap(MsgrTestProbe.frames["conversation-composer-field"]).width
+        XCTAssertEqual(attachedWidth, detachedWidth, accuracy: 1)
     }
 
     func testTheHintIsAbsentWithNoKeyboardAndTheFieldFillIsTheSameSize() async throws {

@@ -38,6 +38,11 @@ public enum ChatListKeyboardShortcut: String, CaseIterable, Sendable {
         KeyboardShortcut(key, modifiers: modifiers)
     }
 
+    /// The shortcut as it is printed ("⌘N", "⌘F", …): the New message tooltip and the ⌘F chip are built from it.
+    public var glyph: String {
+        "⌘" + String(key.character).uppercased()
+    }
+
     /// The probe id the shell registers the command's action under (`shortcut-new-message`, …).
     public var probeID: String {
         switch self {

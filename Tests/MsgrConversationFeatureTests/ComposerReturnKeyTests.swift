@@ -28,6 +28,23 @@ final class ComposerReturnKeyTests: XCTestCase {
         }
     }
 
+    /// The hint shows only while a 44 pt field and the 10 pt gap stay beside it: the iPad Pro 11-inch's portrait
+    /// column (about 66 pt of row) hides an 80 pt hint, the artboard's column shows it.
+    @MainActor
+    func testTheHintShowsOnlyWhereA44PointFieldStaysBesideIt() {
+        XCTAssertEqual(ConversationStyle.composerHintMinField, 44)
+        XCTAssertFalse(ComposerHardwareKeyboard.showsHint(rowWidth: 66, hintWidth: 80))
+        XCTAssertFalse(ComposerHardwareKeyboard.showsHint(rowWidth: 133.9, hintWidth: 80))
+        XCTAssertTrue(ComposerHardwareKeyboard.showsHint(rowWidth: 134, hintWidth: 80))
+        XCTAssertTrue(ComposerHardwareKeyboard.showsHint(rowWidth: 600, hintWidth: 80))
+    }
+
+    @MainActor
+    func testAnUnmeasuredRowOrHintShowsNoHint() {
+        XCTAssertFalse(ComposerHardwareKeyboard.showsHint(rowWidth: 0, hintWidth: 80))
+        XCTAssertFalse(ComposerHardwareKeyboard.showsHint(rowWidth: 600, hintWidth: 0))
+    }
+
     func testTheHintCopyIsTheArtboards() {
         XCTAssertEqual(ConversationPresenter.returnToSendHint, "Return to send")
     }

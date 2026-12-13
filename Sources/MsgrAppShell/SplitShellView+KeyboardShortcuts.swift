@@ -13,6 +13,9 @@ import SwiftUI
 struct SplitChatsKeyboardShortcuts: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
+    /// Whether the open conversation is pushed in the chat list column's own stack (no conversation column, the
+    /// MSGR-32.11-IOS fallback): ⌘F then closes it too, or the search field stays covered.
+    let conversationInListColumn: Bool
     /// The chat list column's ⌘F counter: each increment focuses its search field.
     @Binding var searchFocusRequest: Int
 
@@ -50,8 +53,13 @@ struct SplitChatsKeyboardShortcuts: View {
         case .newMessage:
             state.chatsSheet = .newMessage
         case .search:
-            // The search field lives in the list column's root: pop a Message requests list or Folders screen first.
-            state.chatsColumnPath = []
+            // The search field lives in the list column's root: pop a Message requests list or Folders screen first,
+            // and in the fallback the open conversation pushed over it (its `stop()` keeps the draft).
+            if conversationInListColumn {
+                state.chatPath = []
+            } else {
+                state.chatsColumnPath = []
+            }
             searchFocusRequest += 1
         case .previousChat:
             selectAdjacent(step: -1)

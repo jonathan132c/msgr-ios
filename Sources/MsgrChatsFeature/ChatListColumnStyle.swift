@@ -40,8 +40,10 @@ enum ChatListColumnStyle {
     static let newMessageIconSize = MsgrMetric.splitChatsNewMessageIconSize
     static let newMessageSymbol = "square.and.pencil"
     static let newMessageLabel = "New message"
-    /// The button's pointer-hover tooltip (the artboard's `title="New message (⌘N)"`).
-    static let newMessageTooltip = "New message (⌘N)"
+    /// The button's pointer-hover tooltip (the artboard's `title="New message (⌘N)"`), built from the registered
+    /// shortcut so the two can never disagree.
+    static let newMessageTooltip =
+        "\(ChatListKeyboardShortcut.newMessage.title) (\(ChatListKeyboardShortcut.newMessage.glyph))"
 
     // MARK: Search
 
@@ -60,8 +62,8 @@ enum ChatListColumnStyle {
     static let searchText = MsgrColor.text
 
     /// The ⌘F chip after the field (MSGR-32.3-IOS): 12 pt JetBrains Mono, padding 2 / 6, a 1 pt `--line` border,
-    /// radius 6, in the field's muted ink.
-    static let searchHintText = "⌘F"
+    /// radius 6, in the field's muted ink. Its text is the registered ⌘F shortcut's.
+    static let searchHintText = ChatListKeyboardShortcut.search.glyph
     static let searchHintSize = MsgrMetric.splitChatsSearchHintSize
     static var searchHintFont: Font {
         MsgrFont.scaled(MsgrFont.monoMedium, size: searchHintSize)

@@ -32,6 +32,10 @@ final class ChatListKeyboardShortcutTests: XCTestCase {
         )
     }
 
+    func testEachCommandPrintsAsCommandPlusItsUppercasedKey() {
+        XCTAssertEqual(ChatListKeyboardShortcut.allCases.map(\.glyph), ["⌘N", "⌘F", "⌘[", "⌘]"])
+    }
+
     private let rows = ["mara", "self", "tenants", "dad", "family"]
 
     func testNextAndPreviousStepFromTheMiddle() {

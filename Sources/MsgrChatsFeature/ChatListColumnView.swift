@@ -160,30 +160,13 @@ public struct ChatListColumnView<Leading: View>: View {
             .focused($searchFocused)
             .accessibilityIdentifier("chats-search")
             .msgrTestValue("chats-search-focused", searchFocused ? "true" : "false")
-            searchHint
+            ChatListSearchHint()
         }
         .padding(.horizontal, ChatListColumnStyle.searchInnerPadding)
         .frame(minHeight: ChatListColumnStyle.searchHeight)
         .background(ChatListColumnStyle.searchFill, in: ChatListColumnStyle.searchShape)
         .onChange(of: searchFocusRequest) { searchFocused = true }
         .msgrTestFrame("chats-search-field")
-    }
-
-    /// The artboard's ⌘F chip: mono 12 pt in a 1 pt `--line` outline.
-    private var searchHint: some View {
-        Text(ChatListColumnStyle.searchHintText)
-            .font(ChatListColumnStyle.searchHintFont)
-            .foregroundStyle(ChatListColumnStyle.searchHintInk)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(ChatListColumnStyle.searchHintPadding)
-            .overlay {
-                ChatListColumnStyle.searchHintShape.strokeBorder(
-                    ChatListColumnStyle.searchHintBorder, lineWidth: ChatListColumnStyle.searchHintBorderWidth
-                )
-            }
-            .accessibilityIdentifier("chats-search-hint")
-            .msgrTestFrame("chats-search-hint")
     }
 
     private var searchBinding: Binding<String> {
@@ -295,5 +278,29 @@ public struct ChatListColumnView<Leading: View>: View {
         .msgrTestFrame("chats-message-request")
         .msgrTestAction("chats-message-request", perform: onOpenRequests)
         .msgrTestValue("chats-message-request", "\(title), \(subtitle)")
+    }
+}
+
+/// The artboard's ⌘F chip (MSGR-32.3-IOS): mono 12 pt in a 1 pt `--line` outline. It is decorative — the shortcut is
+/// listed in the system's ⌘ overlay — so VoiceOver skips it rather than stopping on a lone "⌘F" glyph; with VoiceOver
+/// off (the UI tests) it keeps its identifier.
+private struct ChatListSearchHint: View {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+
+    var body: some View {
+        Text(ChatListColumnStyle.searchHintText)
+            .font(ChatListColumnStyle.searchHintFont)
+            .foregroundStyle(ChatListColumnStyle.searchHintInk)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(ChatListColumnStyle.searchHintPadding)
+            .overlay {
+                ChatListColumnStyle.searchHintShape.strokeBorder(
+                    ChatListColumnStyle.searchHintBorder, lineWidth: ChatListColumnStyle.searchHintBorderWidth
+                )
+            }
+            .accessibilityHidden(voiceOverEnabled)
+            .accessibilityIdentifier("chats-search-hint")
+            .msgrTestFrame("chats-search-hint")
     }
 }

@@ -55,7 +55,8 @@ struct SplitChatsColumns: View {
         // MSGR-32.3-IOS: the hardware-keyboard commands, on the ancestor both columns share.
         .background {
             SplitChatsKeyboardShortcuts(
-                state: state, destinations: destinations, searchFocusRequest: $searchFocusRequest
+                state: state, destinations: destinations, conversationInListColumn: !layout.showsDetail,
+                searchFocusRequest: $searchFocusRequest
             )
         }
     }

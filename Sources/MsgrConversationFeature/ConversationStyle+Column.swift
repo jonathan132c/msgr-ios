@@ -44,6 +44,8 @@ extension ConversationStyle {
     static let composerHintSize = MsgrMetric.splitComposerHintSize
     static let composerHintGap = MsgrMetric.splitComposerHintGap
     static let composerHintInk = MsgrColor.muted
+    /// The narrowest field the hint may leave beside it (the 44 pt field `splitDetailMinWidth` budgets for).
+    static let composerHintMinField = MsgrMetric.minHitTarget
     static var composerHintFont: Font {
         MsgrFont.scaled(MsgrFont.bodyRegular, size: composerHintSize)
     }
