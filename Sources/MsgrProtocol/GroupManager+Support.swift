@@ -121,6 +121,16 @@ extension GroupManager {
             }
         }
         try writeSystemRows(for: change, previous: previous, next: final, gained: gained)
+        if final.blockScreenshotters != previous.blockScreenshotters {
+            // MSGR-33.17-IOS AC3(b): the relay's GET names no actor, so this account's other devices learn that IT made
+            // the change from a group `sentSync` of a `screenshotPolicy` (best effort, like every own-device copy).
+            let timestamp = Int64(clamping: clock.nowMilliseconds)
+            await sender.syncGroupSent(
+                .screenshotPolicy(blockScreenshotters: final.blockScreenshotters, timestamp: timestamp),
+                groupID: final.id,
+                timestamp: timestamp
+            )
+        }
         if plan.newKey != nil {
             try await distributeKey(final, to: final.recipients(excluding: own))
         } else if !gained.isEmpty {
@@ -140,6 +150,11 @@ extension GroupManager {
         }
         if next.timerSeconds != previous.timerSeconds {
             try systemRow(next.id, DisappearingTimer.localChangeText(seconds: next.timerSeconds))
+        }
+        if next.blockScreenshotters != previous.blockScreenshotters {
+            // MSGR-33.17-IOS: the admin who made the change sees "You required …"; commit() saved the flag first, so
+            // the next refresh finds no difference and writes no group-form row.
+            try systemRow(next.id, ScreenshotRequirementText.localChange(required: next.blockScreenshotters))
         }
         var added: [String?] = []
         for aci in gained {

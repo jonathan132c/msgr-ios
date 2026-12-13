@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import LibSignalClient
 
 /// MSGR-6.19-IOS (Jira MSGR-636): a group text this account sent from another of its devices (a group `sentSync`,
 /// docs/content-schema.md "Group sent sync"), applied inside `MessageStore.apply`'s one transaction.
@@ -43,6 +44,35 @@ extension MessageStore {
             )
         default:
             .ignored
+        }
+    }
+
+    /// MSGR-33.17-IOS AC3(b): another own device's group `sentSync` of a `screenshotPolicy` (this account changed group
+    /// `groupID`'s `blockScreenshotters` there), inside the envelope's protocol transaction (`context`): records
+    /// `guid`, then `GroupStore.applyOwnScreenshotChange` — the "You …" row, never the group form. No notification.
+    @discardableResult
+    public func applyOwnGroupScreenshotPolicySync(
+        groupID: String,
+        on: Bool,
+        timestamp: Int64,
+        guid: String,
+        receivedAt: Int64,
+        context: StoreContext = NullContext()
+    ) throws(MsgrStorageError) -> IncomingApplyOutcome {
+        do {
+            return try database.withProtocolDatabase(context: context) { db in
+                try db.execute(
+                    sql: "INSERT OR IGNORE INTO processed_envelopes (guid, processed_at) VALUES (?, ?)",
+                    arguments: [guid, receivedAt]
+                )
+                guard db.changesCount > 0 else { return .duplicate }
+                try GroupStore.applyOwnScreenshotChange(db, groupID: groupID, on: on, timestamp: timestamp)
+                return .screenshotPolicyApplied
+            }
+        } catch let error as MsgrStorageError {
+            throw error
+        } catch {
+            throw .writeFailed
         }
     }
 

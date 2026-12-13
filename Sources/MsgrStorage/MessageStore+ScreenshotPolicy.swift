@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import LibSignalClient
+import MsgrCore
 
 /// The screenshot requirement of a chat (MSGR-33.10-IOS, docs/content-schema.md "Screenshot policy").
 ///
@@ -10,8 +11,10 @@ import LibSignalClient
 /// - Per chat and per DIRECTION the newest `timestamp` wins: an equal or older document changes nothing. The peer's
 ///   documents (and a text that re-teaches the requirement) only ever move the PEER column; another own device's
 ///   `sentSync` only ever moves the OWN column — so nothing one side sends can clear the other's requirement.
-/// - A policy document writes no message row, conversation, message request, unread count or notification; one from an
-///   aci with no conversation here records only its guid.
+/// - A policy document writes no notification, conversation, message request or unread count; the only row it writes is
+///   the part 6 system row of MSGR-33.17-IOS ("Mara requires screenshot blocking"), untyped (so nothing announces it),
+///   inserted in the same transaction and only when the stored value CHANGES. One from an aci with no conversation
+///   here records only its guid.
 /// - The lock predicate (`isScreenshotLocked`) fails CLOSED: a requirement that applies with an unreadable (or missing)
 ///   Block screenshots preference, or a read that throws, counts as locked.
 public extension MessageStore {
@@ -34,6 +37,11 @@ public extension MessageStore {
                 arguments: [conversationID]
             ) else { throw MsgrStorageError.conversationNotFound }
             let effective = max(timestamp, (row["stamp"] as Int64) + 1)
+            let was = try Bool.fetchOne(
+                db,
+                sql: "SELECT own_screenshot_requirement FROM conversations WHERE id = ?",
+                arguments: [conversationID]
+            ) ?? false
             try db.execute(
                 sql: """
                 UPDATE conversations SET own_screenshot_requirement = ?, own_screenshot_requirement_at = ?
@@ -41,6 +49,21 @@ public extension MessageStore {
                 """,
                 arguments: [on, effective, conversationID]
             )
+            if was != on {
+                // MSGR-33.17-IOS: "You required screenshot blocking", only when the value flips.
+                try Self.insert(
+                    db,
+                    NewMessage(
+                        id: UUID().uuidString.lowercased(),
+                        conversationID: conversationID,
+                        timestamp: effective,
+                        body: ScreenshotRequirementText.localChange(required: on),
+                        kind: .system,
+                        direction: .outgoing,
+                        status: .sent
+                    )
+                )
+            }
             return effective
         }
     }
@@ -71,7 +94,8 @@ public extension MessageStore {
 
     /// Applies a peer's `screenshotPolicy` inside the envelope's protocol transaction (`context`): records `guid`,
     /// then moves the PEER requirement of the direct conversation with `peerAci` when `timestamp` is newer than the
-    /// stored one. Writes nothing else; an aci with no conversation records only the guid.
+    /// stored one, and, when that changes the stored value, adds the "<Name> requires screenshot blocking" system row
+    /// (MSGR-33.17-IOS). Writes nothing else; an aci with no conversation records only the guid.
     @discardableResult
     func applyScreenshotPolicy(
         peerAci: String,
@@ -88,7 +112,7 @@ public extension MessageStore {
     }
 
     /// Applies another own device's `sentSync` of a `screenshotPolicy` to `destinationAci`: the OWN requirement of that
-    /// chat moves when `timestamp` is newer; otherwise as `applyScreenshotPolicy`.
+    /// chat moves when `timestamp` is newer; otherwise as `applyScreenshotPolicy` (its row reads "You required …").
     @discardableResult
     func applyOwnScreenshotPolicySync(
         destinationAci: String,
@@ -147,13 +171,14 @@ extension MessageStore {
     """
 
     /// A text that carried `blockScreenshotters: true` re-teaches the PEER requirement at the text's `timestamp`, when
-    /// newer, inside `apply`'s transaction. A text without the field never reaches here, so it never clears one.
+    /// newer, inside `apply`'s transaction. A text without the field never reaches here, so it never clears one. It
+    /// writes no row: only a policy document announces a change (MSGR-33.17-IOS).
     static func raisePeerScreenshotRequirement(
         _ db: Database,
         conversationID: String,
         timestamp: Int64
     ) throws {
-        try moveRequirement(db, conversationID: conversationID, direction: .peer, on: true, timestamp: timestamp)
+        _ = try moveRequirement(db, conversationID: conversationID, direction: .peer, on: true, timestamp: timestamp)
     }
 
     private enum PolicyDirection: String {
@@ -185,13 +210,16 @@ extension MessageStore {
                 guard let aci = UUID(uuidString: policy.peerAci).map({ $0.uuidString.lowercased() }),
                       let conversationID = try Self.directConversation(db, of: aci)
                 else { return .screenshotPolicyApplied }
-                try Self.moveRequirement(
+                let changed = try Self.moveRequirement(
                     db,
                     conversationID: conversationID,
                     direction: policy.direction,
                     on: policy.on,
                     timestamp: policy.timestamp
                 )
+                if changed {
+                    try Self.insertChangeRow(db, policy: policy, conversationID: conversationID)
+                }
                 return .screenshotPolicyApplied
             }
         } catch let error as MsgrStorageError {
@@ -201,15 +229,21 @@ extension MessageStore {
         }
     }
 
-    /// Moves `direction`'s column of `conversationID` to `on` when `timestamp` is strictly newer than its stamp.
+    /// Moves `direction`'s column of `conversationID` to `on` when `timestamp` is strictly newer than its stamp, and
+    /// answers whether the STORED VALUE changed: a newer document with the same boolean moves only the stamp.
     private static func moveRequirement(
         _ db: Database,
         conversationID: String,
         direction: PolicyDirection,
         on: Bool,
         timestamp: Int64
-    ) throws {
+    ) throws -> Bool {
         let column = "\(direction.rawValue)_screenshot_requirement"
+        let before = try Row.fetchOne(
+            db,
+            sql: "SELECT \(column) AS value FROM conversations WHERE id = ? AND kind = 'direct'",
+            arguments: [conversationID]
+        )
         try db.execute(
             sql: """
             UPDATE conversations SET \(column) = ?, \(column)_at = ?
@@ -217,6 +251,53 @@ extension MessageStore {
             """,
             arguments: [on, timestamp, conversationID, timestamp]
         )
+        guard let before, db.changesCount > 0 else { return false }
+        return (before["value"] as Bool? ?? false) != on
+    }
+
+    /// MSGR-33.17-IOS: the one system row of a changed requirement. Untyped (`system_type` nil), so no notification
+    /// lookup selects it, and no unread bump. A peer's reads "<Name> requires …" (the conversation's title, or
+    /// "Unknown", never an aci); another own device's sync reads "You required …".
+    private static func insertChangeRow(
+        _ db: Database,
+        policy: PolicyApplication,
+        conversationID: String
+    ) throws {
+        switch policy.direction {
+        case .peer:
+            let title = try String.fetchOne(
+                db,
+                sql: "SELECT title FROM conversations WHERE id = ?",
+                arguments: [conversationID]
+            )
+            let name = title.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+            try insert(
+                db,
+                NewMessage(
+                    id: UUID().uuidString.lowercased(),
+                    conversationID: conversationID,
+                    timestamp: policy.timestamp,
+                    body: ScreenshotRequirementText.remoteChange(name: name ?? "Unknown", required: policy.on),
+                    kind: .system,
+                    senderAci: policy.peerAci.lowercased(),
+                    direction: .incoming,
+                    guid: policy.guid
+                )
+            )
+        case .own:
+            try insert(
+                db,
+                NewMessage(
+                    id: UUID().uuidString.lowercased(),
+                    conversationID: conversationID,
+                    timestamp: policy.timestamp,
+                    body: ScreenshotRequirementText.localChange(required: policy.on),
+                    kind: .system,
+                    direction: .outgoing,
+                    status: .sent
+                )
+            )
+        }
     }
 
     private func locked(where condition: String, argument: String) -> Bool {

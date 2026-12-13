@@ -96,7 +96,8 @@ final class ConversationScreenshotLockTests: XCTestCase {
         try peerPolicy(true, at: 100)
         await waitUntil("the requirement reaches the model") { model.screenshotRequirementApplies }
 
-        XCTAssertEqual(model.rows.count, before, "the lock removed stored messages")
+        // MSGR-33.17-IOS: the requirement change itself adds ONE system row; the lock removed nothing else.
+        XCTAssertEqual(model.rows.count, before + 1, "the lock removed stored messages")
         XCTAssertGreaterThan(before, 0)
     }
 
