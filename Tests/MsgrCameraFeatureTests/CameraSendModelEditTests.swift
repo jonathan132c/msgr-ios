@@ -4,8 +4,9 @@ import MsgrDesign
 import XCTest
 
 /// MSGR-31.16-IOS: the review's edit tools over its ONE edit list — Crop and rotate toggles (its pressed state), a clip
-/// shows no tool and refuses every edit, Send hands the seam the FLATTENED photo (never the capture's own bytes once
-/// edited, and the capture's file is never rewritten), a photo that cannot be flattened sends nothing and keeps its
+/// offers only Add text (MSGR-31.18-IOS) and refuses every crop and turn, Send hands the seam the FLATTENED photo
+/// (never the capture's own bytes once edited, and the capture's file is never rewritten), a photo that cannot be
+/// flattened sends nothing and keeps its
 /// file, and Back leaves no edit behind on disk. Also the toolbar's strings and its white-with-dark-ink style.
 @MainActor
 final class CameraSendModelEditTests: XCTestCase {
@@ -66,15 +67,32 @@ final class CameraSendModelEditTests: XCTestCase {
         XCTAssertEqual(model.editList, CameraEditList(quarterTurns: 1, crop: .square))
     }
 
-    func testAClipShowsNoEditToolAndRefusesEdits() async throws {
+    /// MSGR-31.18-IOS: a clip's toolbar offers only Add text; Crop and rotate stays refused.
+    func testAClipOffersOnlyAddTextAndRefusesCropAndRotate() async throws {
         let model = try await harness(data: Data("clip".utf8), kind: .video).model
 
-        XCTAssertFalse(model.showsEditTools, "Crop and rotate is offered for a clip")
+        XCTAssertTrue(model.showsEditTools, "a clip shows no toolbar, so Add text is unreachable")
+        XCTAssertEqual(model.availableTools, [.addText], "a clip's toolbar is not only Add text")
         model.toggleTool(.cropRotate)
+        model.toggleTool(.draw)
         model.setCrop(.square)
         model.rotate()
-        XCTAssertNil(model.activeTool)
-        XCTAssertTrue(model.editList.isIdentity, "a clip took an edit")
+        XCTAssertNil(model.activeTool, "Crop and rotate or Draw became active on a clip")
+        XCTAssertFalse(model.editList.hasGeometryEdits, "a clip took a crop or a turn")
+        XCTAssertTrue(model.editList.isIdentity)
+
+        model.toggleTool(.addText)
+        XCTAssertTrue(model.isActive(.addText), "Add text is refused for a clip")
+    }
+
+    func testAPhotoOffersCropAndRotateDrawThenAddText() async throws {
+        let model = try await harness().model
+
+        XCTAssertEqual(model.availableTools, [.cropRotate, .draw, .addText])
+        model.toggleTool(.cropRotate)
+        model.toggleTool(.addText)
+        XCTAssertTrue(model.isActive(.addText), "Add text did not replace Crop and rotate as the active tool")
+        XCTAssertFalse(model.isActive(.cropRotate))
     }
 
     // MARK: Send flattens; the file is never rewritten
@@ -178,6 +196,10 @@ final class CameraSendModelEditTests: XCTestCase {
         XCTAssertEqual(CameraSendPresenter.toolLabel(.draw), "Draw")
         XCTAssertEqual(CameraSendPresenter.toolGlyph(.draw), "✎")
         XCTAssertEqual(CameraEditTool.draw.identifier, "camera-edit-draw")
+        // MSGR-31.18-IOS: the artboard's `['text', 'Add text', 'Aa']`, after Draw.
+        XCTAssertEqual(CameraSendPresenter.toolLabel(.addText), "Add text")
+        XCTAssertEqual(CameraSendPresenter.toolGlyph(.addText), "Aa")
+        XCTAssertEqual(CameraEditTool.addText.identifier, "camera-edit-add-text")
     }
 
     func testAnActiveToolIsWhiteWithDarkInkOnTheDarkChipOtherwise() {

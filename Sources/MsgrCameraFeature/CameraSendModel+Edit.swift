@@ -1,20 +1,38 @@
 import Foundation
 
 /// A tool of the review's edit toolbar (MSGR-31.16-IOS, design/msgr/CameraSend.dc.html: the dark chip top right).
-/// Crop and rotate, then Draw (MSGR-31.17-IOS), in the design's `tools` order; Add text and Blur faces add their cases
-/// to the same chip.
+/// Crop and rotate, then Draw (MSGR-31.17-IOS), then Add text (MSGR-31.18-IOS), in the design's `tools` order; Blur
+/// faces adds its case to the same chip.
 public enum CameraEditTool: String, CaseIterable, Sendable {
     case cropRotate
     case draw
+    case addText
 }
 
-/// MSGR-31.16-IOS: the review's edit tools over its ONE `CameraEditList`. Edits apply to photos only — a clip's review
-/// shows no edit tool and refuses every edit. The list lives in this model (memory) only: Back discards the capture and
-/// the model with it, and the list is flattened into the photo only inside Send (`flattenedRequest`).
+/// MSGR-31.16-IOS: the review's edit tools over its ONE `CameraEditList`. Crop and rotate and Draw apply to photos
+/// only; MSGR-31.18-IOS's Add text applies to photos and clips, so a clip's toolbar shows only Add text and refuses
+/// every other edit. The list lives in this model (memory) only: Back discards the capture and the model with it, and
+/// the list is flattened into the photo (`flattenedRequest`) or burned into the clip (`preparedRequest`) only inside
+/// Send.
 public extension CameraSendModel {
-    /// Whether the edit toolbar is shown: a photo capture only.
+    /// The tools this capture's toolbar offers, in order: every tool for a photo, only Add text for a clip, none
+    /// without a capture.
+    var availableTools: [CameraEditTool] {
+        switch capture?.kind {
+        case .photo: CameraEditTool.allCases
+        case .video: [.addText]
+        case nil: []
+        }
+    }
+
+    /// Whether this capture offers `tool`.
+    func isAvailable(_ tool: CameraEditTool) -> Bool {
+        availableTools.contains(tool)
+    }
+
+    /// Whether the edit toolbar is shown: whenever the capture offers a tool (a clip offers Add text).
     var showsEditTools: Bool {
-        capture?.kind == .photo
+        !availableTools.isEmpty
     }
 
     /// Whether `tool` is the active one (drawn white with dark ink, read as selected).
@@ -22,23 +40,28 @@ public extension CameraSendModel {
         activeTool == tool
     }
 
-    /// A tap on a tool's button: makes it the active tool, or (when it already is) puts it away. Ignored for a clip.
+    /// A tap on a tool's button: makes it the active tool, or (when it already is) puts it away. A tool the capture
+    /// does not offer is ignored. Turning Add text on starts an empty draft.
     func toggleTool(_ tool: CameraEditTool) {
-        guard showsEditTools else { return }
-        activeTool = activeTool == tool ? nil : tool
+        guard isAvailable(tool) else { return }
+        let turningOn = activeTool != tool
+        activeTool = turningOn ? tool : nil
         // MSGR-31.17-IOS: a stroke still under the finger is never committed by switching tools.
         pendingStroke = []
+        if turningOn, tool == .addText {
+            textDraft = ""
+        }
     }
 
     /// Crop and rotate's ratio pills and free crop: sets the crop. Ignored for a clip.
     func setCrop(_ crop: CameraCrop) {
-        guard showsEditTools else { return }
+        guard isAvailable(.cropRotate) else { return }
         editList.setCrop(crop)
     }
 
     /// Crop and rotate's rotate button: turns the photo 90° clockwise. Ignored for a clip.
     func rotate() {
-        guard showsEditTools else { return }
+        guard isAvailable(.cropRotate) else { return }
         editList.rotateClockwise()
     }
 
@@ -51,13 +74,22 @@ public extension CameraSendModel {
     ) throws(CameraEditFlattenError) -> CameraSendRequest {
         guard !edits.isIdentity, request.capture.kind == .photo else { return request }
         let data = try CameraEditFlattener.flatten(request.capture.data, edits: edits)
-        return CameraSendRequest(
-            capture: CameraCapture(fileURL: request.capture.fileURL, data: data, kind: request.capture.kind),
-            caption: request.caption,
-            conversationIDs: request.conversationIDs,
-            myStory: request.myStory,
-            viewOnce: request.viewOnce,
-            hd: request.hd
+        return request.replacingCapture(
+            CameraCapture(fileURL: request.capture.fileURL, data: data, kind: request.capture.kind)
+        )
+    }
+}
+
+extension CameraSendRequest {
+    /// The same request carrying `capture` instead (the flattened photo, or the burned clip).
+    func replacingCapture(_ capture: CameraCapture) -> CameraSendRequest {
+        CameraSendRequest(
+            capture: capture,
+            caption: caption,
+            conversationIDs: conversationIDs,
+            myStory: myStory,
+            viewOnce: viewOnce,
+            hd: hd
         )
     }
 }

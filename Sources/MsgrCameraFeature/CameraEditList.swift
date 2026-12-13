@@ -38,13 +38,17 @@ public enum CameraCrop: Hashable, Sendable {
 /// capture and, with its review, this list.
 ///
 /// Later tools (Draw — MSGR-31.17-IOS's `strokes` —, Add text, Blur faces) add their own entries to THIS list and
-/// their own pass to the same flattener; they never build a parallel pipeline. The geometry here is pure, so the
-/// review's preview and the flatten at Send resolve the same rectangle.
+/// their own pass to the same flattener; they never build a parallel pipeline. MSGR-31.18-IOS's Add text does: its
+/// `texts` (CameraEditList+Text.swift) are drawn by the flattener's text pass (photo) or burned into the clip's frames
+/// at Send (`CameraVideoBurner`). The geometry here is pure, so the review's preview and the flatten at Send resolve
+/// the same rectangle.
 public struct CameraEditList: Hashable, Sendable {
     /// Clockwise quarter turns, 0…3.
     public private(set) var quarterTurns = 0
     /// The crop, applied to the rotated picture.
     public private(set) var crop: CameraCrop = .original
+    /// MSGR-31.18-IOS: the text items over the EDITED picture (after the turn and the crop), in the order added.
+    public internal(set) var texts: [CameraTextItem] = []
 
     /// A free crop is never smaller than this share of the picture on either side.
     public static let minimumFreeCropFraction: CGFloat = 0.05
@@ -59,9 +63,14 @@ public struct CameraEditList: Hashable, Sendable {
         self.strokes = strokes.compactMap(\.sanitized)
     }
 
-    /// True when nothing is edited: the capture is sent exactly as captured.
+    /// True when nothing is edited: the capture is sent exactly as captured. A text item is an edit (MSGR-31.18-IOS).
     public var isIdentity: Bool {
-        quarterTurns == 0 && resolvesToWholePicture && strokes.isEmpty
+        !hasGeometryEdits && strokes.isEmpty && texts.isEmpty
+    }
+
+    /// Whether the picture is turned or cropped (Crop and rotate's edits, which a clip never takes).
+    public var hasGeometryEdits: Bool {
+        quarterTurns != 0 || !resolvesToWholePicture
     }
 
     /// Turns the picture 90° clockwise. A free crop and every stroke turn with it, so they still cover the same part

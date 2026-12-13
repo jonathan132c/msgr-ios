@@ -116,7 +116,8 @@ final class CameraSendModelDrawTests: XCTestCase {
         model.setPenWidth(.thin)
         model.undoStroke()
 
-        XCTAssertFalse(model.showsEditTools, "Draw is offered for a clip")
+        // MSGR-31.18-IOS: a clip's toolbar is shown (Add text) but never offers Draw.
+        XCTAssertFalse(model.isAvailable(.draw), "Draw is offered for a clip")
         XCTAssertNil(model.activeTool)
         XCTAssertEqual(model.editList.strokes, [])
         XCTAssertEqual(model.penColor, .white)
@@ -175,7 +176,7 @@ final class CameraSendModelDrawTests: XCTestCase {
         XCTAssertEqual(CameraSendPresenter.toolLabel(.draw), "Draw")
         XCTAssertEqual(CameraSendPresenter.toolGlyph(.draw), "✎")
         XCTAssertEqual(CameraEditTool.draw.identifier, "camera-edit-draw")
-        XCTAssertEqual(CameraEditTool.allCases, [.cropRotate, .draw], "not the design's tools order")
+        XCTAssertEqual(CameraEditTool.allCases, [.cropRotate, .draw, .addText], "not the design's tools order")
         XCTAssertEqual(CameraSendPresenter.undoStrokeLabel, "Undo stroke")
         XCTAssertEqual(
             CameraPenWidth.allCases.map(CameraSendPresenter.penWidthLabel), ["Thin pen", "Medium pen", "Thick pen"]

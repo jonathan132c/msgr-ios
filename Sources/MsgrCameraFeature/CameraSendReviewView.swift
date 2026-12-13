@@ -3,6 +3,7 @@ import MsgrDesign
 import SwiftUI
 
 /// Shows the camera capture and its tools above the recipient sheet. Conversation entries use an inline Send button.
+/// The edit toolbar offers Crop and rotate and Draw for a photo, and MSGR-31.18-IOS's Add text for a photo and a clip.
 public struct CameraSendReviewView: View {
     @Bindable private var model: CameraSendModel
     private let importPhase: CameraPhotoImport
@@ -45,7 +46,7 @@ public struct CameraSendReviewView: View {
                         bottomTrailingRadius: CameraSendStyle.captureCornerRadius
                     ))
                     .contentShape(Rectangle())
-                    // Swipes over the capture ask to discard unless an editing tool owns the gesture.
+                    // Swipes ask to discard unless a tool or a text item owns the gesture (MSGR-31.18-IOS).
                     .cameraDismissSwipe {
                         if model.allowsDismissSwipe {
                             model.requestClose()
@@ -57,6 +58,9 @@ public struct CameraSendReviewView: View {
                         CameraEditPanel(model: model)
                     } else if model.isActive(.draw) {
                         CameraDrawPanel(model: model)
+                    }
+                    if model.isActive(.addText) {
+                        CameraEditTextPanel(model: model)
                     }
                 }
                 .padding(.horizontal, CameraStyle.edgeInset)
@@ -109,11 +113,8 @@ public struct CameraSendReviewView: View {
     @ViewBuilder
     private var capture: some View {
         if let capture = model.capture, case .video = capture.kind {
-            CameraVideoPreview(url: capture.fileURL)
-                .accessibilityElement()
-                .accessibilityLabel(CameraSendPresenter.captureLabel(kind: .video))
-                .accessibilityValue(CameraReviewPlayback.review.accessibilityValue)
-                .accessibilityIdentifier("camera-review-video")
+            // MSGR-31.18-IOS: the clip plays under its text items (burned in only at Send).
+            CameraReviewVideo(model: model, url: capture.fileURL)
         } else if case let .image(image) = photo {
             CameraEditedPhoto(model: model, image: image)
         } else if importPhase == .failed || photo.isFailed {
@@ -133,9 +134,10 @@ public struct CameraSendReviewView: View {
             .accessibilityLabel(CameraSendPresenter.backLabel)
             .accessibilityIdentifier("camera-review-back")
             Spacer(minLength: 0)
-            // MSGR-31.16-IOS: the edit toolbar, for a photo only.
+            // MSGR-31.16-IOS: the edit toolbar (MSGR-31.18-IOS: a clip's holds only Add text).
             if model.showsEditTools {
-                CameraEditToolbar(model: model).disabled(!photo.isReady)
+                // A photo's tools wait for its decode; a clip's Add text needs none.
+                CameraEditToolbar(model: model).disabled(model.capture?.kind == .photo && !photo.isReady)
             }
             Button { model.requestClose() } label: {
                 CameraIcon(systemName: "xmark", size: CameraStyle.closeIconSize)

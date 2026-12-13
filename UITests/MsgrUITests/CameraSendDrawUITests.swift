@@ -128,14 +128,14 @@ final class CameraSendDrawUITests: XCTestCase {
 
     // MARK: Video
 
-    /// A clip's review shows no Draw, no toolbar and no pen control.
+    /// A clip's review shows no Draw and no pen control; its toolbar holds only MSGR-31.18-IOS's Add text.
     @MainActor
     func testDrawIsNotShownForAClip() {
         let app = Self.review(extra: ["-msgr-ui-test-camera-capture", "video"])
         XCTAssertTrue(CameraUITests.element("camera-review-video", in: app).waitForExistence(timeout: UIWait.standard))
 
         XCTAssertFalse(CameraUITests.element("camera-edit-draw", in: app).exists, "Draw is offered for a clip")
-        XCTAssertFalse(CameraUITests.element("camera-edit-toolbar", in: app).exists)
+        XCTAssertTrue(CameraUITests.element("camera-edit-add-text", in: app).exists, "a clip's toolbar lost Add text")
         let pen = NSPredicate(format: "identifier BEGINSWITH 'camera-edit-pen'")
         XCTAssertEqual(app.descendants(matching: .any).matching(pen).count, 0, "a pen control is offered for a clip")
     }
