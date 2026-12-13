@@ -66,9 +66,9 @@ final class ChatListModelNewMessageTests: XCTestCase {
 
     func testAFailedReadAnswersNoneAndSaysSo() async {
         let now = Self.now
-        let unopenable: @Sendable () throws(MsgrStorageError) -> ConversationStore = { throw .couldNotOpenDatabase }
         let failing = ChatListModel(
-            makeStore: unopenable, now: { now }, calendar: Self.calendar,
+            makeStore: { () throws(MsgrStorageError) -> ConversationStore in throw .couldNotOpenDatabase },
+            now: { now }, calendar: Self.calendar,
             locale: Locale(identifier: "en_US_POSIX"), sleep: { _ in }
         )
         let contacts = await failing.newMessageContacts()
