@@ -603,6 +603,8 @@
         "Sources/MsgrAppShell/UITestLaunchMode+SplitView.swift",
         "Sources/MsgrDesign/Tokens+Sidebar.swift",
         "Sources/MsgrDesign/Tokens+SplitChats.swift",
+        "Sources/MsgrDesign/Tokens+NewMessage.swift",
+        "Sources/MsgrStorage/ConversationStore+NewMessageContacts.swift",
         "Sources/MsgrDesign/MsgrTestProbe.swift",
         "Sources/MsgrConversationFeature/ConversationModel+Draft.swift",
         "Sources/MsgrConversationFeature/ConversationChrome.swift",
@@ -619,12 +621,15 @@
         "UITests/MsgrUITests/IPadShellUITests.swift",
         "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
         "UITests/MsgrUITests/IPadKeyboardShortcutsUITests.swift",
+        "UITests/MsgrUITests/IPadNewMessageSheetUITests.swift",
         "AppTests/MsgrAppTests/Split*.swift"
       ],
       "tests": [
         "MsgrUITests/IPadShellUITests",
         "MsgrUITests/IPadChatSelectionUITests",
         "MsgrUITests/IPadKeyboardShortcutsUITests",
+        "MsgrUITests/IPadNewMessageSheetUITests",
+        "MsgrUITests/FindContactsUITests",
         "MsgrUITests/ChatListUITests",
         "MsgrUITests/ConversationUITests",
         "MsgrAppTests/AdaptiveShellTests",
@@ -694,6 +699,7 @@
     "scripts/initial-sync-red-proof.sh",
     "scripts/split-view-red-proof.sh",
     "scripts/group-inspector-red-proof.sh",
+    "scripts/new-message-sheet-red-proof.sh",
     ".gitignore",
     ".github/testflight/test_*.py"
   ],

@@ -11,7 +11,8 @@ import SwiftUI
 /// 28 pt Bricolage Grotesque bold, one line, truncating at the tail, identifier `title-chats` (the compact title's own,
 /// which the iPad UI pass already finds). Every value comes from `ChatListColumnStyle`. MSGR-32.3-IOS: the New message
 /// button's tooltip reads "New message (⌘N)", the search field ends in the artboard's ⌘F chip, and each bump of
-/// `searchFocusRequest` (the shell's ⌘F) focuses the field.
+/// `searchFocusRequest` (the shell's ⌘F) focuses the field. ⌘N itself is registered once, by the shell's
+/// `SplitChatsKeyboardShortcuts`, which sets the same New message sheet a tap opens (MSGR-32.6-IOS's form sheet).
 ///
 /// Its rows show decrypted previews, so the whole column is the sensitive `.chatList` screen, as `ChatListView` is.
 /// The compact `ChatListView` is untouched: this is the regular-width sibling over the SAME `ChatListModel`, rows and
