@@ -5,10 +5,11 @@ import MsgrDesign
 import SwiftUI
 import XCTest
 
-/// MSGR-31.16-IOS AC4 (and MSGR-31.17-IOS's Draw), the clause a UI test cannot read: the active tool is DRAWN white
-/// with dark ink and every other tool as the dark chip with white ink. The whole toolbar is hosted on the camera's dark
-/// stage at its own width (one 44 pt button per tool, 6 pt apart) and each tool sampled in its own slot — the button's
-/// fill at its left edge (clear of the glyph) and the darkest / brightest ink inside it.
+/// MSGR-31.16-IOS AC4 (and MSGR-31.17-IOS's Draw, MSGR-31.18-IOS's Add text), the clause a UI test cannot read: the
+/// active tool is DRAWN white with dark ink and every other tool as the dark chip with white ink. The whole toolbar is
+/// hosted on the camera's dark stage at its own width (one 44 pt button per tool, 6 pt apart) and each tool sampled in
+/// its own slot — the button's fill at its left edge (clear of the glyph) and the darkest / brightest ink inside it.
+/// MSGR-31.18-IOS: a clip's toolbar measures exactly one button.
 @MainActor
 final class CameraEditToolbarRenderTests: XCTestCase {
     private var base: URL?
@@ -26,11 +27,11 @@ final class CameraEditToolbarRenderTests: XCTestCase {
         }
     }
 
-    private func model() throws -> CameraSendModel {
+    private func model(kind: CameraCaptureKind = .photo) throws -> CameraSendModel {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         return try CameraSendModel(
             destination: .chatList,
-            capture: store.write(CameraEditFixture.encoded(width: 30, height: 40)),
+            capture: store.write(CameraEditFixture.encoded(width: 30, height: 40), kind: kind),
             seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult() }, hdDefault: { false }),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
@@ -44,6 +45,11 @@ final class CameraEditToolbarRenderTests: XCTestCase {
     /// The whole toolbar's width: every tool's button and the gaps between them.
     private static var toolbarWidth: CGFloat {
         slotOrigin(CameraEditTool.allCases.count - 1) + CameraSendStyle.editButtonSize
+    }
+
+    /// The toolbar's laid-out width (MSGR-31.18-IOS): what its buttons and gaps measure, not which views exist.
+    private func measuredWidth(_ model: CameraSendModel) -> CGFloat {
+        NSHostingView(rootView: CameraEditToolbar(model: model)).fittingSize.width
     }
 
     /// The toolbar drawn on the dark stage, as a bitmap of exactly its own size.
@@ -132,5 +138,36 @@ final class CameraEditToolbarRenderTests: XCTestCase {
 
         XCTAssertLessThan(inactive.fill, 0.2, "the inactive Draw is not the dark chip (\(inactive.fill))")
         XCTAssertGreaterThan(inactive.brightest, 0.7, "the inactive Draw's glyph is not white (\(inactive.brightest))")
+    }
+
+    // MARK: MSGR-31.18-IOS: Add text
+
+    func testActiveAddTextIsDrawnWhiteWithDarkInkAndInactiveAsTheDarkChip() throws {
+        let model = try model()
+        let inactive = try sample(draw(model), tool: .addText)
+        model.toggleTool(.addText)
+        let bitmap = try draw(model)
+
+        let active = try sample(bitmap, tool: .addText)
+        let other = try sample(bitmap, tool: .draw)
+
+        XCTAssertLessThan(inactive.fill, 0.2, "inactive Add text is not the dark chip (\(inactive.fill))")
+        XCTAssertGreaterThan(inactive.brightest, 0.7, "inactive Add text's glyph is not white (\(inactive.brightest))")
+        XCTAssertGreaterThan(active.fill, 0.85, "active Add text is not drawn white (\(active.fill))")
+        XCTAssertLessThan(active.darkest, 0.3, "active Add text's glyph is not dark ink (\(active.darkest))")
+        XCTAssertLessThan(other.fill, 0.2, "Draw is drawn active beside Add text (\(other.fill))")
+    }
+
+    /// A clip's toolbar lays out ONE 44 pt button (Add text); a photo's one per tool, 6 pt apart.
+    func testAClipsToolbarMeasuresOneButtonAndAPhotosEveryTool() throws {
+        let side = CameraSendStyle.editButtonSize
+
+        XCTAssertEqual(
+            try measuredWidth(model(kind: .video)),
+            side,
+            accuracy: 0.5,
+            "a clip's toolbar is not one button"
+        )
+        XCTAssertEqual(try measuredWidth(model()), Self.toolbarWidth, accuracy: 0.5)
     }
 }

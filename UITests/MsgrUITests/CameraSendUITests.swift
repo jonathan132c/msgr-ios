@@ -250,7 +250,7 @@ final class CameraSendUITests: XCTestCase {
     // MARK: MSGR-31.16-IOS: the edit toolbar's Crop and rotate
 
     /// AC4 (photo): a toggle labelled "Crop and rotate" whose pressed state flips, measured at least 44 × 44 pt, inside
-    /// the Edit toolbar in the top row's right half, left of Close (measured layout, not mere presence).
+    /// the Edit toolbar, which sits in the top row's right half, left of Close (measured layout, not mere presence).
     @MainActor
     func testCropAndRotateIsAPressedStateToggleOnTheToolbarTopRight() {
         let app = Self.review()
@@ -266,7 +266,9 @@ final class CameraSendUITests: XCTestCase {
         let close = app.buttons["camera-review-close"]
         let screen = app.windows.firstMatch.frame
         XCTAssertTrue(toolbar.frame.insetBy(dx: -0.5, dy: -0.5).contains(crop.frame), "not on the Edit toolbar")
-        XCTAssertGreaterThan(crop.frame.minX, screen.midX, "Crop and rotate is not on the right")
+        // MSGR-31.18-IOS: the chip now holds Crop and rotate, Draw and Add text (the design's order), so Crop, its
+        // first tool, may start left of the midline; the toolbar it sits in is what the artboard places on the right.
+        XCTAssertGreaterThan(toolbar.frame.midX, screen.midX, "the Edit toolbar is not on the right")
         XCTAssertLessThan(crop.frame.maxY, screen.midY, "Crop and rotate is not at the top")
         XCTAssertLessThanOrEqual(crop.frame.maxX, close.frame.minX + 0.5, "Crop and rotate is not left of Close")
         XCTAssertEqual(crop.frame.midY, close.frame.midY, accuracy: 1, "Crop and rotate is not in the top row")
@@ -282,14 +284,15 @@ final class CameraSendUITests: XCTestCase {
         XCTAssertFalse(crop.isSelected, "a second tap left Crop and rotate pressed")
     }
 
-    /// AC4 (video): a clip's review shows no Crop and rotate (nor the toolbar).
+    /// AC4 (video): a clip's review shows no Crop and rotate; its toolbar holds only Add text (MSGR-31.18-IOS).
     @MainActor
     func testCropAndRotateIsNotShownForAClip() {
         let app = Self.review(extra: ["-msgr-ui-test-camera-capture", "video"])
         XCTAssertTrue(CameraUITests.element("camera-review-video", in: app).waitForExistence(timeout: UIWait.standard))
 
         XCTAssertFalse(CameraUITests.element("camera-edit-crop-rotate", in: app).exists, "Crop and rotate on a clip")
-        XCTAssertFalse(CameraUITests.element("camera-edit-toolbar", in: app).exists)
+        XCTAssertTrue(CameraUITests.element("camera-edit-toolbar", in: app).exists, "a clip has no Add text toolbar")
+        XCTAssertTrue(CameraUITests.element("camera-edit-add-text", in: app).exists, "Add text is missing on a clip")
     }
 
     /// AC2: Square + one turn (the review then shows the 30 × 40 fixture as 30 × 30), then Retake: the camera is shown
