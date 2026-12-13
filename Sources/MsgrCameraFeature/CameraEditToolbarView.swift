@@ -4,13 +4,14 @@ import SwiftUI
 
 /// The review's edit toolbar (MSGR-31.16-IOS, design/msgr/CameraSend.dc.html: `role="toolbar" aria-label="Edit"`, top
 /// right): one 44 pt button per tool on its own dark chip, the active tool white with dark ink. Each button is a
-/// toggle whose pressed state is its selected trait. Shown for a photo only (the review leaves it out for a clip).
+/// toggle whose pressed state is its selected trait. It holds the capture's `availableTools`: Crop and rotate, Draw and
+/// Add text for a photo, only Add text for a clip (MSGR-31.18-IOS).
 struct CameraEditToolbar: View {
     @Bindable var model: CameraSendModel
 
     var body: some View {
         HStack(spacing: CameraSendStyle.editGap) {
-            ForEach(CameraEditTool.allCases, id: \.self) { tool in
+            ForEach(model.availableTools, id: \.self) { tool in
                 toolButton(tool)
             }
         }
@@ -45,6 +46,7 @@ extension CameraEditTool {
         switch self {
         case .cropRotate: "camera-edit-crop-rotate"
         case .draw: "camera-edit-draw"
+        case .addText: "camera-edit-add-text"
         }
     }
 }
@@ -109,8 +111,8 @@ struct CameraEditPanel: View {
 
 /// The captured photo with its edits drawn non-destructively over the review's display decode, through the SAME
 /// `CameraEditFlattener.render` Send flattens with: turned and cropped at rest; while Crop and rotate is active, the
-/// whole turned photo with the crop frame over it (the rest veiled), where a drag sets a free crop. The capture's bytes
-/// are never changed here.
+/// whole turned photo with the crop frame over it (the rest veiled), where a drag sets a free crop. At rest, Add text's
+/// items are drawn live over it (`CameraEditTextOverlay`, MSGR-31.18-IOS). The capture's bytes are never changed here.
 struct CameraEditedPhoto: View {
     @Bindable var model: CameraSendModel
     let image: CGImage
@@ -136,6 +138,9 @@ struct CameraEditedPhoto: View {
                 photo(shown)
                 if editing {
                     cropFrame(fitted: fitted, picture: picture)
+                } else {
+                    // MSGR-31.18-IOS: the text items over the edited picture (hidden while the crop is reframed).
+                    CameraEditTextOverlay(model: model, fitted: fitted)
                 }
                 // MSGR-31.17-IOS: the stroke under the finger, and any committed stroke whose render is still in
                 // flight, drawn live over the photo until the flattener's render shows it. MSGR-11.238-IOS: mounted

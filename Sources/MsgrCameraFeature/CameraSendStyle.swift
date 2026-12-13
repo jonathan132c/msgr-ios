@@ -163,6 +163,25 @@ public enum CameraSendStyle {
         enabled ? 1 : MsgrMetric.cameraSendDisabledRowOpacity
     }
 
+    // MARK: Add text (MSGR-31.18-IOS)
+
+    /// A text item's ink: the camera's white (the story composer's white canvas text). The CoreGraphics colour is what
+    /// the flattener and the clip burner draw with — the same token, resolved.
+    public static let textInk = MsgrColor.cameraInk
+
+    static var textInkCG: CGColor {
+        MsgrColor.cameraInk.resolve(in: EnvironmentValues()).cgColor
+    }
+
+    /// A text item's face at `size` points (Bricolage Grotesque 700, `MsgrFont.displayBold`): fixed, because its size
+    /// is the item's share of the picture (`CameraTextLayout`), never Dynamic Type.
+    static func textFont(size: CGFloat) -> Font {
+        .custom(MsgrFont.displayBold, fixedSize: size)
+    }
+
+    /// The text entry field under the top row while Add text is active: the message field's 44 pt height.
+    public static let textFieldHeight = MsgrMetric.cameraSendEditTextFieldHeight
+
     // MARK: Sheet
 
     public static let sheetHeight = MsgrMetric.cameraSendSheetHeight

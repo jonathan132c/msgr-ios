@@ -9,6 +9,10 @@ public enum CameraEditFlattenError: Error, Equatable, Sendable {
     case undecodable
     /// The flattened picture could not be drawn or written.
     case encodeFailed
+    /// MSGR-31.18-IOS: the display font did not resolve, so no text is drawn in another face.
+    case fontUnavailable
+    /// MSGR-31.18-IOS: the clip's text could not be burned into its frames.
+    case videoBurnFailed
 }
 
 /// Flattens the review's `CameraEditList` into the capture's pixels (MSGR-31.16-IOS), ONLY when Send is tapped and off
@@ -22,8 +26,11 @@ public enum CameraEditFlattenError: Error, Equatable, Sendable {
 ///   pixels.
 /// - The result is a JPEG written with no properties dictionary (only the lossy-compression quality), so nothing of
 ///   the capture's metadata is copied; the send pipeline's metadata stripper still runs on it.
+/// - MSGR-31.18-IOS: after the crop, the list's text items are drawn over the picture in the display font
+///   (`CameraTextRenderer`), at their share of the edited picture — so where they land does not depend on resolution.
 /// - An unedited list returns the capture's bytes unchanged.
-/// - ImageIO and CoreGraphics only: no UIKit, so it builds and is tested on macOS. Nothing here logs or writes a file.
+/// - ImageIO, CoreGraphics and CoreText only: no UIKit, so it builds and is tested on macOS. Nothing here logs or
+///   writes a file.
 public enum CameraEditFlattener {
     /// The JPEG quality of the flattened picture: the send pipeline re-encodes it once more at its own quality, so this
     /// keeps the extra generation close to lossless.
@@ -36,15 +43,39 @@ public enum CameraEditFlattener {
         return try encode(render(image, edits: edits))
     }
 
-    /// `image` turned, drawn on (MSGR-31.17-IOS's strokes, `drawStrokes`) and cropped as `edits` says. The review's
-    /// preview draws its display-sized decode through this same function, so what is shown is what is sent.
+    /// `image` turned, drawn on (MSGR-31.17-IOS's strokes, `drawStrokes`), cropped and captioned (MSGR-31.18-IOS's text
+    /// items) as `edits` says. The review's preview draws its display-sized decode through this same function (it
+    /// draws the text items live over the result), so what is shown is what is sent.
     static func render(_ image: CGImage, edits: CameraEditList) throws(CameraEditFlattenError) -> CGImage {
         let size = CGSize(width: image.width, height: image.height)
         let rotated = try drawStrokes(on: rotate(image, quarterTurns: edits.quarterTurns), strokes: edits.strokes)
         let crop = edits.resolvedCropRect(for: size)
-        guard crop != CGRect(x: 0, y: 0, width: rotated.width, height: rotated.height) else { return rotated }
-        guard let cropped = rotated.cropping(to: crop) else { throw .encodeFailed }
-        return cropped
+        var framed = rotated
+        if crop != CGRect(x: 0, y: 0, width: rotated.width, height: rotated.height) {
+            guard let cropped = rotated.cropping(to: crop) else { throw .encodeFailed }
+            framed = cropped
+        }
+        guard !edits.texts.isEmpty else { return framed }
+        return try caption(framed, texts: edits.texts)
+    }
+
+    /// The text pass (MSGR-31.18-IOS): `image` redrawn into a new bitmap with `texts` over it.
+    private static func caption(_ image: CGImage, texts: [CameraTextItem]) throws(CameraEditFlattenError) -> CGImage {
+        let size = CGSize(width: image.width, height: image.height)
+        guard let context = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: colorSpace(of: image), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { throw .encodeFailed }
+        context.draw(image, in: CGRect(origin: .zero, size: size))
+        try CameraTextRenderer.draw(texts, in: context, pictureSize: size, ink: CameraSendStyle.textInkCG)
+        guard let captioned = context.makeImage() else { throw .encodeFailed }
+        return captioned
+    }
+
+    /// `image`'s RGB colour space, or sRGB for any other.
+    private static func colorSpace(of image: CGImage) -> CGColorSpace {
+        image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
+            ?? CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
     }
 
     /// Decodes the capture at its full resolution with its EXIF orientation applied.
@@ -73,11 +104,9 @@ public enum CameraEditFlattener {
         let width = CGFloat(image.width)
         let height = CGFloat(image.height)
         let odd = !quarterTurns.isMultiple(of: 2)
-        let colorSpace = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
-            ?? CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
         guard let context = CGContext(
             data: nil, width: odd ? image.height : image.width, height: odd ? image.width : image.height,
-            bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
+            bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace(of: image),
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         ) else { throw .encodeFailed }
         // CoreGraphics' y axis points up, so a clockwise turn is a negative angle; each translation moves the turned

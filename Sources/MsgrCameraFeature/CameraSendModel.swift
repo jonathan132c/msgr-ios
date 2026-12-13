@@ -47,7 +47,7 @@ public final class CameraSendModel {
     public private(set) var isSending = false
     /// MSGR-31.16-IOS: the non-destructive edits over the photo (CameraSendModel+Edit.swift), flattened only on Send.
     public internal(set) var editList = CameraEditList()
-    /// The edit toolbar's active tool, if any (photo captures only).
+    /// The edit toolbar's active tool, if any (a clip offers only Add text).
     public internal(set) var activeTool: CameraEditTool?
     /// MSGR-31.17-IOS: Draw's pen (CameraSendModel+Draw.swift), medium white on open.
     public internal(set) var penWidth: CameraPenWidth = .medium
@@ -55,6 +55,8 @@ public final class CameraSendModel {
     /// The stroke under the finger, in unit coordinates of the rotated picture; only `endStroke` adds it to the edit
     /// list, so an unfinished stroke is never sent.
     public internal(set) var pendingStroke: [CGPoint] = []
+    /// MSGR-31.18-IOS: Add text's draft (CameraSendModel+Text.swift), placed as a text item by Done.
+    public var textDraft = ""
 
     @ObservationIgnored private let seams: CameraSendSeams
     @ObservationIgnored private let store: CameraCaptureStore
@@ -210,6 +212,9 @@ public final class CameraSendModel {
     /// (`CameraCaptureStore.beginSending`), so no camera session's close sweep deletes it while the send reads it.
     /// MSGR-31.16-IOS: the edit list is flattened into the photo inside the send, off the main actor, before the
     /// request reaches the seam; a photo that cannot be flattened sends nothing and keeps the capture's file.
+    /// MSGR-31.18-IOS: a clip's text items are burned into a NEW protected clip the same way (`preparedRequest`); the
+    /// seam gets that clip, which is deleted once the send returned — sent, failed or story failed — while the
+    /// capture's own file follows the rules above. A clip that cannot be burned sends nothing and keeps its file.
     public func send() {
         guard canSend, let capture else { return }
         isSending = true
@@ -230,15 +235,24 @@ public final class CameraSendModel {
         // While the send reads the capture (a clip is sent from its file), no camera session's close deletes it.
         store.beginSending(capture)
         sendTask = Task.detached {
-            let result: CameraSendResult
+            let prepared: (request: CameraSendRequest, burned: CameraCapture?)
             do {
-                result = try await seams.send(Self.flattenedRequest(request, edits: edits))
+                prepared = try await Self.preparedRequest(request, edits: edits, store: store)
             } catch {
                 store.endSending(capture)
                 await report?(.failed)
                 return
             }
+            let result = try? await seams.send(prepared.request)
+            if let burned = prepared.burned {
+                store.endSending(burned)
+                store.discard(burned)
+            }
             store.endSending(capture)
+            guard let result else {
+                await report?(.failed)
+                return
+            }
             if !result.storyFailed {
                 store.discard(capture)
             }
