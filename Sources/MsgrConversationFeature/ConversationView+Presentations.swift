@@ -6,7 +6,7 @@ extension ConversationView {
     /// Swiping away cancels a pick or dismisses an in-flight send's preview.
     var previewingAttachment: Binding<Bool> {
         Binding(
-            get: { model.attachmentPreviewDraft != nil },
+            get: { model.attachmentPreviewDraft != nil && !model.isContentLocked },
             set: { presented in
                 if !presented, model.attachmentPreviewDraft != nil {
                     model.cancelAttachment()
@@ -18,7 +18,7 @@ extension ConversationView {
     /// The view-once viewer is up while a photo is shown; however it is dismissed, the photo is consumed.
     var viewingOnce: Binding<Bool> {
         Binding(
-            get: { model.viewOnce != nil },
+            get: { model.viewOnce != nil && !model.isContentLocked },
             set: { presented in
                 if !presented {
                     model.closeViewOnce()
@@ -39,7 +39,7 @@ extension ConversationView {
     /// MSGR-5.9-IOS: the image viewer is up while a photo is presented; however it is dismissed, its bytes are
     /// dropped. A cover leaves the message list in place, so closing it returns to the same position.
     var viewingImage: Binding<Bool> {
-        Binding(get: { model.imageViewer != nil }, set: {
+        Binding(get: { model.imageViewer != nil && !model.isContentLocked }, set: {
             if !$0 {
                 model.closeImageViewer()
             }

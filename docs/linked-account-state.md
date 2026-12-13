@@ -35,6 +35,7 @@ equals its own (checked before decrypting a PreKeySignalMessage, against the ses
 | Edits | `sentSync` + nested `edit` | this account's own text at `targetTimestamp`, within 24 h of it |
 | Pins | `sentSync` + nested `pin` | pin / unpin (at most 3 per chat) |
 | Disappearing timers | `sentSync` + nested `timerUpdate` | the chat's timer; `expireTimerSeconds: 0` is an explicit STOP |
+| Screenshot requirement (MSGR-33.10-IOS) | `sentSync` + nested `screenshotPolicy` | this account's own requirement of `destinationAci`'s chat (newest `timestamp` wins; only that direction — the peer's requirement is untouched); no row, no unread, no notification |
 | Delivered / read state | `readSync` (`type`: `delivery` \| `read`) | incoming rows of `targetAuthorAci` at `timestamps` move forward; a read starts the countdown and recounts unread |
 | Account-scoped message deletion | `deleteSync` | the message (`targetAuthorAci`, `targetTimestamp`) and its reactions / edits / pin / files |
 | Blocks | `blockSync` | the peer's block flag (sent only after the server's 2xx) |

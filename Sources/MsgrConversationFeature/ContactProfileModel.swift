@@ -33,6 +33,10 @@ public final class ContactProfileModel {
     /// MSGR-11.141-IOS: a nickname save / removal is in flight; Save and Remove are refused (and drawn disabled) until
     /// it lands, so a pending write is never fired twice. Cleared when the write returns or throws.
     public internal(set) var isWritingNickname = false
+    /// MSGR-33.10-IOS: the Require screenshot blocking value an in-flight change asked for (nil = the stored one).
+    public internal(set) var screenshotOverride: Bool?
+    /// MSGR-33.10-IOS: the last requirement change threw; cleared by the next one.
+    public internal(set) var screenshotFailed = false
 
     public init(conversation: ConversationModel) {
         self.conversation = conversation

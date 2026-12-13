@@ -12,11 +12,12 @@ extension MessageStore {
         db: Database
     ) throws -> IncomingApplyOutcome {
         switch content {
-        case let .text(timestamp, body, quote, profileKey, timer, preview, story):
+        case let .text(timestamp, body, quote, profileKey, timer, preview, story, blocks):
             try applyText(
                 IncomingText(
                     timestamp: timestamp, body: body, quote: quote,
-                    profileKey: profileKey, expireTimerSeconds: timer, linkPreview: preview, story: story
+                    profileKey: profileKey, expireTimerSeconds: timer, linkPreview: preview, story: story,
+                    blockScreenshotters: blocks
                 ),
                 from: source,
                 db: db
@@ -93,6 +94,9 @@ extension MessageStore {
         // a reply to this account's story names (which one, and what of it shows).
         try text.linkPreview.map { try insertLinkPreview(db, messageID: id, $0) }
         try text.story.map { try setStory(db, messageID: id, $0) }
+        if text.blockScreenshotters { // MSGR-33.10-IOS: a text WITHOUT the field never clears a stored requirement.
+            try raisePeerScreenshotRequirement(db, conversationID: conversationID, timestamp: text.timestamp)
+        }
         try db.execute(
             sql: "UPDATE conversations SET unread_count = unread_count + 1 WHERE id = ?",
             arguments: [conversationID]
@@ -350,7 +354,9 @@ extension MessageStore {
             username: nonBlank(conversation["peer_username"]),
             nickname: nonBlank(conversation["peer_nickname"]),
             contactName: nonBlank(conversation["peer_contact_name"]),
-            chatBackground: photo
+            chatBackground: photo,
+            ownScreenshotRequirement: conversation["own_screenshot_requirement"] as Bool? ?? false,
+            screenshotRequirementApplies: conversation["screenshot_requirement_applies"] as Bool? ?? false
         )
     }
 
@@ -361,6 +367,8 @@ extension MessageStore {
             db,
             sql: """
             SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked, c.muted,
+                c.own_screenshot_requirement,
+                \(screenshotRequirementAppliesSQL) AS screenshot_requirement_applies,
                 (SELECT r.chat_background_revision FROM conversations r INDEXED BY chat_background_revisions
                     WHERE r.id = c.id AND r.chat_background_revision IS NOT NULL) AS chat_background_revision,
                 \(verifiedSQL) AS is_verified,

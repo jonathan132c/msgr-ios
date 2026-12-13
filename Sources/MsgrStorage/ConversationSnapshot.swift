@@ -116,7 +116,9 @@ public enum IncomingContent: Equatable, Sendable {
     /// MSGR-2.9-IOS the sender's 32-byte profile key when the document shared one (learned in the same transaction),
     /// and the sender's disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device
     /// reads it. MSGR-5.13-IOS: `linkPreview` is its card, already checked against the body by the caller and written
-    /// in the same transaction (a thumbnail `pending` like an attachment's file).
+    /// in the same transaction (a thumbnail `pending` like an attachment's file). MSGR-33.10-IOS: `blockScreenshotters`
+    /// true re-learns the peer's screenshot requirement in that transaction (MessageStore+ScreenshotPolicy.swift); a
+    /// text without it never clears one.
     case text(
         timestamp: Int64,
         body: String,
@@ -124,7 +126,8 @@ public enum IncomingContent: Equatable, Sendable {
         profileKey: Data? = nil,
         expireTimerSeconds: Int? = nil,
         linkPreview: NewLinkPreview? = nil,
-        story: InteractionTarget? = nil
+        story: InteractionTarget? = nil,
+        blockScreenshotters: Bool = false
     )
     /// An attachment message (MSGR-5.5-IOS): its content timestamp, its optional caption and its files, each still
     /// `pending` with the transport key and digest from the envelope (the download happens later, outside the apply),
@@ -345,6 +348,10 @@ public struct ConversationSnapshot: Equatable, Sendable {
     /// The photo the user chose as this conversation's background (MSGR-29.2-IOS, `conversations.chat_background`,
     /// v26), already metadata-stripped; nil for the default background.
     public let chatBackground: Data?
+    /// MSGR-33.10-IOS: this account's own screenshot requirement of the peer (the contact profile's switch).
+    public let ownScreenshotRequirement: Bool
+    /// MSGR-33.10-IOS: the OTHER side's requirement (the peer's, or the group's flag).
+    public let screenshotRequirementApplies: Bool
 
     public init(
         id: String,
@@ -364,8 +371,12 @@ public struct ConversationSnapshot: Equatable, Sendable {
         username: String? = nil,
         nickname: String? = nil,
         contactName: String? = nil,
-        chatBackground: Data? = nil
+        chatBackground: Data? = nil,
+        ownScreenshotRequirement: Bool = false,
+        screenshotRequirementApplies: Bool = false
     ) {
+        self.ownScreenshotRequirement = ownScreenshotRequirement
+        self.screenshotRequirementApplies = screenshotRequirementApplies
         self.chatBackground = chatBackground
         self.nickname = nickname
         self.contactName = contactName

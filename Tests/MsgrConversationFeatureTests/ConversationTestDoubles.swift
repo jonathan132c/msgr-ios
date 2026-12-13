@@ -31,6 +31,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
     /// MSGR-29.2-IOS: arms the next `setChatBackground` (RecordingMessaging+ChatBackground) to throw.
     let chatBackgroundFailure = OneShotFailure()
     let chatBackgroundWriteGate = ChatBackgroundWriteGate()
+    let screenshotRequirement = ScreenshotRequirementHooks() // MSGR-33.10-IOS (+ScreenshotRequirement)
 
     /// MSGR-18.5-IOS: makes the next `setNickname` record its call, then throw.
     private var failNextNickname = false
@@ -39,8 +40,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         lock.withLock { failNextNickname = true }
     }
 
-    /// MSGR-11.141-IOS: makes the next `setNickname` record its call, then stay in flight until
-    /// `releaseSetNickname()` — the in-flight boundary a test holds open, never a sleep.
+    /// MSGR-11.141-IOS: holds the next `setNickname` in flight until `releaseSetNickname()` (never a sleep).
     private var holdNextNickname = false
     private var heldNickname: CheckedContinuation<Void, Never>?
     private var nicknameReleasedEarly = false
