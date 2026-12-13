@@ -16,6 +16,9 @@ extension GroupInfoPresenter {
     static let muteTile = "Mute"
     static let mutedTile = "Muted"
     static let muteFailedText = "Could not save. Try again."
+    /// The inspector's body while the group is being read, and the button that reads it again after a failure.
+    static let inspectorLoadingText = "Loading group…"
+    static let retry = "Try again"
     /// The group link row's title (the artboard's "Group link"; Group info's own is "Invite link").
     static let groupLinkTitle = "Group link"
 

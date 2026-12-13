@@ -15,6 +15,13 @@ final class ConversationWarnFillAuditTests: XCTestCase {
         XCTAssertEqual(ContactProfileStyle.blockForeground, MsgrColor.warn)
     }
 
+    /// MSGR-11.258-IOS: the iPad inspector's Leave group is the same soft destructive button as the pushed screen's.
+    func testTheInspectorsLeaveGroupMatchesThePushedScreen() {
+        XCTAssertEqual(ConversationInspectorStyle.leaveFill, GroupInfoStyle.leaveFill)
+        XCTAssertEqual(ConversationInspectorStyle.leaveFill, MsgrColor.warnSoft)
+        XCTAssertEqual(ConversationInspectorStyle.leaveInk, GroupInfoStyle.leaveForeground)
+    }
+
     func testIndicatorsAndDestructiveTextStayTheFlatWarn() {
         let flat: [(String, Color)] = [
             ("recording indicator", ConversationStyle.recordingIndicator),

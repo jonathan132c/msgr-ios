@@ -14,9 +14,10 @@ private final class MuteBox {
     var muted = false
 }
 
-/// Re-checks a condition on every `MsgrTestProbe` change until it holds (a wait on the effect's own signal).
+/// Re-checks a condition on every `MsgrTestProbe` change until it holds (a wait on the effect's own signal). Shared
+/// with `GroupInspectorLoadStateTests` and `GroupMemberAvatarRenderTests`.
 @MainActor
-private final class ProbeWaiter {
+final class ProbeWaiter {
     private let condition: @MainActor () -> Bool
     private let expectation: XCTestExpectation
     private var done = false

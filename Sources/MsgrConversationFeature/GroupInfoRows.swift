@@ -76,23 +76,38 @@ struct GroupValueRow: View {
     }
 }
 
-/// A member's 40 pt initials tile ("You" on lime-on-moss for this account).
+/// A member's initials tile ("You" for this account), hidden from VoiceOver (the row reads it). The ONE tile both
+/// surfaces draw (MSGR-11.258-IOS): the pushed screen's 40 pt and the iPad inspector's 36 pt differ only in the size,
+/// radius and font their style passes — none has a default, so a caller cannot fall back to the other's.
 struct GroupMemberAvatar: View {
     let member: GroupInfoMember
+    let size: CGFloat
+    let cornerRadius: CGFloat
+    let initialsFont: Font
 
     var body: some View {
         let tint = GroupInfoStyle.tint(index: GroupInfoPresenter.tintIndex(member))
         Text(GroupInfoPresenter.avatarText(member))
-            .font(GroupInfoStyle.memberAvatarFont)
+            .font(initialsFont)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .foregroundStyle(tint.foreground)
-            .frame(width: GroupInfoStyle.memberAvatarSize, height: GroupInfoStyle.memberAvatarSize)
-            .background(
-                tint.background,
-                in: RoundedRectangle(cornerRadius: GroupInfoStyle.memberAvatarCornerRadius, style: .continuous)
-            )
+            .frame(width: size, height: size)
+            .background(tint.background, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .accessibilityHidden(true)
+    }
+}
+
+extension GroupMemberAvatar {
+    /// The pushed Group info screen's 40 pt tile (Members and Requests rows), measured by the DEBUG probe.
+    static func pushed(_ member: GroupInfoMember) -> some View {
+        GroupMemberAvatar(
+            member: member,
+            size: GroupInfoStyle.memberAvatarSize,
+            cornerRadius: GroupInfoStyle.memberAvatarCornerRadius,
+            initialsFont: GroupInfoStyle.memberAvatarFont
+        )
+        .msgrTestFrame("group-member-avatar-\(member.id)")
     }
 }
 
@@ -123,7 +138,7 @@ struct GroupMembersSection: View {
             }
             ForEach(members) { member in
                 HStack(spacing: GroupInfoStyle.rowGap) {
-                    GroupMemberAvatar(member: member)
+                    GroupMemberAvatar.pushed(member)
                     VStack(alignment: .leading, spacing: GroupInfoStyle.memberLineGap) {
                         Text(member.name)
                             .font(GroupInfoStyle.strongFont)
@@ -170,7 +185,7 @@ struct GroupRequestsSection: View {
             GroupSectionHeader(title: GroupInfoPresenter.requestsTitle, identifier: "group-requests-title")
             ForEach(requests) { member in
                 HStack(spacing: GroupInfoStyle.rowGap) {
-                    GroupMemberAvatar(member: member)
+                    GroupMemberAvatar.pushed(member)
                     Text(member.name)
                         .font(GroupInfoStyle.strongFont)
                         .foregroundStyle(GroupInfoStyle.memberName)

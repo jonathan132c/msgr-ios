@@ -8,7 +8,8 @@ import SwiftUI
 /// The artboard's `aside`: 360 pt wide on `--surface-2` with a 1 pt `--raised` leading border; a 56 pt header (title
 /// 17 pt / 600, a 44 pt Close button); a pane with a hero (80 pt tile, 24 pt name, 13 pt caption), a four-tile action
 /// grid (64 pt tiles of radius 16 on the neutral fade), cards of 52 pt rows on `--surface` (radius 18), a members card
-/// of 56 pt rows and the 48 pt Leave group button on `--warn-tint`.
+/// of 56 pt rows and the 48 pt Leave group button. The artboard fills that button with `--warn-tint`; MSGR-11.258-IOS
+/// supersedes it with `warnSoft`, the repo's soft destructive button (MSGR-27.8-IOS, as `GroupInfoStyle.leaveFill`).
 enum ConversationInspectorStyle {
     // MARK: Panel
 
@@ -111,9 +112,8 @@ enum ConversationInspectorStyle {
     static let seeAllMinHeight = MsgrMetric.minHitTarget
     static let memberRowHeight = MsgrMetric.inspectorMemberRowHeight
     static let memberAvatarSize = MsgrMetric.inspectorMemberAvatarSize
-    static let memberAvatarShape = RoundedRectangle(
-        cornerRadius: MsgrMetric.inspectorMemberAvatarRadius, style: .continuous
-    )
+    static let memberAvatarRadius = MsgrMetric.inspectorMemberAvatarRadius
+    static let memberAvatarShape = RoundedRectangle(cornerRadius: memberAvatarRadius, style: .continuous)
     static var memberInitialsFont: Font {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.inspectorMemberInitialsSize)
     }
@@ -128,7 +128,16 @@ enum ConversationInspectorStyle {
 
     static let leaveHeight = MsgrMetric.inspectorLeaveHeight
     static let leaveShape = RoundedRectangle(cornerRadius: MsgrMetric.inspectorLeaveRadius, style: .continuous)
-    static let leaveFill = MsgrColor.warnTint
+    /// `warnSoft`, like the pushed screen's `GroupInfoStyle.leaveFill` (MSGR-27.8-IOS: a soft destructive button).
+    static let leaveFill = MsgrColor.warnSoft
     static let leaveInk = MsgrColor.warn
     static let failureInk = MsgrColor.warn
+
+    // MARK: Load failure
+
+    /// The Try again button under the load-failure line (MSGR-11.258-IOS): a 44 pt neutral button, no new colour.
+    static let retryMinHeight = MsgrMetric.minHitTarget
+    static let retryFill = MsgrNeutralFill(disabled: MsgrColor.surface)
+    static let retryShape = cardShape
+    static let retryInk = ink
 }
