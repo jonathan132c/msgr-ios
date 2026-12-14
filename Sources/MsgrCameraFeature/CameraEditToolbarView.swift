@@ -152,6 +152,7 @@ struct CameraEditedPhoto: View {
                 // the edit list (and blurred in the render) when the tool is put away.
                 if blurring {
                     CameraBlurOverlay(model: model, fitted: fitted, pixelSize: pixelSize)
+                    CameraBlurStatus(state: model.faceDetection, fitted: fitted)
                 }
                 // MSGR-31.17-IOS: the stroke under the finger, and any committed stroke whose render is still in
                 // flight, drawn live over the photo until the flattener's render shows it. MSGR-11.238-IOS: mounted

@@ -136,6 +136,32 @@ final class CameraEditFlattenerBlurTests: XCTestCase {
         XCTAssertEqual(outsideChanged, 0, "pixels outside every blur area changed")
     }
 
+    func testTheBlurFillsTheOutlinedEllipseNotTheRectanglesCorners() throws {
+        // The overlay outlines an ellipse inscribed in the area's rectangle: the blur must match it, so the
+        // rectangle's corners (outside the ellipse) stay exact while its centre is blurred.
+        let image = try stripedImage(in: nil)
+        let edits = CameraEditList(blurs: [blurs[0]])
+        let rect = try XCTUnwrap(edits.resolvedBlurPixelRects(for: CGSize(width: width, height: height)).first)
+
+        let blurred = try pixels(CameraEditFlattener.render(image, edits: edits))
+        let original = try pixels(CameraEditFlattener.redraw(image))
+
+        let corners = [
+            CGRect(x: rect.minX, y: rect.minY, width: 6, height: 6),
+            CGRect(x: rect.maxX - 6, y: rect.minY, width: 6, height: 6),
+            CGRect(x: rect.minX, y: rect.maxY - 6, width: 6, height: 6),
+            CGRect(x: rect.maxX - 6, y: rect.maxY - 6, width: 6, height: 6),
+        ]
+        for corner in corners {
+            XCTAssertEqual(
+                difference(original, blurred, width: width, in: corner).changed, 0,
+                "a corner of the area's rectangle, outside the outlined ellipse, was blurred"
+            )
+        }
+        let centre = CGRect(x: rect.midX - 10, y: rect.midY - 10, width: 20, height: 20)
+        XCTAssertGreaterThanOrEqual(difference(original, blurred, width: width, in: centre).mean, 6)
+    }
+
     func testTheBlurIsStrongNotAFewPixelsOfSoftening() throws {
         // A hard edge down the middle (white left, black right) inside a 160 × 90 area: a Gaussian whose sigma is a
         // quarter of the shorter side is still far from white / black 10 px from the edge; a 4 px one is not.

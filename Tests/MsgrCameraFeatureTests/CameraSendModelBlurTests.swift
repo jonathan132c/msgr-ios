@@ -316,5 +316,7 @@ final class CameraSendModelBlurTests: XCTestCase {
         XCTAssertEqual(CameraSendStyle.blurOutline, MsgrColor.cameraBlurOutline)
         XCTAssertEqual(CameraSendStyle.blurItemMinTarget, 44)
         XCTAssertEqual(CameraSendStyle.blurOutlineDash.count, 2)
+        XCTAssertEqual(CameraSendStyle.blurStatusFill, MsgrColor.cameraChip)
+        XCTAssertEqual(CameraSendStyle.blurStatusInk, MsgrColor.cameraInk)
     }
 }

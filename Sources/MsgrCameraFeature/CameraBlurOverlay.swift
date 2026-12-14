@@ -4,7 +4,8 @@ import SwiftUI
 /// Blur faces' areas drawn over the review's picture while the tool is active (MSGR-31.8-IOS, design/msgr/
 /// CameraSend.dc.html: a circle with `outline: 1.5px dashed rgba(255,255,255,.7); outline-offset: 4px`): one dashed
 /// ellipse per area, outset by the artboard's 4 pt, over the area's rectangle in `fitted`, the picture as the preview
-/// draws it. The blur itself is the preview's render (the flattener's pass), not drawn here.
+/// draws it. The blur itself is the preview's render (the flattener's pass, clipped to the same ellipse inside the
+/// area's rectangle), not drawn here.
 ///
 /// Each area is a button: a tap, or VoiceOver's default action, removes it (`camera-edit-blur-item-<index>`, at least
 /// 44 pt on each axis). The layer (`camera-edit-blur-area`) reads how many areas there are and offers "Add blur area",
@@ -61,5 +62,33 @@ struct CameraBlurOverlay: View {
             .accessibilityIdentifier("camera-edit-blur-item-\(index)")
             // Placed last, so the item's frame (and its accessibility frame) is its own, not the picture's.
             .position(x: outline.midX, y: outline.midY)
+    }
+}
+
+/// Where Blur faces' detection stands, at the top of the picture while the tool is active (`camera-edit-blur-status`,
+/// `CameraSendPresenter.faceDetectionStatus`): "Finding faces…" while it runs (Send is disabled meanwhile), and a
+/// photo with no face or a failed detection each say so — otherwise all three would look the same, no outline at all.
+/// Nothing is drawn once faces were found. It never takes a touch, so a drag across it still adds an area.
+struct CameraBlurStatus: View {
+    let state: CameraFaceDetectionState
+    /// Where the edited picture is drawn, in this view's coordinates.
+    let fitted: CGRect
+
+    var body: some View {
+        if let status = CameraSendPresenter.faceDetectionStatus(state) {
+            Text(status)
+                .font(CameraSendStyle.editPillFont)
+                .foregroundStyle(CameraSendStyle.blurStatusInk)
+                .padding(.horizontal, CameraSendStyle.editPillPadding)
+                .frame(minHeight: CameraSendStyle.editPillHeight)
+                .background(CameraSendStyle.blurStatusFill, in: Capsule())
+                .frame(width: fitted.width)
+                .padding(.top, CameraSendStyle.editPanelTop)
+                .offset(x: fitted.minX, y: fitted.minY)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .allowsHitTesting(false)
+                .accessibilityAddTraits(.updatesFrequently)
+                .accessibilityIdentifier("camera-edit-blur-status")
+        }
     }
 }

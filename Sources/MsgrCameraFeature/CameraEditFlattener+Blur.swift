@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreImage
+import Metal
 
 /// MSGR-31.8-IOS: Blur faces' pass of THE flattener, run between the turn and the strokes (`render`), so a blur area's
 /// unit rectangle on the rotated picture lands where the review showed it, ink and text stay sharp over it, and a crop
@@ -17,16 +18,22 @@ extension CameraEditFlattener {
         return redrawn
     }
 
+    /// The ONE CoreImage context every blur pass shares (a context is expensive to make; Apple recommends reusing one,
+    /// and it is thread-safe). On the GPU where there is one; the software renderer only where there is none (a VM).
+    private static let blurContext = CIContext(
+        options: [.useSoftwareRenderer: MTLCreateSystemDefaultDevice() == nil]
+    )
+
     /// `image` (the rotated picture) with every area of `areas` blurred strongly; `image` itself, untouched, when there
-    /// is none, so a blur-less list renders exactly as before Blur faces existed. Only the pixels inside an area's
-    /// integral rectangle change: each is the Gaussian blur of that rectangle's own pixels (edge-extended, so nothing
-    /// from outside bleeds in), drawn back clipped to the rectangle.
+    /// is none, so a blur-less list renders exactly as before Blur faces existed. Only the pixels inside the ellipse
+    /// inscribed in an area's integral rectangle change — the shape `CameraBlurOverlay` outlines: each is the Gaussian
+    /// blur of that rectangle's own pixels (edge-extended, so nothing from outside bleeds in), drawn back clipped to
+    /// the ellipse.
     static func blurFaces(on image: CGImage, areas: [CameraBlurArea]) throws(CameraEditFlattenError) -> CGImage {
         guard !areas.isEmpty else { return image }
         let (context, space) = try standardContext(for: image)
         guard let base = context.makeImage() else { throw .encodeFailed }
-        // Software rendering: deterministic, and available in a VM without a GPU.
-        let ci = CIContext(options: [.useSoftwareRenderer: true])
+        let ci = blurContext
         let height = image.height
         for area in areas {
             let rect = area.pixelRect(width: image.width, height: height)
@@ -42,7 +49,8 @@ extension CameraEditFlattener {
                 throw .encodeFailed
             }
             context.saveGState()
-            context.clip(to: flipped)
+            context.addEllipse(in: flipped)
+            context.clip()
             context.draw(patch, in: flipped)
             context.restoreGState()
         }

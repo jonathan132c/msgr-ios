@@ -193,6 +193,10 @@ public enum CameraSendStyle {
     /// An area's smallest touch target on each axis: the area itself can be far smaller (a thumbnail face), so its
     /// frame is raised to the 44 pt minimum.
     public static let blurItemMinTarget = MsgrMetric.minHitTarget
+    /// The detection status line over the photo (`camera-edit-blur-status`): the edit pill's type and padding on the
+    /// camera's dark chip with its white ink, like the tools beside it.
+    public static let blurStatusFill = MsgrColor.cameraChip
+    public static let blurStatusInk = MsgrColor.cameraInk
 
     // MARK: Sheet
 
