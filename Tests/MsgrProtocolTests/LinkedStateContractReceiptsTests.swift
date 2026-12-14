@@ -67,7 +67,7 @@ final class LinkedStateContractReceiptsTests: XCTestCase {
         XCTAssertEqual(
             text.components(separatedBy: "\n- name: \(Self.name)\n").count - 1, 1, "exactly one initial-state entry"
         )
-        XCTAssertEqual(text.components(separatedBy: "\n- name: ").count - 1, 2, "exactly two dependsOn entries")
+        XCTAssertEqual(text.components(separatedBy: "\n- name: ").count - 1, 3, "exactly three dependsOn entries")
         let assigned = try XCTUnwrap(Self.receipts()["assignedContracts"] as? [[String: String]])
         XCTAssertEqual(
             assigned.map { "\($0["name"] ?? ""):\($0["producer"] ?? "")->\($0["consumer"] ?? "")" },

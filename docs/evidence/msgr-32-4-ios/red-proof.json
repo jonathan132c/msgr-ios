@@ -1,0 +1,165 @@
+{
+  "ticket": "MSGR-32.4-IOS",
+  "generatedBy": "scripts/account-state-red-proof.sh",
+  "generator": {
+    "sha256": "9732a21aa5233c7185f7e09aebf7c57e4e4028002a25f1deb93e590df129f4d0"
+  },
+  "sources": [
+    {
+      "file": "Sources/MsgrAppShell/AccountStateChannel.swift",
+      "sha256": "966a9eebcc140db3a6b72a97696c8c7bdbc053ba8554498bc12e945bfa217e18"
+    },
+    {
+      "file": "Sources/MsgrAppShell/AppEnvironment+Delivery.swift",
+      "sha256": "d1e691ae27416915154348732ac9a71bfd15746cece5fd8384f391c9cd09d4ae"
+    },
+    {
+      "file": "Sources/MsgrProtocol/AccountStatePublisher.swift",
+      "sha256": "1e94a562bd2d244297ff81a1c93ad69ab27d34542de94350eb5872d0315cf71b"
+    },
+    {
+      "file": "Sources/MsgrProtocol/ContentDocument+AccountState.swift",
+      "sha256": "42737166447167a3dc0596dd63f1ea2c6ae777611c3319c51c9e0487b452b76c"
+    },
+    {
+      "file": "Sources/MsgrProtocol/MessageSender+LinkedSync.swift",
+      "sha256": "4e170b3a1cdc79dab9ebd6bccfef06394d61a7bdebf3eb1129f29c277edcbcc1"
+    },
+    {
+      "file": "Sources/MsgrProtocol/MessageSender+Sync.swift",
+      "sha256": "7e8a674650138c1a91042b9abf2941059e9e017daa35b21872285e148979d375"
+    }
+  ],
+  "mutations": [
+    {
+      "mutation": "M1 a linked device has no other device again (the literal pre-fix code)",
+      "file": "Sources/MsgrProtocol/MessageSender+Sync.swift",
+      "suites": [
+        "MsgrProtocolTests.LinkedSyncTargetsTests",
+        "MsgrProtocolTests.LinkedAccountStateProducerTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testADeviceUnderAForeignIdentityKeyIsRefusedWithoutASession",
+        "testALinkedDeviceTargetsThePrimaryWithoutListingDevices",
+        "testAMissingDeviceIsLearnedFromTheOne409AndRemembered",
+        "testAQueuedFolderIsKeptWhileThePhoneIsUnreachableAndSentOnTheNextRun",
+        "testASecondRefusalFailsTheSendAfterTheOneRetry",
+        "testAStaleSessionIsArchivedAndTheTargetsKeptForTheRetry",
+        "testAnExtraDeviceIsDroppedFromTheTargets",
+        "testEveryCategoryMadeOnTheIPadReachesThePhoneAsOneSyncBatchAndConverges"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M2 a linked device no longer learns the missing devices from the relay's 409",
+      "file": "Sources/MsgrProtocol/MessageSender+LinkedSync.swift",
+      "suites": [
+        "MsgrProtocolTests.LinkedSyncTargetsTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testADeviceUnderAForeignIdentityKeyIsRefusedWithoutASession",
+        "testAMissingDeviceIsLearnedFromTheOne409AndRemembered",
+        "testAnExtraDeviceIsDroppedFromTheTargets"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M3 the start gate is removed: a linked publisher starts at once",
+      "file": "Sources/MsgrAppShell/AccountStateChannel.swift",
+      "suites": [
+        "MsgrAppShellTests.AccountStateChannelTests",
+        "MsgrAppShellTests.LinkedAccountStateWiringTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testALinkedDeviceWithoutTheMarkerDoesNotStartOnReceivingOrRejected",
+        "testCancellingTheWaitNeverStartsThePublisher",
+        "testNothingIsPublishedBeforeTheInitialStateMarkerAndTheQueuedFolderGoesAfterIt"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M4 the process progress feed is not wired, so a linked device never starts",
+      "file": "Sources/MsgrAppShell/AppEnvironment+Delivery.swift",
+      "suites": [
+        "MsgrAppShellTests.LinkedAccountStateWiringTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testNothingIsPublishedBeforeTheInitialStateMarkerAndTheQueuedFolderGoesAfterIt",
+        "testTheProductionDeliveryPartsWaitOnTheProcessFeedAndStopWithTheStack"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M5 privacySync is not read by the consumer",
+      "file": "Sources/MsgrProtocol/ContentDocument+AccountState.swift",
+      "suites": [
+        "MsgrProtocolTests.LinkedAccountStateConsumerTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testEveryVectorFromThePhoneAppliesOnTheIPadInFileOrder"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M6 a failed send drops the queued publication",
+      "file": "Sources/MsgrProtocol/AccountStatePublisher.swift",
+      "suites": [
+        "MsgrProtocolTests.LinkedAccountStateProducerTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testAQueuedFolderIsKeptWhileThePhoneIsUnreachableAndSentOnTheNextRun"
+      ],
+      "expected": "red",
+      "holds": true
+    }
+  ],
+  "realTree": [
+    {
+      "suite": "MsgrAppShellTests.AccountStateChannelTests",
+      "exit": 0,
+      "passed": 6,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrAppShellTests.LinkedAccountStateWiringTests",
+      "exit": 0,
+      "passed": 4,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.LinkedAccountStateConsumerTests",
+      "exit": 0,
+      "passed": 4,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.LinkedAccountStateProducerTests",
+      "exit": 0,
+      "passed": 3,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.LinkedSyncTargetsTests",
+      "exit": 0,
+      "passed": 7,
+      "expected": "green",
+      "holds": true
+    }
+  ],
+  "allHold": true
+}

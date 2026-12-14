@@ -11,7 +11,7 @@ import MsgrStorage
 ///   the publisher and tests), never thrown or logged.
 /// - Only account-wide changes are sent; the callers are the account-state writers (reaction / edit / pin / timer
 ///   sends, read state, held delivery receipts, block / unblock, and `AccountStatePublisher`'s queue).
-extension MessageSender {
+public extension MessageSender {
     /// Sends `state` to this account's other devices, with its own timestamp as the batch timestamp.
     @discardableResult
     func syncAccountState(_ state: ContentDocument.AccountState) async -> SyncOutcome {
@@ -25,7 +25,7 @@ extension MessageSender {
 
     /// One `readSync` per author for `rows` (the incoming messages this device just acknowledged), each named by its
     /// content timestamp.
-    func syncMessageState(_ type: ReceiptType, rows: [UnreadIncoming], at timestamp: Int64) async {
+    internal func syncMessageState(_ type: ReceiptType, rows: [UnreadIncoming], at timestamp: Int64) async {
         var order: [String] = []
         var byAuthor: [String: [Int64]] = [:]
         for row in rows {

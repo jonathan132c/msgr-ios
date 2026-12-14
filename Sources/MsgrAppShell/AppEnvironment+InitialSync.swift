@@ -47,6 +47,12 @@ extension AppEnvironment {
                     return nil
                 }
                 request = { await stub.request() }
+                // MSGR-32.4-IOS: the account-state channel's stub (production gate + publisher, recording sender).
+                _ = UITestAccountState.startIfRequested(
+                    database: launchDatabase,
+                    credential: credential,
+                    progress: progress
+                )
             } else {
                 request = makeSnapshotRequester(credential: credential)
             }

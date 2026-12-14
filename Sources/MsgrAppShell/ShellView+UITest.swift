@@ -32,6 +32,9 @@ extension ShellView {
             if UITestHistoryImport.isRequested { // MSGR-32.14-IOS: the history import's state, for the UI tests.
                 UITestHistoryImportProbeView()
             }
+            if UITestAccountState.isRequested() { // MSGR-32.4-IOS: the account-state channel's state and edit button.
+                UITestAccountStateProbeView()
+            }
         #endif
     }
 

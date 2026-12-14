@@ -316,6 +316,7 @@ final class DeliveryModel {
             try? await client.clearPushToken()
         }
         await parts?.coordinator.disconnect()
+        await parts?.stopAccountState()
         parts = nil
         if DeliveryHub.current === self {
             DeliveryHub.current = nil

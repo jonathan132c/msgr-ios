@@ -499,6 +499,25 @@
     },
     {
       "paths": [
+        "Sources/MsgrProtocol/MessageSender+Sync.swift",
+        "Sources/MsgrProtocol/MessageSender+LinkedSync.swift",
+        "Sources/MsgrProtocol/MessageSender+AccountState.swift",
+        "Sources/MsgrProtocol/AccountStatePublisher.swift",
+        "Sources/MsgrProtocol/AccountStateSyncing.swift",
+        "Sources/MsgrProtocol/AccountStateUITestRelay.swift",
+        "Sources/MsgrProtocol/ContentDocument+AccountState.swift",
+        "Sources/MsgrAppShell/AccountStateChannel.swift",
+        "Sources/MsgrAppShell/UITestAccountState.swift",
+        "UITests/MsgrUITests/LinkedAccountStateUITests.swift"
+      ],
+      "tests": [
+        "MsgrUITests/LinkedAccountStateUITests",
+        "MsgrUITests/IPadInitialSyncUITests",
+        "MsgrUITests/LinkedHistoryImportUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrAPI/MessageSocket.swift",
         "Sources/MsgrAPI/CredentialRejection.swift",
         "Sources/MsgrProtocol/DeliveryCoordinator.swift",
@@ -722,6 +741,10 @@
     "scripts/device_link_contract_receipts.py",
     "scripts/device-link-red-proof.sh",
     "scripts/linked_state_contract_receipts.py",
+    "scripts/linked_history_contract_receipts.py",
+    "scripts/linked_account_state_contract_receipts.py",
+    "scripts/history-import-red-proof.sh",
+    "scripts/account-state-red-proof.sh",
     "scripts/initial-sync-red-proof.sh",
     "scripts/split-view-red-proof.sh",
     "scripts/group-inspector-red-proof.sh",

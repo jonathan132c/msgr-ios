@@ -43,8 +43,14 @@ enum AccountStateFixture {
 
     /// The account, both devices holding the same accepted chat with Bob and Bob's one text. With `tap`, the phone
     /// also fans out to a test-read device 3 (`LinkedAccount.tap`).
-    static func account(in root: URL, tap withTap: Bool = false) async throws -> LinkedAccount {
-        let phone = try MessagingFixture.party("phone", in: root)
+    static func account(
+        in root: URL,
+        tap withTap: Bool = false,
+        ownAci: String = UUID().uuidString.lowercased(),
+        bobAci: String = UUID().uuidString.lowercased(),
+        peerOwnPuts: [RouteResponse] = [ProtocolFixture.accepted]
+    ) async throws -> LinkedAccount {
+        let phone = try MessagingFixture.party("phone", in: root, aci: ownAci)
         let peer = try MessagingFixture.party(
             "linked-peer",
             in: root,
@@ -52,10 +58,15 @@ enum AccountStateFixture {
             deviceId: 2,
             identity: phone.party.identity
         )
-        let bob = try MessagingFixture.party("bob", in: root)
-        try await MessagingFixture.connect(phone, to: bob, upload: MessagingFixture.publish(bob))
-        phone.server.on("PUT /v1/accounts/blocks/\(bob.aci)", RouteResponse(status: 204))
-        phone.server.on("DELETE /v1/accounts/blocks/\(bob.aci)", RouteResponse(status: 204))
+        let bob = try MessagingFixture.party("bob", in: root, aci: bobAci)
+        let bobUpload = try await MessagingFixture.publish(bob)
+        try MessagingFixture.connect(phone, to: bob, upload: bobUpload)
+        // MSGR-32.4-IOS: the peer is also a producer (the linked iPad), so it reaches Bob and the relay's block route.
+        try MessagingFixture.connect(peer, to: bob, upload: bobUpload)
+        for device in [phone, peer] {
+            device.server.on("PUT /v1/accounts/blocks/\(bob.aci)", RouteResponse(status: 204))
+            device.server.on("DELETE /v1/accounts/blocks/\(bob.aci)", RouteResponse(status: 204))
+        }
         // The phone fans out to device 2 …
         let peerUpload = try await MessagingFixture.publish(peer)
         try phone.server.on(
@@ -69,13 +80,19 @@ enum AccountStateFixture {
         phone.server.on(phone.putMessages(to: phone.aci), ProtocolFixture.accepted)
         // … and the peer reaches the phone (device 1) of its own account.
         let phoneUpload = try await MessagingFixture.publish(phone)
-        try peer.server.on(
-            "GET /v1/keys/\(phone.aci)/*",
-            MessagingFixture.bundle(phoneUpload, [
-                MessagingFixture.device(phoneUpload, deviceId: 1, registrationId: phone.registrationId),
-            ])
-        )
-        peer.server.on(peer.putMessages(to: phone.aci), ProtocolFixture.accepted)
+        // `*` for `submit`'s whole-account fetch, `/1` for the iPad's own fan-out (`establishSessions` asks per
+        // device).
+        for path in ["*", "1"] {
+            try peer.server.on(
+                "GET /v1/keys/\(phone.aci)/\(path)",
+                MessagingFixture.bundle(phoneUpload, [
+                    MessagingFixture.device(phoneUpload, deviceId: 1, registrationId: phone.registrationId),
+                ])
+            )
+        }
+        for response in peerOwnPuts {
+            peer.server.on(peer.putMessages(to: phone.aci), response)
+        }
         let phoneChat = try phone.conversations.openOrCreateDirectConversation(aci: bob.aci)
         let peerChat = try peer.conversations.openOrCreateDirectConversation(aci: bob.aci)
         return try LinkedAccount(

@@ -26,6 +26,9 @@ extension DeliveryModel {
         /// MSGR-7.5-IOS: sends the store-only account-state changes (Delete for me, folders, privacy toggles) to this
         /// account's other devices; started when the parts are built, observing the encrypted store.
         var accountState: AccountStatePublisher?
+        /// MSGR-32.4-IOS: the task that starts `accountState` (at once on the phone, after initial sync on a linked
+        /// device); cancelled with the stack so a retired database is never observed.
+        var accountStateStart: Task<Void, Never>?
         /// MSGR-20.8-IOS: this account's aci, so the in-app sound can recognise a mention of the own group member
         /// name; nil means no mention is recognised (a muted group then stays silent).
         var localAci: String?
@@ -36,6 +39,7 @@ extension DeliveryModel {
             profiles: ProfileHub.Parts? = nil,
             downloader: AttachmentDownloader? = nil,
             accountState: AccountStatePublisher? = nil,
+            accountStateStart: Task<Void, Never>? = nil,
             localAci: String? = nil
         ) {
             self.coordinator = coordinator
@@ -43,7 +47,14 @@ extension DeliveryModel {
             self.profiles = profiles
             self.downloader = downloader
             self.accountState = accountState
+            self.accountStateStart = accountStateStart
             self.localAci = localAci
+        }
+
+        /// Cancels the pending start and stops observing the store (teardown: unlink, re-register).
+        func stopAccountState() async {
+            accountStateStart?.cancel()
+            await accountState?.stop()
         }
     }
 }
