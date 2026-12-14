@@ -62,6 +62,8 @@ extension AppEnvironment {
                 ),
                 database: database
             ),
+            // MSGR-32.14-IOS: the link session's key and socket outlive the envelope for the phone's history decision.
+            historyHandoff: { AppEnvironment.historyHandoffs.put($0) },
             onLinked: onLinked
         )
     }

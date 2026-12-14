@@ -1,0 +1,217 @@
+{
+  "ticket": "MSGR-32.14-IOS",
+  "generatedBy": "scripts/history-import-red-proof.sh",
+  "generator": {
+    "sha256": "89143bcfaf519c3ad19a68a74c14aac019cda61a22b38efc21b23b3c6d8d761d"
+  },
+  "sources": [
+    {
+      "file": "Sources/MsgrAppShell/HistoryImportCoordinator.swift",
+      "sha256": "202e5f0d963fc9fc6cd6c2111bc76c38b1b46f2a61785607756f99e95285e28b"
+    },
+    {
+      "file": "Sources/MsgrAppShell/Registration/DeviceLinkModel.swift",
+      "sha256": "30dd14b6a2ac1d9487ba8a3f77d7448e4990ea066b231c57b8e182729854167e"
+    },
+    {
+      "file": "Sources/MsgrProtocol/HistoryImporter.swift",
+      "sha256": "befd2f7c0b0912c9d6f8a935afdf094e861113b85fa9d0d7145d2c234a79d53f"
+    },
+    {
+      "file": "Sources/MsgrProtocol/HistoryTransferEnvelope.swift",
+      "sha256": "8f6a1606b400eaad7a8d890ad7541ee5f8cbce5826e1e3d84534c3c26eb0d240"
+    },
+    {
+      "file": "Sources/MsgrStorage/MessageStore+HistoryImport.swift",
+      "sha256": "e259cb50ea9adad536f6b72d9e1abe6fc4b285c73ac21ed30e8f57b4d3f64c2b"
+    }
+  ],
+  "mutations": [
+    {
+      "mutation": "M1 the expiry check is removed, so an expired decision downloads",
+      "file": "Sources/MsgrProtocol/HistoryImporter.swift",
+      "suite": "MsgrProtocolTests.HistoryImporterCorruptionTests",
+      "exit": 1,
+      "failedTests": [
+        "testAnExpiredDecisionIsExpiredWithZeroFetches"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M2 the media-window filter is removed",
+      "file": "Sources/MsgrProtocol/HistoryImporter.swift",
+      "suite": "MsgrProtocolTests.HistoryImporterMediaWindowTests",
+      "exit": 1,
+      "failedTests": [
+        "testTheCutoffMillisecondIsInAndOneMillisecondEarlierIsOutAndNeverDownloaded",
+        "testThisIPadsOwnLinkStartFloorOverridesAnEarlierPhoneCutoff"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M3 the archive key is never wiped",
+      "file": "Sources/MsgrProtocol/HistoryImporter.swift",
+      "suite": "MsgrProtocolTests.HistoryImporterKeyWipeTests",
+      "exit": 1,
+      "failedTests": [
+        "testACancelledRunWipesTheKey",
+        "testADownloadFailureWipesTheKey",
+        "testEveryOutcomeWipesTheKey"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M4 Start fresh is not its own outcome",
+      "file": "Sources/MsgrAppShell/HistoryImportCoordinator.swift",
+      "suite": "MsgrAppShellTests.HistoryImportCoordinatorTests",
+      "exit": 1,
+      "failedTests": [
+        "testStartFreshRunsNoImporterAndWritesNothing"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M5 the initial-state gate is removed from the coordinator",
+      "file": "Sources/MsgrAppShell/HistoryImportCoordinator.swift",
+      "suite": "MsgrAppShellTests.HistoryImportCoordinatorTests",
+      "exit": 1,
+      "failedTests": [
+        "testAHeldDecisionIsDroppedByStopAndNeverImports",
+        "testTheImporterRunsAfterTheCompletionMarkerAndTheMessagesLandInTheirConversations"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M6 the storage layer no longer re-checks the initial-state marker",
+      "file": "Sources/MsgrStorage/MessageStore+HistoryImport.swift",
+      "suite": "MsgrStorageTests.HistoryImportStoreTests",
+      "exit": 1,
+      "failedTests": [
+        "testNothingIsWrittenBeforeTheInitialStateMarker"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M7 a failed import keeps the files it ingested",
+      "file": "Sources/MsgrProtocol/HistoryImporter.swift",
+      "suite": "MsgrProtocolTests.HistoryImportPrivacyTests",
+      "exit": 1,
+      "failedTests": [
+        "testAFailureMidImportLeavesNoIngestedFileAndNoPlaintext"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M8 the downloaded ciphertext is not deleted",
+      "file": "Sources/MsgrProtocol/HistoryImporter.swift",
+      "suite": "MsgrProtocolTests.HistoryImportPrivacyTests",
+      "exit": 1,
+      "failedTests": [
+        "testAFailureMidImportLeavesNoIngestedFileAndNoPlaintext",
+        "testNoPlaintextReachesAnyDiskPathAndTheContentLivesOnlyInTheEncryptedStore"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M9 the marker is written before the messages",
+      "file": "Sources/MsgrStorage/MessageStore+HistoryImport.swift",
+      "suite": "MsgrStorageTests.HistoryImportStoreTests",
+      "exit": 1,
+      "failedTests": [
+        "testTheMarkerIsTheLastWriteAndHoldsTheArchiveId"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M10 the hand-off keeps the socket when the exchange fails",
+      "file": "Sources/MsgrAppShell/Registration/DeviceLinkModel.swift",
+      "suite": "MsgrAppShellTests.DeviceLinkModelHistoryTests",
+      "exit": 1,
+      "failedTests": [
+        "testAFailedExchangeCancelsTheSocketAndHandsNothingOver",
+        "testARefusedEnvelopeRetainsNoKey"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "M11 the binding check is bypassed when the decision is opened",
+      "file": "Sources/MsgrProtocol/HistoryTransferEnvelope.swift",
+      "suite": "MsgrProtocolTests.HistoryImporterVectorTests",
+      "exit": 1,
+      "failedTests": [
+        "testADecisionForAnotherAccountDeviceOrSessionIsRefused"
+      ],
+      "expected": "red",
+      "holds": true
+    }
+  ],
+  "realTree": [
+    {
+      "suite": "MsgrAppShellTests.DeviceLinkModelHistoryTests",
+      "exit": 0,
+      "passed": 4,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrAppShellTests.HistoryImportCoordinatorTests",
+      "exit": 0,
+      "passed": 9,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.HistoryImportPrivacyTests",
+      "exit": 0,
+      "passed": 3,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.HistoryImporterCorruptionTests",
+      "exit": 0,
+      "passed": 9,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.HistoryImporterKeyWipeTests",
+      "exit": 0,
+      "passed": 5,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.HistoryImporterMediaWindowTests",
+      "exit": 0,
+      "passed": 3,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.HistoryImporterVectorTests",
+      "exit": 0,
+      "passed": 4,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrStorageTests.HistoryImportStoreTests",
+      "exit": 0,
+      "passed": 10,
+      "expected": "green",
+      "holds": true
+    }
+  ],
+  "allHold": true
+}

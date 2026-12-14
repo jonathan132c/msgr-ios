@@ -29,6 +29,9 @@ extension ShellView {
             if UITestInitialSync.isHold { // MSGR-32.13-IOS: drawn above the overlay, delivers the withheld chunk.
                 UITestInitialSyncReleaseButton()
             }
+            if UITestHistoryImport.isRequested { // MSGR-32.14-IOS: the history import's state, for the UI tests.
+                UITestHistoryImportProbeView()
+            }
         #endif
     }
 

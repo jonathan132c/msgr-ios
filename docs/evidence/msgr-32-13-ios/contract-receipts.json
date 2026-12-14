@@ -2,11 +2,11 @@
   "ticket": "MSGR-32.4-IOS",
   "author": "MSGR-32.13-IOS",
   "role": "consumer of 1 contract; exposes none",
-  "baseRevision": "ae472fdb9556adce8a321f109a3c5f126b6e2a6e",
+  "baseRevision": "74daa5aa3785a61bec421ce032e990b2ada0648f",
   "generatedBy": "scripts/linked_state_contract_receipts.py",
   "generator": {
     "record": "scripts/linked_state_contract_receipts.py",
-    "sha256": "473488c9410c7639ba1fc07473546ff533277c276db388e6d79a39b7380a2b3a"
+    "sha256": "095c8b6de45561cd4a69a732f44c278aeb3bd3935d831f00855962e5b1db4125"
   },
   "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/instance <producer> --worktree <proposal dir>; publish: <isolated>/instance-publish MSGR-32.4-IOS --worktree <worktree> --publish",
   "engine": [
@@ -24,14 +24,14 @@
     },
     {
       "file": "lane_lib.py",
-      "sha256": "968a6a93da418d90868799a6b2d77462e2e302faa3bee9733ce02514869ba891"
+      "sha256": "d03592dae0717d6b668131845c2e7a35e6ab030f5952166786b6ba9ed6112ab8"
     }
   ],
   "candidate": {
     "key": "MSGR-32.4-IOS",
     "coverage": "implemented-candidate-proposal",
     "record": "contracts/msgr-32-4-ios.yaml",
-    "sha256": "000577fb11c813d9c6647e58cbe650c195601443c96560e814a92170470fc59a",
+    "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf",
     "inStories": true,
     "dependsOn": [
       {
@@ -381,6 +381,79 @@
             }
           }
         }
+      },
+      {
+        "name": "msgr-linked-history-transfer-v1",
+        "requires": {
+          "fields": [
+            "v",
+            "decision",
+            "aci",
+            "deviceId",
+            "linkCode",
+            "archiveId",
+            "archiveKey",
+            "indexAttachmentId",
+            "indexDigest",
+            "expiresAt"
+          ],
+          "wire": {
+            "v": {
+              "name": "v",
+              "nullable": false,
+              "optional": false
+            },
+            "decision": {
+              "name": "decision",
+              "nullable": false,
+              "optional": false,
+              "enum": [
+                "transfer",
+                "startFresh"
+              ]
+            },
+            "aci": {
+              "name": "aci",
+              "nullable": false,
+              "optional": false
+            },
+            "deviceId": {
+              "name": "deviceId",
+              "nullable": false,
+              "optional": false
+            },
+            "linkCode": {
+              "name": "linkCode",
+              "nullable": false,
+              "optional": false
+            },
+            "archiveId": {
+              "name": "archiveId",
+              "nullable": false,
+              "optional": true
+            },
+            "archiveKey": {
+              "name": "archiveKey",
+              "nullable": false,
+              "optional": true
+            },
+            "indexAttachmentId": {
+              "name": "indexAttachmentId",
+              "nullable": false,
+              "optional": true
+            },
+            "indexDigest": {
+              "name": "indexDigest",
+              "nullable": false,
+              "optional": true
+            },
+            "expiresAt": {
+              "name": "expiresAt",
+              "nullable": false,
+              "optional": true
+            }
+          }
+        }
       }
     ]
   },
@@ -629,6 +702,11 @@
         "sha256": "4695839ce14cb83510615c8aad0698a7501546e3a85110e54e2b3606c23ab72a"
       },
       {
+        "file": "contracts/msgr-15-14-desktop.yaml",
+        "key": "MSGR-15.14-DESKTOP",
+        "sha256": "af8d858a5c9c77c0fb7c48671613abbbe74c50632b8c5affed056e823b3943ad"
+      },
+      {
         "file": "contracts/msgr-15-18-desktop.yaml",
         "key": "MSGR-15.18-DESKTOP",
         "sha256": "920ba0381b8124e361dab35e49ab8391685cf4db2a8b8a51ea2f9a1890a633d5"
@@ -647,6 +725,16 @@
         "file": "contracts/msgr-15-4-desktop.yaml",
         "key": "MSGR-15.4-DESKTOP",
         "sha256": "d0f3ed4cf92920dc58932439f2531203747ed839dd9b34d6ee5b7eb1f2403031"
+      },
+      {
+        "file": "contracts/msgr-15-5-desktop.yaml",
+        "key": "MSGR-15.5-DESKTOP",
+        "sha256": "02ec0508b3720d0e567cbd3e3ecedc81c0a2e29cd0bb3ff1a7ef0e6444784b16"
+      },
+      {
+        "file": "contracts/msgr-15-6-desktop.yaml",
+        "key": "MSGR-15.6-DESKTOP",
+        "sha256": "1f53d31ca6b37282984ad1b6da1390a4a7dd22c19501ae4b57b5c17b64235cbd"
       },
       {
         "file": "contracts/msgr-15-7-desktop.yaml",
@@ -874,6 +962,11 @@
         "sha256": "57932c6a3b5f834e449d9608ac4450f92a61b23acefe0a061b709bed80ebb539"
       },
       {
+        "file": "contracts/msgr-31-7-android.yaml",
+        "key": "MSGR-31.7-ANDROID",
+        "sha256": "b2d2326e7ba9b7e8061ba70a0ffdf713e25e473cd4d841d758c9e4771c40e0a1"
+      },
+      {
         "file": "contracts/msgr-32-2-ios.yaml",
         "key": "MSGR-32.2-IOS",
         "sha256": "0bca0fe09272e6cf2ad66c3f31ea1ba27e2222dd91891915a976177e0bdc8d97"
@@ -897,6 +990,21 @@
         "file": "contracts/msgr-33-6-android.yaml",
         "key": "MSGR-33.6-ANDROID",
         "sha256": "e4b2a4013f5d9a2aba4e7a8a11af33ba32597f66df2d0153f235d1b729161e66"
+      },
+      {
+        "file": "contracts/msgr-33-7-ios.yaml",
+        "key": "MSGR-33.7-IOS",
+        "sha256": "2851bc151deaf9e1eaaa70e232c833af2439061462521e3a787b48d9f3059646"
+      },
+      {
+        "file": "contracts/msgr-33-8-desktop.yaml",
+        "key": "MSGR-33.8-DESKTOP",
+        "sha256": "8f88d98ba1948cea9b82e1569a5d3e007d7eac6bdb6df5a161c6f3558ccb874e"
+      },
+      {
+        "file": "contracts/msgr-34-3-desktop.yaml",
+        "key": "MSGR-34.3-DESKTOP",
+        "sha256": "e4426fcaa1aaebd68a24e5858d6d4c68153590b602035e6abfd2466a702abe85"
       },
       {
         "file": "contracts/msgr-4-22-ios.yaml",
@@ -957,6 +1065,11 @@
         "file": "contracts/msgr-6-2-android.yaml",
         "key": "MSGR-6.2-ANDROID",
         "sha256": "35d0d36b1dd92fde26acbb3e9ccca592e1dacbcbc7395835e4cc3f30bf6fa98e"
+      },
+      {
+        "file": "contracts/msgr-6-20-desktop.yaml",
+        "key": "MSGR-6.20-DESKTOP",
+        "sha256": "cd714ce17256ae89c5b5f660416234065d61e19412d508485bd9d6ecfaa79a19"
       },
       {
         "file": "contracts/msgr-6-4-android.yaml",
@@ -1077,7 +1190,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "000577fb11c813d9c6647e58cbe650c195601443c96560e814a92170470fc59a"
+            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
           }
         ]
       },
@@ -1121,7 +1234,7 @@
           "name",
           "snapshot_id"
         ],
-        "sha256": "813057d103a26945e30c98ae6232c78f9135f290fb81c9a2e9a3c3d4c4c89558"
+        "sha256": "42ddc5e4d8be28fe5e8eeee08e7074ec9a6618b7dd0e98753e37203f700e90f5"
       },
       "consumers": {
         "msgr-linked-initial-state-v1": [
@@ -1135,7 +1248,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "813057d103a26945e30c98ae6232c78f9135f290fb81c9a2e9a3c3d4c4c89558"
+            "sha256": "42ddc5e4d8be28fe5e8eeee08e7074ec9a6618b7dd0e98753e37203f700e90f5"
           }
         ]
       },
@@ -1183,7 +1296,7 @@
           "name",
           "groupKey"
         ],
-        "sha256": "46f5d0775fdc6f3768ad9bbace332e3b37071db0e06c3724b4037ab4f4227ecf"
+        "sha256": "1b86839dd98462154974e1bb2d4468a06007e8d1d1e01a7429c24879856bfa71"
       },
       "consumers": {
         "msgr-linked-initial-state-v1": [
@@ -1197,7 +1310,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "46f5d0775fdc6f3768ad9bbace332e3b37071db0e06c3724b4037ab4f4227ecf"
+            "sha256": "1b86839dd98462154974e1bb2d4468a06007e8d1d1e01a7429c24879856bfa71"
           }
         ]
       },
@@ -1245,7 +1358,7 @@
           "name",
           "recipient"
         ],
-        "sha256": "3573c54e3ad3ab99f270a8228d00c48593d0d62d5da2c1fd8160b55ab360a978"
+        "sha256": "87816db62dcebb8283b4776c956e9f60b9d1d8ca48fa906afb5c4e1c574c92c6"
       },
       "consumers": {
         "msgr-linked-initial-state-v1": [
@@ -1259,7 +1372,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "3573c54e3ad3ab99f270a8228d00c48593d0d62d5da2c1fd8160b55ab360a978"
+            "sha256": "87816db62dcebb8283b4776c956e9f60b9d1d8ca48fa906afb5c4e1c574c92c6"
           }
         ]
       },
@@ -1307,7 +1420,7 @@
           "optional",
           false
         ],
-        "sha256": "27a59d7a0aa30cf0a8ca65dc7bf85e98a8ddbe625e9843785ba07dde97cff48f"
+        "sha256": "ea5505d42899eadb08b83481b1516ca10cb7520a6e1aa0ffcbf3469e26af7681"
       },
       "consumers": {
         "msgr-linked-initial-state-v1": [
@@ -1321,7 +1434,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "27a59d7a0aa30cf0a8ca65dc7bf85e98a8ddbe625e9843785ba07dde97cff48f"
+            "sha256": "ea5505d42899eadb08b83481b1516ca10cb7520a6e1aa0ffcbf3469e26af7681"
           }
         ]
       },
@@ -1383,7 +1496,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "000577fb11c813d9c6647e58cbe650c195601443c96560e814a92170470fc59a"
+            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
           }
         ]
       },
@@ -1445,7 +1558,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "000577fb11c813d9c6647e58cbe650c195601443c96560e814a92170470fc59a"
+            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
           }
         ]
       },
@@ -1512,7 +1625,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "000577fb11c813d9c6647e58cbe650c195601443c96560e814a92170470fc59a"
+            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
           }
         ]
       },
@@ -1576,7 +1689,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "000577fb11c813d9c6647e58cbe650c195601443c96560e814a92170470fc59a"
+            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
           }
         ]
       },
@@ -1638,7 +1751,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "000577fb11c813d9c6647e58cbe650c195601443c96560e814a92170470fc59a"
+            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
           }
         ]
       },
@@ -1693,7 +1806,7 @@
         "key": "MSGR-32.4-IOS",
         "coverage": "implemented-candidate-proposal",
         "record": "contracts/msgr-32-4-ios.yaml",
-        "sha256": "000577fb11c813d9c6647e58cbe650c195601443c96560e814a92170470fc59a"
+        "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
       },
       "exit": 0,
       "verdict": {
@@ -1711,7 +1824,7 @@
       "stderr": "",
       "readBack": {
         "record": "contracts/msgr-32-4-ios.yaml",
-        "sha256": "70629afb72ddca25c4b4ec61f8304b0ea4c47beaa328479d295b7685560d097c",
+        "sha256": "a7b346a932523dd70d0638588d9dec6317fea9856db0bf5686f78666bd582d61",
         "recordEqualsCandidate": true,
         "consumerOf": {
           "msgr-linked-initial-state-v1": [
@@ -1745,7 +1858,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "registered-store (rehearsal publish)",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "70629afb72ddca25c4b4ec61f8304b0ea4c47beaa328479d295b7685560d097c"
+            "sha256": "a7b346a932523dd70d0638588d9dec6317fea9856db0bf5686f78666bd582d61"
           }
         ]
       },

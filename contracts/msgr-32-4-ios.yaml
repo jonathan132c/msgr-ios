@@ -9,11 +9,26 @@
 #   chunks     MsgrProtocol LinkedStateReassembly (ordering by (timestamp, snapshotId), memory only) via
 #              ContentDocument's snapshotChunk decode, then LinkedStateImporter -> MsgrStorage LinkedStateImportStore
 #   request    MsgrProtocol MessageSender.sendSnapshotRequest (snapshotRequest.kind / .timestamp)
-# MSGR-32.14-IOS and MSGR-32.4-IOS append their own dependsOn entries to this file.
 # contract_gate.py gates a consumer only when its PRODUCER is gated against a store holding this record, so
 # scripts/linked_state_contract_receipts.py gates MSGR-7.4-IOS on isolated store copies (the compatible pair, deliberate
 # consumer- and producer-side wire-name breaks, an unverifiable del-wire, a --publish rehearsal) into
 # docs/evidence/msgr-32-13-ios/contract-receipts.json, pinned by Tests/MsgrProtocolTests/LinkedStateContractReceiptsTests.
+#
+# MSGR-32.14-IOS appends the second dependsOn entry, the linked iPad's CONSUMER side of msgr-linked-history-transfer-v1
+# (docs/history-transfer.md "Consumer (iOS, MSGR-32.14-IOS)"), the record MSGR-7.6-IOS publishes
+# (contracts/schemas/linked-history-transfer-v1.json). Its fields are copied verbatim from that stored record; the
+# production code that reads each one:
+#   v, decision, aci, deviceId, linkCode   MsgrProtocol HistoryTransferEnvelope.open (through the one-shot
+#              HistoryDecisionKey the link flow retains) refuses a decision whose version, aci, device id or link code is
+#              not this iPad's own session
+#   archiveId, archiveKey, indexAttachmentId, indexDigest, expiresAt   HistoryImportDecision / OneTimeArchiveKey ->
+#              HistoryImporter (expiry before any download, digest before decrypt, then the chunked AEAD) over
+#              HistoryArchiveReader; the archive key is wiped on every exit
+# The decision key is the link session's own, so no field here is ever read from the provisioning envelope.
+# scripts/linked_history_contract_receipts.py gates MSGR-7.6-IOS on isolated store copies the same way (the compatible
+# pair, deliberate consumer- and producer-side wire-name and shape breaks, an unverifiable del-wire, a --publish
+# rehearsal) into docs/evidence/msgr-32-14-ios/contract-receipts.json, pinned by
+# Tests/MsgrProtocolTests/LinkedHistoryContractReceiptsTests. MSGR-32.4-IOS's own later entries append below.
 key: MSGR-32.4-IOS
 exposes: []
 dependsOn:
@@ -300,3 +315,60 @@ dependsOn:
         name: data
         nullable: false
         optional: false
+- name: msgr-linked-history-transfer-v1
+  requires:
+    fields:
+    - v
+    - decision
+    - aci
+    - deviceId
+    - linkCode
+    - archiveId
+    - archiveKey
+    - indexAttachmentId
+    - indexDigest
+    - expiresAt
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      decision:
+        name: decision
+        nullable: false
+        optional: false
+        enum:
+        - transfer
+        - startFresh
+      aci:
+        name: aci
+        nullable: false
+        optional: false
+      deviceId:
+        name: deviceId
+        nullable: false
+        optional: false
+      linkCode:
+        name: linkCode
+        nullable: false
+        optional: false
+      archiveId:
+        name: archiveId
+        nullable: false
+        optional: true
+      archiveKey:
+        name: archiveKey
+        nullable: false
+        optional: true
+      indexAttachmentId:
+        name: indexAttachmentId
+        nullable: false
+        optional: true
+      indexDigest:
+        name: indexDigest
+        nullable: false
+        optional: true
+      expiresAt:
+        name: expiresAt
+        nullable: false
+        optional: true

@@ -21,6 +21,8 @@ extension ShellView {
         clearingPushToken: Bool,
         beforeDropping: () -> Void = {}
     ) async {
+        historyImport?.stop() // MSGR-32.14-IOS: the held decision, its socket and keys go with the account.
+        historyImport = nil
         await calls?.stop()
         await delivery?.signOut(clearingPushToken: clearingPushToken)
         NotificationRoute.shared.clear()

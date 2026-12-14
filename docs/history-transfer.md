@@ -122,9 +122,75 @@ device or session, a wrong key, a tampered body, a malformed plaintext — is re
 - **archive**: archive key `44…44`; part keys 0, 1 and the index key; a manifest, its sealed part 0 and SHA-256; a
   3-byte media part 1; the index naming both and its sealed bytes and SHA-256.
 
+## Consumer (iOS, MSGR-32.14-IOS)
+
+The linked iPad is the new device of this contract. Everything below is what `MsgrProtocol`'s `HistoryImporter`,
+`MsgrStorage`'s `HistoryImportStore` and the shell's `HistoryImportCoordinator` do; the pinned proofs are
+`HistoryImporter*Tests`, `HistoryImportPrivacyTests`, `HistoryImportStoreTests`, `HistoryImportCoordinatorTests`,
+`DeviceLinkModelHistoryTests`, `NewDeviceProvisionerHistoryKeyTests`, `LinkedHistoryImportUITests` and the receipts
+`docs/evidence/msgr-32-14-ios/contract-receipts.json`; `scripts/history-import-red-proof.sh` writes the pre-fix red
+proof (`docs/evidence/msgr-32-14-ios/red-proof.json`).
+
+- **Hand-off of the link-session key and socket.** The decision is sealed to the SAME link-session public key the QR
+  showed, so the iPad keeps that key after the provisioning envelope. `NewDeviceProvisioner.receiveRetainingHistoryKey`
+  consumes the session exactly like `receive` (a provisioning replay is still `replayed`) and hands the private key
+  over as a one-shot, memory-only `HistoryDecisionKey`: it can open only an HKDF `msgr-history-transfer` envelope
+  (`HistoryTransferEnvelope.open` with this iPad's own binding — aci, device id, link code), never a provisioning one,
+  and the first `open` drops it. `DeviceLinkModel` does NOT cancel the socket after the envelope when it has a
+  hand-off sink: only after `PUT /devices/link` succeeded does it deliver the key, the still-open socket, the binding
+  and the iPad's own link start, and then the shell installs the registration. A failed exchange or a stale session
+  cancels the socket and discards the key.
+- **Wait.** The coordinator starts waiting for the decision frame at once, racing a 15-minute timer (the desktop's
+  `decisionWaitMs`). Outcomes stay distinct: `timedOut` (the phone's Cancel sends nothing, so this is how it looks),
+  `stopped` (unlink, wipe, re-register), `closed` (the socket ended or the address timed out), `refused` (the frame is
+  not a decision for this session, or the key was already used), `startFresh` and `finished(…)`. Every exit cancels the
+  socket and discards the key.
+- **Order.** A Transfer decision is held in memory (its archive key already moved into a wipeable
+  `OneTimeArchiveKey`) until the initial state's completion marker exists; only then does the importer run. Start
+  fresh ends there — the importer is never built, nothing is fetched or written. `HistoryImportStore` re-derives the
+  ordering itself: without the `initial-state` row it writes nothing (`initialStateMissing`).
+- **Reading the archive: expiry → digest → AEAD → document.** `now >= expiresAt` is `expired` with ZERO fetches. Then
+  for each part its SHA-256 against the index (the index's against `indexDigest`) BEFORE any decrypt
+  (`digestMismatch`: bytes arrived, nothing decrypted), then the part key's chunked AEAD (`decryptFailed`:
+  tampering), then the document. The manifest must be this decision's (aci, device id, `expiresAt`, archive id), name
+  only known conversations and messages and parts the index lists, with unique ids and enum values from the contract;
+  an index or manifest above 16 MiB is refused. Any contradiction is `malformed`. A fetch failure is its own
+  `downloadFailed`.
+- **Media floor.** Media is kept only for messages at or after `max(manifest.mediaCutoff, linkStartedAt − 45 days −
+  1 hour)`, where `linkStartedAt` is THIS iPad's own link-session start: an earlier phone cutoff cannot widen it. An
+  out-of-window entry is dropped and its part is never downloaded; its text still imports.
+- **No plaintext on disk.** Parts are downloaded as ciphertext files, each deleted on every exit. A kept media part goes
+  through `EncryptedAttachmentStore.ingest` (digest first, then decrypt chunk by chunk, re-sealed straight into the
+  store under a fresh per-file key): no plaintext file exists. The index and manifest are read into memory only.
+  Nothing logs.
+- **One transaction, marker last.** `HistoryImportStore.importHistory` writes every conversation mapping, message and
+  attachment row and then the `history-import` row of `account_state_versions` (value: the archive id) in ONE
+  transaction; any failure rolls everything back and the importer deletes the files it ingested. At most one import per
+  installation: a later archive is `alreadyImported`. No new table or migration.
+- **Conversation mapping.** Note to Self lands on the iPad's note-to-self conversation. A direct chat lands on the
+  conversation with that peer, else a same-id direct row, else a NEW direct conversation that stays a message request
+  until an imported outgoing message accepts it. A group lands on the same-id group conversation the initial state
+  created; the manifest carries no group id or key, so a group the iPad has no conversation for is skipped with its
+  messages and media (counted, never created). Imported messages never count as unread and never notify (incoming
+  rows are stored `read`), and a message live delivery already stored (same conversation, timestamp, direction and, for
+  incoming, sender) is skipped, not doubled.
+- **Key wipe.** The importer owns the `OneTimeArchiveKey` — a buffer it allocates, overwrites with `memset_s` and frees —
+  and wipes it on every exit. The decrypted decision JSON and `Plaintext.archive` are short-lived Swift values that
+  cannot be guaranteed zeroed without changing the producer's types; the importer copies the key out immediately and
+  drops them. This is the documented residual.
+
 ## Open items for the counterpart
 
 - No dedicated relay route for history exists; the archive rides the attachment object store (its server-side
   retention, not `expiresAt`, decides when objects disappear) and the decision rides the provisioning socket, so the
   new device must keep its provisioning address open after linking until it receives a decision (or times out).
   Both are counterpart runtime behaviours this repo cannot prove.
+- The live relay does not do that today: msgr-server's `src/provisioning/registry.ts` `deliver()` sends the FIRST
+  envelope and then closes the socket with code 1000, and its doc says an address is good for exactly one relay. The
+  phone's decision `PUT /provisioning/{address}` therefore finds no waiting socket, and a real iPad ends with the
+  coordinator outcome `closed`: no history is imported and nothing breaks. Keeping the address open after
+  provisioning (or a dedicated history route) is a msgr-server change, out of this repo; the iPad side is complete
+  and proven here with scripted channels and the DEBUG stub only. msgr-desktop's MSGR-12.8-DESKTOP relies on the same
+  assumption. The requirement is declared to msgr-server as the dependsOn `msgr-server-provisioning-history-relay-v1`
+  in `contracts/msgr-32-14-ios.yaml` (a second envelope relayed on the same address, open for at least the 15-minute
+  decision wait); no msgr-server ticket publishes it yet.
