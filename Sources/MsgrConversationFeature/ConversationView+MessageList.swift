@@ -8,9 +8,9 @@ import SwiftUI
 ///
 /// MSGR-34.2-IOS: a message after a long pause (and the first one) has a day-and-time label above it
 /// (`ConversationModel.rowTimeLabels`); after 20 minutes its own gap grows to 12 pt (folded into `rowTopGaps`). The
-/// label and its bubble are ONE `VStack` per row, so every `ForEach` element is exactly one lazy-stack child: with the
-/// label as a second, optional child, a 982-message chat with 50 labels opened blank on a phone (the stack measured
-/// only the 1 pt sentinel, sized all 1,032 children at 1 pt and realized none of them).
+/// label and its bubble are ONE `VStack` per row, so every `ForEach` element is exactly one lazy-stack child. Observed
+/// with the label as a second, optional child: a 982-message chat with 50 labels opened blank on a phone (the stack
+/// measured only the 1 pt sentinel, sized all 1,032 children at 1 pt and realized none of them).
 ///
 /// MSGR-4.14-IOS: the stack has no spacing of its own; each element carries the gap above it — `bubbleGap` (3 pt)
 /// between two bubbles, `messageSpacing` (10 pt) around system rows, the notices and the sentinel, whose gap sits
