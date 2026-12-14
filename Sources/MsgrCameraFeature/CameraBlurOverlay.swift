@@ -2,10 +2,10 @@ import CoreGraphics
 import SwiftUI
 
 /// Blur faces' areas drawn over the review's picture while the tool is active (MSGR-31.8-IOS, design/msgr/
-/// CameraSend.dc.html: a circle with `outline: 1.5px dashed rgba(255,255,255,.7); outline-offset: 4px`): one dashed
-/// ellipse per area, outset by the artboard's 4 pt, over the area's rectangle in `fitted`, the picture as the preview
-/// draws it. The blur itself is the preview's render (the flattener's pass, clipped to the same ellipse inside the
-/// area's rectangle), not drawn here.
+/// CameraSend.dc.html: `outline: 1.5px dashed rgba(255,255,255,.7); outline-offset: 4px`): one dashed rectangle per
+/// area, outset by the artboard's 4 pt, around the area's rectangle in `fitted`, the picture as the preview draws it.
+/// The blur itself is the preview's render (the flattener's pass over the area's whole rectangle, so the outline
+/// encloses exactly what is blurred), not drawn here.
 ///
 /// Each area is a button: a tap, or VoiceOver's default action, removes it (`camera-edit-blur-item-<index>`, at least
 /// 44 pt on each axis). The layer (`camera-edit-blur-area`) reads how many areas there are and offers "Add blur area",
@@ -45,7 +45,7 @@ struct CameraBlurOverlay: View {
         let outline = model.editList.viewRect(of: area, fitted: fitted, pixelSize: pixelSize)
             .insetBy(dx: -offset, dy: -offset)
         let target = CameraSendStyle.blurItemMinTarget
-        return Ellipse()
+        return Rectangle()
             .stroke(
                 CameraSendStyle.blurOutline,
                 style: StrokeStyle(lineWidth: CameraSendStyle.blurOutlineWidth, dash: CameraSendStyle.blurOutlineDash)

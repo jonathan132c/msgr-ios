@@ -136,9 +136,9 @@ final class CameraEditFlattenerBlurTests: XCTestCase {
         XCTAssertEqual(outsideChanged, 0, "pixels outside every blur area changed")
     }
 
-    func testTheBlurFillsTheOutlinedEllipseNotTheRectanglesCorners() throws {
-        // The overlay outlines an ellipse inscribed in the area's rectangle: the blur must match it, so the
-        // rectangle's corners (outside the ellipse) stay exact while its centre is blurred.
+    func testTheBlurFillsTheWholeRectangleCornersIncluded() throws {
+        // The blur covers the area's whole integral rectangle (the shape the overlay outlines), so its corners change
+        // as well as its centre.
         let image = try stripedImage(in: nil)
         let edits = CameraEditList(blurs: [blurs[0]])
         let rect = try XCTUnwrap(edits.resolvedBlurPixelRects(for: CGSize(width: width, height: height)).first)
@@ -153,13 +153,40 @@ final class CameraEditFlattenerBlurTests: XCTestCase {
             CGRect(x: rect.maxX - 6, y: rect.maxY - 6, width: 6, height: 6),
         ]
         for corner in corners {
-            XCTAssertEqual(
+            XCTAssertGreaterThan(
                 difference(original, blurred, width: width, in: corner).changed, 0,
-                "a corner of the area's rectangle, outside the outlined ellipse, was blurred"
+                "a corner of the area's rectangle was left unblurred"
             )
         }
         let centre = CGRect(x: rect.midX - 10, y: rect.midY - 10, width: 20, height: 20)
         XCTAssertGreaterThanOrEqual(difference(original, blurred, width: width, in: centre).mean, 6)
+    }
+
+    func testEveryPixelInsideEachDetectedFaceBoxDiffers() throws {
+        // AC1 over the detector's own boxes: one mid-picture and one at the picture's bottom-left edge, where the
+        // padded area is clamped. Every pixel inside the face box itself, not just most of the padded area, changes.
+        let image = try stripedImage(in: nil)
+        let faces = [
+            CGRect(x: 0.3, y: 0.35, width: 0.2, height: 0.25),
+            CGRect(x: 0, y: 0.82, width: 0.15, height: 0.18),
+        ]
+        var edits = CameraEditList()
+        XCTAssertEqual(edits.addDetectedFaces(faces), 2)
+
+        let blurred = try pixels(CameraEditFlattener.render(image, edits: edits))
+        let original = try pixels(CameraEditFlattener.redraw(image))
+
+        for (index, face) in faces.enumerated() {
+            let left = (face.minX * CGFloat(width)).rounded(.up)
+            let top = (face.minY * CGFloat(height)).rounded(.up)
+            let right = (face.maxX * CGFloat(width)).rounded(.down)
+            let bottom = (face.maxY * CGFloat(height)).rounded(.down)
+            let box = CGRect(x: left, y: top, width: right - left, height: bottom - top)
+            XCTAssertEqual(
+                difference(original, blurred, width: width, in: box).changed, 1,
+                "face \(index): pixels inside the detected face box were left unblurred"
+            )
+        }
     }
 
     func testTheBlurIsStrongNotAFewPixelsOfSoftening() throws {

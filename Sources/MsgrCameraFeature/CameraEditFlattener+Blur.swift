@@ -25,10 +25,10 @@ extension CameraEditFlattener {
     )
 
     /// `image` (the rotated picture) with every area of `areas` blurred strongly; `image` itself, untouched, when there
-    /// is none, so a blur-less list renders exactly as before Blur faces existed. Only the pixels inside the ellipse
-    /// inscribed in an area's integral rectangle change — the shape `CameraBlurOverlay` outlines: each is the Gaussian
-    /// blur of that rectangle's own pixels (edge-extended, so nothing from outside bleeds in), drawn back clipped to
-    /// the ellipse.
+    /// is none, so a blur-less list renders exactly as before Blur faces existed. Only the pixels inside an area's
+    /// integral rectangle change — the whole rectangle, the shape `CameraBlurOverlay` outlines, so every pixel of the
+    /// face box it was grown from is blurred: each is the Gaussian blur of that rectangle's own pixels (edge-extended,
+    /// so nothing from outside bleeds in), drawn back over the full rectangle.
     static func blurFaces(on image: CGImage, areas: [CameraBlurArea]) throws(CameraEditFlattenError) -> CGImage {
         guard !areas.isEmpty else { return image }
         let (context, space) = try standardContext(for: image)
@@ -48,11 +48,7 @@ extension CameraEditFlattener {
             guard let patch = ci.createCGImage(blurred, from: flipped, format: .RGBA8, colorSpace: space) else {
                 throw .encodeFailed
             }
-            context.saveGState()
-            context.addEllipse(in: flipped)
-            context.clip()
             context.draw(patch, in: flipped)
-            context.restoreGState()
         }
         guard let result = context.makeImage() else { throw .encodeFailed }
         return result

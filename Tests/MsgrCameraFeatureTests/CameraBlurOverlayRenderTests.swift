@@ -6,7 +6,7 @@ import XCTest
 
 /// MSGR-31.8-IOS AC3, the clause a UI test cannot read: each detected area is shown with a DASHED outline. The overlay
 /// is hosted over the camera's black stage at exactly 300 × 400 pt (a 30 × 40 capture) and sampled along the outline's
-/// ellipse: a dashed line alternates between the outline's white and the stage, a solid one never does; it sits the
+/// rectangle: a dashed line alternates between the outline's white and the stage, a solid one never does; it sits the
 /// artboard's 4 pt outside the area, and with Blur faces put away the photo draws no outline at all.
 @MainActor
 final class CameraBlurOverlayRenderTests: XCTestCase {
@@ -77,26 +77,41 @@ final class CameraBlurOverlayRenderTests: XCTestCase {
             .background(Color.black))
     }
 
-    /// Samples of the ellipse of half axes (`radiusX`, `radiusY`) around the area's centre (150, 180): whether each is
-    /// lit (the outline's white against black).
+    /// Samples along the edge of the rectangle of half sizes (`halfWidth`, `halfHeight`) centred on (`centreX`,
+    /// `centreY`), walked evenly around its perimeter: whether each is lit (the outline's white against black).
     private func samples(
-        _ bitmap: NSBitmapImageRep, radiusX: CGFloat, radiusY: CGFloat, count: Int = 720
+        _ bitmap: NSBitmapImageRep, halfWidth: CGFloat, halfHeight: CGFloat,
+        centreX: CGFloat = 150, centreY: CGFloat = 180, count: Int = 720
     ) -> [Bool] {
-        (0 ..< count).map { step in
-            let angle = 2 * CGFloat.pi * CGFloat(step) / CGFloat(count)
-            return brightness(bitmap, x: 150 + radiusX * cos(angle), y: 180 + radiusY * sin(angle)) > 0.3
+        let width = 2 * halfWidth
+        let height = 2 * halfHeight
+        let perimeter = 2 * (width + height)
+        return (0 ..< count).map { step in
+            let distance = perimeter * CGFloat(step) / CGFloat(count)
+            let left = centreX - halfWidth
+            let top = centreY - halfHeight
+            let point = if distance < width {
+                CGPoint(x: left + distance, y: top)
+            } else if distance < width + height {
+                CGPoint(x: left + width, y: top + distance - width)
+            } else if distance < 2 * width + height {
+                CGPoint(x: left + width - (distance - width - height), y: top + height)
+            } else {
+                CGPoint(x: left, y: top + height - (distance - 2 * width - height))
+            }
+            return brightness(bitmap, x: point.x, y: point.y) > 0.3
         }
     }
 
     func testTheOutlineIsDashedNotSolid() throws {
         let bitmap = try overlay(model([area]))
 
-        // The area is 150 × 120 pt; its outline sits 4 pt outside: half axes 79 and 64.
-        let ring = samples(bitmap, radiusX: 79, radiusY: 64)
+        // The area is 150 × 120 pt; its outline sits 4 pt outside: half sizes 79 and 64.
+        let ring = samples(bitmap, halfWidth: 79, halfHeight: 64)
 
         let lit = ring.filter(\.self).count
         let transitions = zip(ring, ring.dropFirst() + ring.prefix(1)).filter { $0 != $1 }.count
-        XCTAssertGreaterThan(lit, ring.count / 5, "no outline is drawn on the area's ellipse (\(lit) lit samples)")
+        XCTAssertGreaterThan(lit, ring.count / 5, "no outline is drawn around the area (\(lit) lit samples)")
         XCTAssertLessThan(lit, ring.count * 9 / 10, "the outline is solid, not dashed (\(lit) lit samples)")
         XCTAssertGreaterThanOrEqual(transitions, 20, "the outline does not alternate dash and gap (\(transitions))")
     }
@@ -104,9 +119,9 @@ final class CameraBlurOverlayRenderTests: XCTestCase {
     func testTheOutlineSitsFourPointsOutsideTheArea() throws {
         let bitmap = try overlay(model([area]))
 
-        let outside = samples(bitmap, radiusX: 79, radiusY: 64).filter(\.self).count
-        let onTheArea = samples(bitmap, radiusX: 75, radiusY: 60).filter(\.self).count
-        let farOutside = samples(bitmap, radiusX: 90, radiusY: 75).filter(\.self).count
+        let outside = samples(bitmap, halfWidth: 79, halfHeight: 64).filter(\.self).count
+        let onTheArea = samples(bitmap, halfWidth: 75, halfHeight: 60).filter(\.self).count
+        let farOutside = samples(bitmap, halfWidth: 90, halfHeight: 75).filter(\.self).count
 
         XCTAssertGreaterThan(outside, 100, "no outline 4 pt outside the area")
         XCTAssertEqual(onTheArea, 0, "the outline is drawn on the area's own edge, not offset")
@@ -117,11 +132,8 @@ final class CameraBlurOverlayRenderTests: XCTestCase {
         let second = CameraBlurArea(rect: CGRect(x: 0.1, y: 0.75, width: 0.3, height: 0.15), origin: .drawn)
         let bitmap = try overlay(model([area, second]))
 
-        // The second area is 90 × 60 pt centred at (75, 330); its outline half axes are 49 and 34.
-        let lit = (0 ..< 720).filter { step in
-            let angle = 2 * CGFloat.pi * CGFloat(step) / 720
-            return brightness(bitmap, x: 75 + 49 * cos(angle), y: 330 + 34 * sin(angle)) > 0.3
-        }.count
+        // The second area is 90 × 60 pt centred at (75, 330); its outline half sizes are 49 and 34.
+        let lit = samples(bitmap, halfWidth: 49, halfHeight: 34, centreX: 75, centreY: 330).filter(\.self).count
 
         XCTAssertGreaterThan(lit, 100, "the second area has no outline")
     }
