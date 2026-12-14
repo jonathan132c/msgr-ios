@@ -2274,8 +2274,9 @@ Two registered iPhones (A and B, each with notifications allowed) with an accept
 Jennings" as B sees it; Xcode's Console (or `log stream`) attached to B.
 
 1. On B send a text to A. On A react ❤️ to it. With B backgrounded: Expected: one notification titled "Mara Jennings",
-   body "Mara Jennings liked your comment", with the message sound; tapping it opens the chat with A.
-2. Repeat with a photo and a file B sent. Expected: "… liked your photo" and "… liked your file".
+   body "Mara Jennings loves your message", with the message sound; tapping it opens the chat with A.
+2. Repeat with a photo and a file B sent. Expected: the same "… loves your message" for each (MSGR-5.26-IOS: the copy
+   follows the emoji, not the target; the other emoji copy is the MSGR-5.26-IOS section below).
 3. Turn B's "Show message text" off and App lock on; repeat step 1. Expected: the same title and body.
 4. With B open on a DIFFERENT chat, react from A. Expected: the in-app banner with the same title and body; no system
    notification. With B open on the chat with A: no banner.
@@ -2296,6 +2297,51 @@ Jennings" as B sees it; Xcode's Console (or `log stream`) attached to B.
 | Step 4: banner over another chat / none on A's chat | |
 | Step 5: any notification on B? (yes / no) | |
 | Step 6: wake payload contents | |
+
+## MSGR-5.26-IOS — Reaction notification copy
+
+A peer's reaction to the user's own message notifies with a body picked by the reaction's emoji and never by what was
+reacted to: 👍 "<sender> liked your message", 👎 "<sender> disliked your message", ❤️ "<sender> loves your message",
+any other emoji "<sender> reacted to your message", `<sender>` being the reacting contact's display name. Skin tones and
+variation selectors are ignored; other hearts (💙 🧡) and ZWJ sequences read "reacted to". The same copy serves the
+extension's rewrite of the push, the backgrounded local notification and the in-app banner. Automated pins:
+`ReactionNotificationCopyTests` (the mapping), `ExtensionReactionNotificationTests` (a REAL encrypted reaction through
+`NotificationServiceCore.didReceive`), `DeliveryModelReactionNotificationTests` (local notification and banner),
+`MessageStoreReactionNotificationTests` (the stored emoji), and on a simulator `InAppBannerReactionUITests` and
+`NotificationTapReactionUITests`. A simulator gets no APNs push, so the live path is observable only on phones.
+
+Two registered iPhones (A and B, each with notifications allowed) with an accepted direct chat; A's profile name "Mara
+Jennings" as B sees it; B has sent A a text. B is backgrounded for steps 1-5 and 7.
+
+1. On A long-press B's text and react 👍. Expected on B: one notification with the message sound, titled "Mara
+   Jennings", body "Mara Jennings liked your message"; tapping it opens the chat with A.
+2. On A change the reaction to 👎. Expected: "Mara Jennings disliked your message".
+3. On A change the reaction to ❤️. Expected: "Mara Jennings loves your message".
+4. On A react 😂 from the quick bar, then 🔥 from the extended picker. Expected: "Mara Jennings reacted to your
+   message" each time.
+5. On A react with a skin-toned 👍 (the extended picker, if it offers one). Expected: "Mara Jennings liked your
+   message".
+6. Open B on a DIFFERENT chat and react 👎 from A. Expected: the in-app banner titled "Mara Jennings" with "Mara
+   Jennings disliked your message" and no system notification. With B open on the chat with A: no banner.
+7. On B turn "Show message text" off and App lock on; repeat step 1. Expected: the same title and body, and no message
+   text anywhere in the notification.
+8. Remove a reaction on A; react on A to a message A sent; lock the chat on B (MSGR-33.10-IOS) and react on A.
+   Expected: no notification on B for any of them.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 1: title / body / tap opened chat | |
+| Step 2: body | |
+| Step 3: body | |
+| Step 4: body for 😂 / body for 🔥 | |
+| Step 5: body for the skin-toned 👍 | |
+| Step 6: banner title / body / system notification posted? / banner on A's chat? | |
+| Step 7: title / body with previews off + App lock on | |
+| Step 8: any notification on B? (yes / no) | |
 
 ## MSGR-4.31-IOS — the composer clears after every send
 

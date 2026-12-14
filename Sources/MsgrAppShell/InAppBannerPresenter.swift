@@ -11,7 +11,8 @@ struct InAppBannerPresentation: Equatable, Sendable {
     let avatar: Data?
     let body: String
     let count: Int
-    /// MSGR-19.5-IOS: a reaction's banner (its body is the "<name> liked your …" copy, never a message count).
+    /// MSGR-19.5-IOS: a reaction's banner (its body is the "<name> liked / disliked / loves / reacted to your message"
+    /// copy, never a message count).
     var isReaction = false
 
     var openLabel: String {

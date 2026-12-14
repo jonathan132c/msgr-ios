@@ -12,8 +12,9 @@ public struct InAppBannerMessage: Equatable, Sendable {
     public let isGroup: Bool
     public let mentionsSelf: Bool
     public let extensionNotified: Bool
-    /// MSGR-19.5-IOS: a peer's reaction to this account's message; `preview` is then its "<name> liked your …" body,
-    /// which carries no message text and is shown whatever the preview setting says.
+    /// MSGR-19.5-IOS: a peer's reaction to this account's message; `preview` is then its "<name> liked / disliked /
+    /// loves / reacted to your message" body, which carries no message text and is shown whatever the preview setting
+    /// says.
     public let isReaction: Bool
 
     public init(

@@ -31,23 +31,36 @@ public enum NotificationPayload {
         return trimmed.isEmpty ? untitled : trimmed
     }
 
-    /// MSGR-19.5-IOS: the ONE copy of a reaction notification's body, shared by the app's banner / local notification
-    /// and the extension's rewrite: "<name> liked your comment" for a text, "… photo" for an image, "… file" for any
-    /// other attachment. `name` is the notification's title (`title(from:)`), so the body never names anyone else.
-    public static func reactionBody(name: String, kind: ReactionTargetKind) -> String {
-        switch kind {
-        case .comment: "\(name) liked your comment"
-        case .photo: "\(name) liked your photo"
-        case .file: "\(name) liked your file"
+    /// MSGR-19.5-IOS / MSGR-5.26-IOS: the ONE copy of a reaction notification's body, shared by the app's banner /
+    /// local notification and the extension's rewrite, picked by the reaction's emoji and never by what was reacted to:
+    /// "<name> liked your message" for 👍, "… disliked your message" for 👎, "… loves your message" for ❤️ and
+    /// "… reacted to your message" for any other emoji. Variation selectors and skin tones are ignored; any other
+    /// sequence (another heart, a ZWJ sequence) falls back to "reacted to". `name` is the notification's title
+    /// (`title(from:)`), so the body never names anyone else.
+    public static func reactionBody(name: String, emoji: String) -> String {
+        switch baseScalars(of: emoji) {
+        case [0x1F44D]: "\(name) liked your message"
+        case [0x1F44E]: "\(name) disliked your message"
+        case [0x2764]: "\(name) loves your message"
+        default: "\(name) reacted to your message"
         }
     }
 
+    /// `emoji`'s scalars without the variation selectors (U+FE0E / U+FE0F) and the skin-tone modifiers, so 👍🏽 and
+    /// ❤ + U+FE0F compare as their base emoji. A ZWJ sequence keeps its joiner and so never equals a single base.
+    private static func baseScalars(of emoji: String) -> [UInt32] {
+        emoji.unicodeScalars
+            .filter { $0.value != 0xFE0E && $0.value != 0xFE0F && !$0.properties.isEmojiModifier }
+            .map(\.value)
+    }
+
     /// MSGR-19.5-IOS: a reaction notification's title (the reactor's display name, by `title(from:)`) and body
-    /// (`reactionBody`), composed on the device from what the decrypted reaction stored — never from the push. The body
-    /// carries no message text, so — like the title — it is shown whatever "Show message text" or App lock say.
+    /// (`reactionBody`, MSGR-5.26-IOS: by the stored emoji), composed on the device from what the decrypted reaction
+    /// stored — never from the push. The body carries no message text, so — like the title — it is shown whatever
+    /// "Show message text" or App lock say.
     public static func reactionCopy(for notification: ReactionNotification) -> (title: String, body: String) {
         let name = title(from: notification.title)
-        return (name, reactionBody(name: name, kind: notification.kind))
+        return (name, reactionBody(name: name, emoji: notification.emoji))
     }
 
     /// True for the relay's alert push: the versioned marker AND an OS alert. A silent or control push is not one.

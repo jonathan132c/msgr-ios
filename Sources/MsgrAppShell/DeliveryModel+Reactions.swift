@@ -3,8 +3,9 @@ import MsgrNotificationService
 import MsgrStorage
 
 /// MSGR-19.5-IOS: a peer's reaction to this account's own message (the coordinator's `onReaction`, after the
-/// reaction was decrypted and committed and before its ack) raises the reactor's name over "<name> liked your comment /
-/// photo / file", composed here from the store (`NotificationPayload.reactionCopy`), never from a push.
+/// reaction was decrypted and committed and before its ack) raises the reactor's name over "<name> liked / disliked /
+/// loves / reacted to your message" (MSGR-5.26-IOS: by the reaction's emoji), composed here from the store
+/// (`NotificationPayload.reactionCopy`), never from a push.
 ///
 /// Invariants:
 /// - While the app is active: the in-app banner (MSGR-19.2-IOS) over any screen but that conversation, under the

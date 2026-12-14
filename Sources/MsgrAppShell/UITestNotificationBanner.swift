@@ -34,7 +34,8 @@ import UserNotifications
             /// The relay's generic alert.
             case inbox
             /// MSGR-19.5-IOS: Mara's reaction to this account's text / photo / file, posted as the production
-            /// `LocalMessageNotifier` banner with the copy `NotificationPayload.reactionCopy` composes from the store.
+            /// `LocalMessageNotifier` banner with the copy `NotificationPayload.reactionCopy` composes from the store
+            /// (MSGR-5.26-IOS: ❤️ reads "loves your message" whatever the target is).
             case reactionComment = "reaction-comment"
             case reactionPhoto = "reaction-photo"
             case reactionFile = "reaction-file"

@@ -3,9 +3,10 @@ import XCTest
 /// MSGR-19.5-IOS AC2 / AC3 / AC5, driven: Mara's reaction to this account's text, photo or file arrives through the
 /// opt-in encrypted relay (`-msgr-ui-test-in-app-banner`: real Signal sessions, the production coordinator and its
 /// `onReaction` callback — only transport is substituted) while the app is open. Over another chat it raises the
-/// MSGR-19.2-IOS banner titled "Mara Okafor" with "Mara Okafor liked your comment / photo / file"; with her chat on
-/// screen, or for her reaction to her OWN message, nothing appears. Every negative assertion follows the relay's
-/// terminal completion signal, which waits for the banner decision itself — never a sleep.
+/// MSGR-19.2-IOS banner titled "Mara Okafor" with "Mara Okafor loves your message" (MSGR-5.26-IOS: the fixture reacts
+/// ❤️, and the copy follows the emoji, never the text / photo / file); with her chat on screen, or for her reaction to
+/// her OWN message, nothing appears. Every negative assertion follows the relay's terminal completion signal, which
+/// waits for the banner decision itself — never a sleep.
 @MainActor
 final class InAppBannerReactionUITests: XCTestCase {
     private var launched: XCUIApplication?
@@ -20,7 +21,7 @@ final class InAppBannerReactionUITests: XCTestCase {
 
         react("comment", in: app)
 
-        assertBanner(app, body: "Mara Okafor liked your comment")
+        assertBanner(app, body: "Mara Okafor loves your message")
         attachScreen("reaction-banner-comment")
     }
 
@@ -28,23 +29,23 @@ final class InAppBannerReactionUITests: XCTestCase {
     func testTappingTheReactionBannerOpensHerChat() {
         let app = launch()
         react("comment", in: app)
-        assertBanner(app, body: "Mara Okafor liked your comment")
+        assertBanner(app, body: "Mara Okafor loves your message")
 
         app.buttons["in-app-banner-open"].tap()
 
         wait(element("conversation-title", in: app), label: "Mara Okafor")
     }
 
-    func testAReactionToMyPhotoOrFileNamesWhatWasLiked() {
+    func testAReactionToMyPhotoOrFileSaysYourMessage() {
         let app = launch()
         react("photo", in: app)
-        assertBanner(app, body: "Mara Okafor liked your photo")
+        assertBanner(app, body: "Mara Okafor loves your message")
         attachScreen("reaction-banner-photo")
         app.buttons["in-app-banner-dismiss"].tap()
         XCTAssertTrue(element("in-app-banner", in: app).waitForNonExistence(timeout: 5))
 
         react("file", in: app)
-        assertBanner(app, body: "Mara Okafor liked your file")
+        assertBanner(app, body: "Mara Okafor loves your message")
         attachScreen("reaction-banner-file")
     }
 
