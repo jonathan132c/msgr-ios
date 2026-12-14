@@ -130,7 +130,9 @@ public enum ProvisioningPlaintextValidator {
 ///   `sessionLifetime`, a session that already delivered, a bad ephemeral key, a failed decrypt, an off-contract
 ///   plaintext. On success the session is marked consumed and its private key dropped BEFORE the plaintext is
 ///   returned, so a replay can never open twice.
-/// - The private key never leaves this object, is never serialized, stored or logged.
+/// - The private key never leaves this object, is never serialized, stored or logged — with ONE bounded exception
+///   (MSGR-32.14-IOS): `receiveRetainingHistoryKey` hands it over as a one-shot, memory-only `HistoryDecisionKey` that
+///   can open only a `msgr-history-transfer` envelope. The session is consumed either way.
 public final class NewDeviceProvisioner: @unchecked Sendable {
     /// How long a session accepts an envelope: the server's `PROVISIONING_TIMEOUT_MS` (10 minutes).
     public static let sessionLifetime: TimeInterval = 600
@@ -187,6 +189,29 @@ public final class NewDeviceProvisioner: @unchecked Sendable {
         _ body: ProvisioningEnvelopeBody,
         at address: String
     ) throws(NewDeviceRefusal) -> ValidatedProvisioning {
+        try open(body, at: address, keep: false).validated
+    }
+
+    /// `receive`, and the session's private key is handed over as a one-shot `HistoryDecisionKey` instead of being
+    /// dropped (MSGR-32.14-IOS): the phone's later Transfer history / Start fresh decision is sealed to this same
+    /// link-session public key, so the iPad must still hold the key to open it. The session is consumed exactly as
+    /// `receive` consumes it — a provisioning replay is still `.replayed` — and the returned key can open ONLY a
+    /// `msgr-history-transfer` envelope (`HistoryDecisionKey.open`), never a provisioning one.
+    public func receiveRetainingHistoryKey(
+        _ body: ProvisioningEnvelopeBody,
+        at address: String
+    ) throws(NewDeviceRefusal) -> (ValidatedProvisioning, HistoryDecisionKey) {
+        let opened = try open(body, at: address, keep: true)
+        guard let key = opened.historyKey else { throw .undecryptable }
+        return (opened.validated, key)
+    }
+
+    /// The one core both entry points share, so the refusal order and the consume step exist exactly once.
+    private func open(
+        _ body: ProvisioningEnvelopeBody,
+        at address: String,
+        keep: Bool
+    ) throws(NewDeviceRefusal) -> (validated: ValidatedProvisioning, historyKey: HistoryDecisionKey?) {
         lock.lock()
         defer { lock.unlock() }
         guard var current = session, current.address == address else { throw .unknownAddress }
@@ -201,9 +226,60 @@ public final class NewDeviceProvisioner: @unchecked Sendable {
             throw .undecryptable
         }
         guard let validated = ProvisioningPlaintextValidator.validate(plaintext) else { throw .invalidPlaintext }
+        let kept = keep ? HistoryDecisionKey(key) : nil
         current.consumed = true
         current.privateKey = nil
         session = current
-        return validated
+        return (validated, kept)
+    }
+}
+
+/// The link session's private key, kept past the provisioning envelope for exactly ONE history decision
+/// (MSGR-32.14-IOS, docs/history-transfer.md "Consumer").
+///
+/// Invariants:
+/// - Memory only: never stored, serialized, logged or described (`description` is redacted, the mirror is empty).
+/// - It can open only an HKDF `msgr-history-transfer` envelope, through `HistoryTransferEnvelope.open` with the
+///   binding the iPad itself holds; it can never decrypt a provisioning envelope.
+/// - One shot: the first `open` — a decision, a refusal or a failure alike — drops the key, so a second envelope, a
+///   replay or a late frame opens nothing. `discard()` drops it earlier (a timeout, a stop, a failed link).
+public final class HistoryDecisionKey: @unchecked Sendable, CustomStringConvertible, CustomReflectable {
+    private let lock = NSLock()
+    private var key: PrivateKey?
+
+    init(_ key: PrivateKey) {
+        self.key = key
+    }
+
+    /// Whether the key was dropped (used, or discarded).
+    public var isDiscarded: Bool {
+        lock.withLock { key == nil }
+    }
+
+    /// Opens `body` once: the decision when it parses and carries exactly `expected`; nil otherwise (a wrong key, a
+    /// tampered body, another account, device or session, a malformed plaintext, or an earlier call).
+    public func open(
+        _ body: ProvisioningEnvelopeBody,
+        expecting expected: HistoryTransferEnvelope.Binding
+    ) -> HistoryTransferEnvelope.Plaintext? {
+        let taken: PrivateKey? = lock.withLock {
+            defer { key = nil }
+            return key
+        }
+        guard let taken else { return nil }
+        return HistoryTransferEnvelope.open(body, with: taken, expecting: expected)
+    }
+
+    /// Drops the key.
+    public func discard() {
+        lock.withLock { key = nil }
+    }
+
+    public var description: String {
+        "HistoryDecisionKey(<redacted>)"
+    }
+
+    public var customMirror: Mirror {
+        Mirror(self, children: [], displayStyle: .class)
     }
 }

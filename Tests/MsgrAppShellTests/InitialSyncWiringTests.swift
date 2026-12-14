@@ -61,7 +61,7 @@ final class InitialSyncWiringTests: XCTestCase {
         let fixture = try ShellFixture()
         defer { fixture.remove() }
 
-        XCTAssertNil(environment(fixture).makeInitialSync(credential: fixture.credential, privacy: nil))
+        XCTAssertNil(environment(fixture).makeInitialSync(credential: fixture.credential, privacy: nil, history: nil))
     }
 
     func testResumeRequestsTheStateFromDevice1ThroughTheProductionSender() async throws {
@@ -73,7 +73,9 @@ final class InitialSyncWiringTests: XCTestCase {
         let relay = RouteStubURLProtocol.makeServer(credential: credential)
         relay.on(route, RouteResponse.json(404, "{}"))
         let model = try XCTUnwrap(
-            environment(fixture, client: relay.client).makeInitialSync(credential: credential, privacy: nil)
+            environment(fixture, client: relay.client).makeInitialSync(
+                credential: credential, privacy: nil, history: nil
+            )
         )
 
         model.resume()
@@ -100,7 +102,9 @@ final class InitialSyncWiringTests: XCTestCase {
             LinkedStateImportData(contacts: [], groups: [], conversations: [], settings: settings),
             snapshotId: "snap", timestamp: 1
         )
-        let model = try XCTUnwrap(environment(fixture).makeInitialSync(credential: credential, privacy: nil))
+        let model = try XCTUnwrap(
+            environment(fixture).makeInitialSync(credential: credential, privacy: nil, history: nil)
+        )
 
         model.resume()
         await model.pending?.value
@@ -117,7 +121,7 @@ final class InitialSyncWiringTests: XCTestCase {
         let credential = linked(fixture)
         let environment = environment(fixture)
         fixture.server.on("GET /v1/keys/\(credential.aci)/1", RouteResponse.json(404, "{}"))
-        let model = try XCTUnwrap(environment.makeInitialSync(credential: credential, privacy: nil))
+        let model = try XCTUnwrap(environment.makeInitialSync(credential: credential, privacy: nil, history: nil))
         model.resume()
         await model.pending?.value
         XCTAssertTrue(model.isSyncing)
