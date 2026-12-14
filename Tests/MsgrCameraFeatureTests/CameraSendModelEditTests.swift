@@ -88,7 +88,7 @@ final class CameraSendModelEditTests: XCTestCase {
     func testAPhotoOffersCropAndRotateDrawThenAddText() async throws {
         let model = try await harness().model
 
-        XCTAssertEqual(model.availableTools, [.cropRotate, .draw, .addText])
+        XCTAssertEqual(model.availableTools, [.cropRotate, .draw, .addText, .blurFaces])
         model.toggleTool(.cropRotate)
         model.toggleTool(.addText)
         XCTAssertTrue(model.isActive(.addText), "Add text did not replace Crop and rotate as the active tool")

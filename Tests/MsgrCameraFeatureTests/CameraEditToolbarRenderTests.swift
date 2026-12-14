@@ -27,12 +27,16 @@ final class CameraEditToolbarRenderTests: XCTestCase {
         }
     }
 
-    private func model(kind: CameraCaptureKind = .photo) throws -> CameraSendModel {
+    private func model(
+        kind: CameraCaptureKind = .photo, detect: @escaping @Sendable (Data) async throws -> [CGRect] = { _ in [] }
+    ) throws -> CameraSendModel {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         return try CameraSendModel(
             destination: .chatList,
             capture: store.write(CameraEditFixture.encoded(width: 30, height: 40), kind: kind),
-            seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult() }, hdDefault: { false }),
+            seams: CameraSendSeams(
+                recipients: { [] }, send: { _ in CameraSendResult() }, hdDefault: { false }, detectFaces: detect
+            ),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
     }
@@ -156,6 +160,30 @@ final class CameraEditToolbarRenderTests: XCTestCase {
         XCTAssertGreaterThan(active.fill, 0.85, "active Add text is not drawn white (\(active.fill))")
         XCTAssertLessThan(active.darkest, 0.3, "active Add text's glyph is not dark ink (\(active.darkest))")
         XCTAssertLessThan(other.fill, 0.2, "Draw is drawn active beside Add text (\(other.fill))")
+    }
+
+    // MARK: MSGR-31.8-IOS: Blur faces
+
+    func testActiveBlurFacesIsDrawnWhiteWithDarkInkAndInactiveAsTheDarkChip() throws {
+        let model = try model(detect: { _ in [] })
+        let inactive = try sample(draw(model), tool: .blurFaces)
+        model.toggleTool(.blurFaces)
+        let bitmap = try draw(model)
+
+        let active = try sample(bitmap, tool: .blurFaces)
+        let other = try sample(bitmap, tool: .addText)
+
+        XCTAssertLessThan(inactive.fill, 0.2, "inactive Blur faces is not the dark chip (\(inactive.fill))")
+        XCTAssertGreaterThan(inactive.brightest, 0.7, "inactive Blur faces' glyph is not white (\(inactive.brightest))")
+        XCTAssertGreaterThan(active.fill, 0.85, "active Blur faces is not drawn white (\(active.fill))")
+        XCTAssertLessThan(active.darkest, 0.3, "active Blur faces' glyph is not dark ink (\(active.darkest))")
+        XCTAssertLessThan(other.fill, 0.2, "Add text is drawn active beside Blur faces (\(other.fill))")
+    }
+
+    /// The toolbar has one slot per tool: four 44 pt buttons and three 6 pt gaps.
+    func testAPhotosToolbarHoldsTheFourToolsOnOneChip() {
+        XCTAssertEqual(CameraEditTool.allCases.count, 4)
+        XCTAssertEqual(Self.toolbarWidth, 4 * 44 + 3 * 6)
     }
 
     /// A clip's toolbar lays out ONE 44 pt button (Add text); a photo's one per tool, 6 pt apart.

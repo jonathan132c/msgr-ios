@@ -47,6 +47,7 @@ extension CameraEditTool {
         case .cropRotate: "camera-edit-crop-rotate"
         case .draw: "camera-edit-draw"
         case .addText: "camera-edit-add-text"
+        case .blurFaces: "camera-edit-blur-faces"
         }
     }
 }
@@ -121,10 +122,11 @@ struct CameraEditedPhoto: View {
     var body: some View {
         let editing = model.isActive(.cropRotate)
         let drawing = model.isActive(.draw)
+        let blurring = model.isActive(.blurFaces)
         let pixelSize = CGSize(width: image.width, height: image.height)
         let key = RenderKey(
             turns: model.editList.quarterTurns, crop: editing ? nil : model.editList.crop,
-            strokes: model.editList.strokes
+            strokes: model.editList.strokes, blurs: model.editList.blurs
         )
         // Until the new render lands, the previous one (or the decode) stays up, never a blank frame.
         // MSGR-11.236-IOS: deliberately NOT gated on `rendered?.key == key` — that would flash the unedited decode
@@ -142,8 +144,14 @@ struct CameraEditedPhoto: View {
                     // MSGR-31.18-IOS: the text items over the edited picture (hidden while the crop is reframed).
                     // MSGR-11.260-IOS: inert while Draw is active, so a stroke that starts on a text item reaches
                     // `drawDrag` below instead of moving the text (each item's high-priority drag would win it).
+                    // MSGR-31.8-IOS: inert while Blur faces is active too, so a drag that starts on text adds a blur.
                     CameraEditTextOverlay(model: model, fitted: fitted)
-                        .allowsHitTesting(!drawing)
+                        .allowsHitTesting(!drawing && !blurring)
+                }
+                // MSGR-31.8-IOS: the blur areas' dashed outlines, only while Blur faces is active. The areas stay in
+                // the edit list (and blurred in the render) when the tool is put away.
+                if blurring {
+                    CameraBlurOverlay(model: model, fitted: fitted, pixelSize: pixelSize)
                 }
                 // MSGR-31.17-IOS: the stroke under the finger, and any committed stroke whose render is still in
                 // flight, drawn live over the photo until the flattener's render shows it. MSGR-11.238-IOS: mounted
@@ -159,6 +167,7 @@ struct CameraEditedPhoto: View {
             .contentShape(Rectangle())
             .gesture(freeCropDrag(fitted: fitted), including: editing ? .all : .subviews)
             .gesture(drawDrag(fitted: fitted, pixelSize: pixelSize), including: drawing ? .all : .subviews)
+            .gesture(blurDrag(fitted: fitted, pixelSize: pixelSize), including: blurring ? .all : .subviews)
         }
         .task(id: key) {
             // A superseded (cancelled) render, or one for another key, is never applied, nor does it blank the frame.
@@ -221,15 +230,23 @@ struct CameraEditedPhoto: View {
             }
     }
 
-    /// What is drawn: the turns, the crop unless the crop frame is being edited (nil), and (MSGR-31.17-IOS) the
-    /// committed strokes.
+    /// MSGR-31.8-IOS: Blur faces' area, from the start of a drag to its end; a tap on an area is the area's own.
+    private func blurDrag(fitted: CGRect, pixelSize: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: CameraSendStyle.editGap).onEnded { drag in
+            model.addBlurArea(from: drag.startLocation, to: drag.location, fitted: fitted, pixelSize: pixelSize)
+        }
+    }
+
+    /// What is drawn: the turns, the crop unless the crop frame is being edited (nil), and the committed strokes
+    /// (MSGR-31.17-IOS) and blur areas (MSGR-31.8-IOS).
     struct RenderKey: Hashable {
         let turns: Int
         let crop: CameraCrop?
         var strokes: [CameraStroke] = []
+        var blurs: [CameraBlurArea] = []
 
         var isIdentity: Bool {
-            turns == 0 && (crop == nil || crop == .original) && strokes.isEmpty
+            turns == 0 && (crop == nil || crop == .original) && strokes.isEmpty && blurs.isEmpty
         }
     }
 
@@ -254,7 +271,9 @@ struct CameraEditedPhoto: View {
         }
     ) async -> Rendered? {
         let source = Rendered(key: key, image: image)
-        let list = CameraEditList(quarterTurns: key.turns, crop: key.crop ?? .original, strokes: key.strokes)
+        let list = CameraEditList(
+            quarterTurns: key.turns, crop: key.crop ?? .original, strokes: key.strokes, blurs: key.blurs
+        )
         let work = Task.detached { () -> Rendered? in
             guard !Task.isCancelled else { return nil }
             guard !list.isIdentity, let drawn = try? renderer(source.image, list) else {

@@ -183,6 +183,17 @@ public enum CameraSendStyle {
     /// (scale 0.5 on a short photo), so its frame is raised to the 44 pt minimum.
     public static let textItemMinTarget = MsgrMetric.minHitTarget
 
+    // MARK: Blur faces (MSGR-31.8-IOS)
+
+    /// A blur area's dashed outline: colour, line width, dash and gap lengths, and how far it sits outside the area.
+    public static let blurOutline = MsgrColor.cameraBlurOutline
+    public static let blurOutlineWidth = MsgrMetric.cameraSendBlurOutlineWidth
+    public static let blurOutlineDash = [MsgrMetric.cameraSendBlurDash, MsgrMetric.cameraSendBlurDashGap]
+    public static let blurOutlineOffset = MsgrMetric.cameraSendBlurOutlineOffset
+    /// An area's smallest touch target on each axis: the area itself can be far smaller (a thumbnail face), so its
+    /// frame is raised to the 44 pt minimum.
+    public static let blurItemMinTarget = MsgrMetric.minHitTarget
+
     // MARK: Sheet
 
     public static let sheetHeight = MsgrMetric.cameraSendSheetHeight

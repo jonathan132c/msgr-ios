@@ -40,8 +40,9 @@ public enum CameraCrop: Hashable, Sendable {
 /// Later tools (Draw — MSGR-31.17-IOS's `strokes` —, Add text, Blur faces) add their own entries to THIS list and
 /// their own pass to the same flattener; they never build a parallel pipeline. MSGR-31.18-IOS's Add text does: its
 /// `texts` (CameraEditList+Text.swift) are drawn by the flattener's text pass (photo) or burned into the clip's frames
-/// at Send (`CameraVideoBurner`). The geometry here is pure, so the review's preview and the flatten at Send resolve
-/// the same rectangle.
+/// at Send (`CameraVideoBurner`). MSGR-31.8-IOS's Blur faces does: its `blurs` (CameraEditList+Blur.swift) are blurred
+/// by the flattener's blur pass, before the strokes and the text, so ink and text stay sharp. The geometry here is
+/// pure, so the review's preview and the flatten at Send resolve the same rectangle.
 public struct CameraEditList: Hashable, Sendable {
     /// Clockwise quarter turns, 0…3.
     public private(set) var quarterTurns = 0
@@ -57,15 +58,24 @@ public struct CameraEditList: Hashable, Sendable {
     /// (CameraEditList+Draw.swift).
     public internal(set) var strokes: [CameraStroke] = []
 
-    public init(quarterTurns: Int = 0, crop: CameraCrop = .original, strokes: [CameraStroke] = []) {
+    /// MSGR-31.8-IOS: Blur faces' areas, oldest first, in unit coordinates of the ROTATED picture
+    /// (CameraEditList+Blur.swift).
+    public internal(set) var blurs: [CameraBlurArea] = []
+
+    public init(
+        quarterTurns: Int = 0, crop: CameraCrop = .original, strokes: [CameraStroke] = [],
+        blurs: [CameraBlurArea] = []
+    ) {
         self.quarterTurns = Self.normalized(quarterTurns)
         self.crop = Self.clamped(crop)
         self.strokes = strokes.compactMap(\.sanitized)
+        self.blurs = blurs.compactMap(\.sanitized)
     }
 
-    /// True when nothing is edited: the capture is sent exactly as captured. A text item is an edit (MSGR-31.18-IOS).
+    /// True when nothing is edited: the capture is sent exactly as captured. A text item is an edit (MSGR-31.18-IOS),
+    /// and so is a blur area (MSGR-31.8-IOS: forgetting it here would send a blur-only list's unblurred original).
     public var isIdentity: Bool {
-        !hasGeometryEdits && strokes.isEmpty && texts.isEmpty
+        !hasGeometryEdits && strokes.isEmpty && texts.isEmpty && blurs.isEmpty
     }
 
     /// Whether the picture is turned or cropped (Crop and rotate's edits, which a clip never takes).
@@ -73,14 +83,15 @@ public struct CameraEditList: Hashable, Sendable {
         quarterTurns != 0 || !resolvesToWholePicture
     }
 
-    /// Turns the picture 90° clockwise. A free crop and every stroke turn with it, so they still cover the same part
-    /// of the picture.
+    /// Turns the picture 90° clockwise. A free crop, every stroke and every blur area turn with it, so they still cover
+    /// the same part of the picture.
     public mutating func rotateClockwise() {
         quarterTurns = Self.normalized(quarterTurns + 1)
         if case let .free(rect) = crop {
             crop = .free(CGRect(x: 1 - rect.maxY, y: rect.minX, width: rect.height, height: rect.width))
         }
         strokes = strokes.map(\.turnedClockwise)
+        blurs = blurs.map(\.turnedClockwise)
     }
 
     /// Sets the crop (a free rectangle is clamped inside the picture and to the minimum size).

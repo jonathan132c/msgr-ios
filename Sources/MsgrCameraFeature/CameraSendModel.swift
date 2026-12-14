@@ -57,8 +57,13 @@ public final class CameraSendModel {
     public internal(set) var pendingStroke: [CGPoint] = []
     /// MSGR-31.18-IOS: Add text's draft (CameraSendModel+Text.swift), placed as a text item by Done.
     public var textDraft = ""
+    /// MSGR-31.8-IOS: Blur faces' detection (CameraSendModel+Blur.swift): once per capture, the first time the tool is
+    /// turned on.
+    public internal(set) var faceDetection: CameraFaceDetectionState = .idle
+    /// The detection in flight; tests await it.
+    @ObservationIgnored public internal(set) var detectionTask: Task<Void, Never>?
 
-    @ObservationIgnored private let seams: CameraSendSeams
+    @ObservationIgnored let seams: CameraSendSeams
     @ObservationIgnored private let store: CameraCaptureStore
     @ObservationIgnored private let onBack: @MainActor () -> Void
     @ObservationIgnored private let onClose: @MainActor () -> Void

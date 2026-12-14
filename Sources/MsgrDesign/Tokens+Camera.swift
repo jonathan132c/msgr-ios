@@ -48,6 +48,8 @@ public extension MsgrColor {
     static let cameraVideoShutterFill = MsgrColor.warnFade
     /// The status line's recording dot (`background: var(--warn-1)`).
     static let cameraRecordingDot = MsgrColor.warn1
+    /// MSGR-31.8-IOS: a blur area's dashed outline over the picture (`outline: 1.5px dashed rgba(255,255,255,.7)`).
+    static let cameraBlurOutline = Color(hex: 0xFFFFFF).opacity(0.7)
 }
 
 /// The review's Draw pen inks (MSGR-31.17-IOS, design/msgr/CameraSend.dc.html): white and the palette's `--ink-blue`,
