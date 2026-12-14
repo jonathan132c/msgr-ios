@@ -26,6 +26,43 @@ final class GroupInfoModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .failed)
     }
 
+    /// MSGR-11.258-IOS: a retry after a failed first load is `.loading` while the read is in flight (the inspector
+    /// draws its spinner from it), then `.ready`.
+    func testARetryAfterAFailureIsLoadingWhileInFlight() async {
+        let groups = RecordingGroups(info: GroupInfoFixture.info)
+        groups.failLoads(1)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
+        await model.load()
+        XCTAssertEqual(model.phase, .failed)
+        XCTAssertNil(model.info)
+
+        let gate = DisbandGate()
+        groups.loadGate = gate
+        let retry = Task { await model.load() }
+        await gate.waitForArrival()
+        XCTAssertEqual(model.phase, .loading, "a retry in flight still read as failed")
+        await gate.release()
+        await retry.value
+
+        XCTAssertEqual(model.phase, .ready)
+        XCTAssertNotNil(model.info)
+        XCTAssertEqual(groups.loadCount, 2)
+    }
+
+    /// A reload that already has the group (after an action, or back from Add members) never flips to `.loading`.
+    func testAReloadWithTheGroupKeepsItsPhase() async {
+        let groups = RecordingGroups(info: GroupInfoFixture.info)
+        let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
+        await model.load()
+        let gate = DisbandGate()
+        groups.loadGate = gate
+        let reload = Task { await model.load() }
+        await gate.waitForArrival()
+        XCTAssertEqual(model.phase, .ready)
+        await gate.release()
+        await reload.value
+    }
+
     func testAnAdminsPermissionPickReachesTheSeamAndReloads() async {
         let groups = RecordingGroups(info: GroupInfoFixture.info)
         let model = GroupInfoModel(conversationID: "c", groups: groups, mute: .unused)
@@ -192,8 +229,31 @@ final class RecordingGroups: GroupManaging, @unchecked Sendable {
         }
     }
 
+    /// MSGR-11.258-IOS: how many `groupInfo` reads came in, the next `failLoads` of them throw, and `loadGate` (when
+    /// set) holds each at its start until released.
+    var loadGate: DisbandGate?
+    private var loadFailures = 0
+    private var loads = 0
+
+    var loadCount: Int {
+        lock.withLock { loads }
+    }
+
+    func failLoads(_ count: Int) {
+        lock.withLock { loadFailures = count }
+    }
+
     func groupInfo(conversationID _: String) async throws -> GroupInfo {
-        lock.withLock { info }
+        let gate = lock.withLock { loadGate }
+        await gate?.arrive()
+        let outcome: GroupInfo? = lock.withLock {
+            loads += 1
+            guard loadFailures > 0 else { return info }
+            loadFailures -= 1
+            return nil
+        }
+        guard let outcome else { throw GroupActionError.failed }
+        return outcome
     }
 
     func setPermission(_ kind: GroupPermissionKind, to access: GroupAccess, conversationID: String) async throws {

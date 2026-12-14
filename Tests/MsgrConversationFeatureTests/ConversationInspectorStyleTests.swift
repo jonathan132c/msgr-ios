@@ -45,9 +45,10 @@ final class ConversationInspectorStyleTests: XCTestCase {
         XCTAssertEqual(ConversationInspectorStyle.addBorder, MsgrColor.timerInactiveRing)
     }
 
-    func testLeaveGroupIsA48PtWarnTintButton() {
+    /// MSGR-11.258-IOS: warnSoft (MSGR-27.8-IOS's soft destructive button), not the artboard's `--warn-tint`.
+    func testLeaveGroupIsA48PtWarnSoftButton() {
         XCTAssertEqual(ConversationInspectorStyle.leaveHeight, 48)
-        XCTAssertEqual(ConversationInspectorStyle.leaveFill, MsgrColor.warnTint)
+        XCTAssertEqual(ConversationInspectorStyle.leaveFill, MsgrColor.warnSoft)
         XCTAssertEqual(ConversationInspectorStyle.leaveInk, MsgrColor.warn)
     }
 

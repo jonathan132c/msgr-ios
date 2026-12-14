@@ -138,7 +138,13 @@ extension GroupInfoInspectorView {
 
     private func memberRow(_ member: GroupInfoMember, showsTopBorder: Bool) -> some View {
         HStack(spacing: ConversationInspectorStyle.rowGap) {
-            InspectorMemberAvatar(member: member)
+            GroupMemberAvatar(
+                member: member,
+                size: ConversationInspectorStyle.memberAvatarSize,
+                cornerRadius: ConversationInspectorStyle.memberAvatarRadius,
+                initialsFont: ConversationInspectorStyle.memberInitialsFont
+            )
+            .msgrTestFrame("group-inspector-member-avatar-\(member.id)")
             Text(member.isSelf ? GroupInfoPresenter.you : member.name)
                 .font(ConversationInspectorStyle.rowFont)
                 .foregroundStyle(ConversationInspectorStyle.ink)
@@ -175,5 +181,6 @@ extension GroupInfoInspectorView {
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(model.isDisbanding)
         .accessibilityIdentifier("group-inspector-leave")
+        .msgrTestFrame("group-inspector-leave")
     }
 }
