@@ -305,8 +305,11 @@ sync": `groupId`, `timestamp`, nested `content`) whose content is
 own-device copy, and no new kind (a receiver predating it only records it). A receiving own device holding the
 confirmed group sets the stored flag and writes the "You …" row when the flag differs (the next fetch then finds no
 difference); when a fetch already stored the value and wrote the group form for this change as the chat's latest
-requirement row, that row is rewritten into the "You …" row. The relay stays authoritative: the next fetch stores what
-it returns. Without the copy, the fetch alone attributes the change only when this account is the only admin on both
+requirement row, that row is rewritten into the "You …" row. MSGR-11.263-IOS: own-device group copies are ordered per
+group, newest `timestamp` wins: a copy applies only when its `timestamp` is newer than the newest one already applied
+for that group (equal: `true` wins), so an older or equal copy that arrives late changes nothing, and the sending device
+sends the copy after the group key distribution. The relay stays authoritative: the next fetch stores what it returns
+(it carries no stamp). Without the copy, the fetch alone attributes the change only when this account is the only admin on both
 the stored and the fetched roster (nobody else can have made it, 403 for non-admins); otherwise it shows the group form.
 
 ### Group state (`stateCiphertext`, MSGR-6.3-IOS)
