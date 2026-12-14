@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// One chat the review can send a capture to (MSGR-31.14-IOS): the conversation picker's data (MSGR-28.4-IOS — an
@@ -85,16 +86,23 @@ public struct CameraSendSeams: Sendable {
     /// HD shows its state from the first frame; a tap overrides it for that send only and is never written back.
     public let hdDefault: @Sendable () -> Bool
     public let mediaSendUpdate: CameraMediaSendObserver?
+    /// MSGR-31.8-IOS: Blur faces' detector — a photo's bytes in, the faces found out as unit rectangles of the upright
+    /// picture (origin top-left). The default is the on-device Vision detector (`CameraFaceDetector.live`), the
+    /// production behaviour: nothing it is given or returns leaves the process. The shell passes it explicitly, and
+    /// only a DEBUG UI-test launch replaces it (`-msgr-ui-test-camera-faces`).
+    public let detectFaces: @Sendable (Data) async throws -> [CGRect]
 
     public init(
         recipients: @escaping @Sendable () async throws -> [CameraSendRecipient],
         send: @escaping @Sendable (CameraSendRequest) async throws -> CameraSendResult,
         hdDefault: @escaping @Sendable () -> Bool,
-        mediaSendUpdate: CameraMediaSendObserver? = nil
+        mediaSendUpdate: CameraMediaSendObserver? = nil,
+        detectFaces: @escaping @Sendable (Data) async throws -> [CGRect] = CameraFaceDetector.live
     ) {
         self.recipients = recipients
         self.send = send
         self.hdDefault = hdDefault
         self.mediaSendUpdate = mediaSendUpdate
+        self.detectFaces = detectFaces
     }
 }
