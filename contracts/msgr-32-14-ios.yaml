@@ -1,0 +1,51 @@
+# MSGR-32.14-IOS — the linked iPad's hand-off to msgr-server for the history DECISION relay.
+#
+# The phone's history decision (msgr-linked-history-transfer-v1, consumed via contracts/msgr-32-4-ios.yaml) reaches
+# the iPad as a SECOND provisioning envelope on the SAME provisioning address, after the first (identity) envelope:
+# the phone sends PUT /provisioning/{address} again, and the iPad reads it on the socket it kept open
+# (DeviceLinkModel hands the socket to HistoryImportCoordinator; HistoryImportCoordinator reads
+# ProvisioningChannel.envelope() -> ProvisioningEnvelopeBody -> HistoryTransferEnvelope.open).
+#
+# The PRODUCER of this interface is msgr-server, and it does NOT provide it today: MSGR-7.1-SERVER's
+# src/provisioning/registry.ts deliver() relays the first envelope and closes the socket with code 1000 (an address
+# is good for exactly one relay). Until a msgr-server ticket publishes msgr-server-provisioning-history-relay-v1,
+# a real iPad's coordinator ends `closed` and imports nothing (docs/history-transfer.md "Open items for the
+# counterpart"); the iPad side is proven here with scripted channels and the DEBUG stub only. msgr-desktop's
+# MSGR-12.8-DESKTOP relies on the same relay. This record declares the requirement; it does not claim it is met.
+#
+# Runtime behaviour the producer must provide (a mock field list cannot carry it, so it is stated here):
+#   - after relaying the provisioning envelope, the address stays open and relays ONE further envelope
+#     (the history decision) to the same socket, unchanged and unstored;
+#   - the address stays open at least decisionWaitMs (15 minutes, HistoryImportCoordinator's timer) after the
+#     first relay, then closes; a socket close before then is read by the iPad as `closed` (no import);
+#   - the decision envelope uses the same body as the provisioning PUT, at most 16 KiB.
+key: MSGR-32.14-IOS
+historyDecisionRelay:
+  consumer: Sources/MsgrAppShell/HistoryImportCoordinator.swift (ProvisioningChannel.envelope)
+  handoff: Sources/MsgrAppShell/Registration/DeviceLinkModel.swift (keeps the socket after PUT /devices/link)
+  transport: PUT /provisioning/{address} (phone) -> the new device's provisioning WebSocket
+  relaysPerAddress: 2
+  decisionWaitMs: 900000
+  maxEnvelopeBytes: 16384
+  producerStatus: not provided by msgr-server today (registry.ts deliver() closes after the first envelope)
+exposes: []
+dependsOn:
+- name: msgr-server-provisioning-history-relay-v1
+  requires:
+    fields:
+    - ephemeralPublicKey
+    - nonce
+    - ciphertext
+    wire:
+      ephemeralPublicKey:
+        name: ephemeralPublicKey
+        nullable: false
+        optional: false
+      nonce:
+        name: nonce
+        nullable: false
+        optional: false
+      ciphertext:
+        name: ciphertext
+        nullable: false
+        optional: false

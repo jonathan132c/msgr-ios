@@ -78,24 +78,37 @@ final class DeviceLinkModel {
     @ObservationIgnored private let exchange: any DeviceLinkExchanging
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let onLinked: @MainActor (DeviceCredential) -> Void
+    @ObservationIgnored private let historyHandoff: (@MainActor (HistoryHandoff) -> Void)?
+    @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var channel: (any ProvisioningChannel)?
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var timer: Task<Void, Never>?
+    /// MSGR-32.14-IOS: the link session's one-shot key and when its QR first showed, kept only while a
+    /// `historyHandoff` sink exists and only until the exchange succeeded (then they travel in the hand-off).
+    @ObservationIgnored private var historyKey: HistoryDecisionKey?
+    @ObservationIgnored private var sessionStartedAt: Date?
 
     /// `sleep` paces the 10-minute session timer (tests inject a controllable one); `onLinked` hands the stored
-    /// credential to the shell's ONE registration install.
+    /// credential to the shell's ONE registration install. `historyHandoff` (MSGR-32.14-IOS): when set, the link
+    /// session's key and socket are NOT dropped after the envelope — once the exchange succeeded they go to it, so the
+    /// phone's later Transfer history / Start fresh decision can still be opened; nil keeps the pre-history behaviour
+    /// (the socket closes as soon as the envelope is received).
     init(
         connector: any ProvisioningConnecting,
         provisioner: NewDeviceProvisioner,
         exchange: any DeviceLinkExchanging,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        historyHandoff: (@MainActor (HistoryHandoff) -> Void)? = nil,
+        now: @escaping @Sendable () -> Date = { Date() },
         onLinked: @escaping @MainActor (DeviceCredential) -> Void
     ) {
         self.connector = connector
         self.provisioner = provisioner
         self.exchange = exchange
         self.sleep = sleep
+        self.historyHandoff = historyHandoff
+        self.now = now
         self.onLinked = onLinked
     }
 
@@ -141,6 +154,9 @@ final class DeviceLinkModel {
         timer = nil
         channel?.cancel()
         channel = nil
+        historyKey?.discard()
+        historyKey = nil
+        sessionStartedAt = nil
         provisioner.discard()
     }
 
@@ -158,6 +174,7 @@ final class DeviceLinkModel {
         }
         channel = opened
         let code = provisioner.begin(address: opened.address)
+        sessionStartedAt = now()
         state = .showing(qrText: code.qrText)
         armTimer(current)
         let body: ProvisioningEnvelopeBody
@@ -177,20 +194,62 @@ final class DeviceLinkModel {
     private func link(_ body: ProvisioningEnvelopeBody, at address: String, _ current: Int) async {
         let validated: ValidatedProvisioning
         do throws(NewDeviceRefusal) {
-            validated = try provisioner.receive(body, at: address)
+            if historyHandoff == nil {
+                validated = try provisioner.receive(body, at: address)
+            } else {
+                let received = try provisioner.receiveRetainingHistoryKey(body, at: address)
+                validated = received.0
+                historyKey = received.1
+            }
         } catch {
             fail(current, error == .expired ? .expired : .refused)
             return
         }
-        channel?.cancel()
-        channel = nil
+        if historyHandoff == nil {
+            channel?.cancel()
+            channel = nil
+        }
         do throws(DeviceLinkExchangeFailure) {
             let credential = try await exchange.link(validated)
+            let handoff = takeHandoff(validated, credential: credential, current: current)
             state = .readyForInitialSync(credential)
+            if let handoff {
+                historyHandoff?(handoff)
+            }
             onLinked(credential)
         } catch {
             fail(current, Self.reason(error))
         }
+    }
+
+    /// The hand-off for a link that just succeeded: the still-open socket, the retained key and the binding the
+    /// phone's decision must carry. Anything missing, or a session that moved on meanwhile, cancels the socket and
+    /// discards the key instead — a half hand-off would leave a key nobody can use.
+    private func takeHandoff(
+        _ validated: ValidatedProvisioning,
+        credential: DeviceCredential,
+        current: Int
+    ) -> HistoryHandoff? {
+        defer {
+            channel = nil
+            historyKey = nil
+            sessionStartedAt = nil
+        }
+        guard historyHandoff != nil, current == generation, let channel, let historyKey,
+              let startedAt = sessionStartedAt
+        else {
+            channel?.cancel()
+            historyKey?.discard()
+            return nil
+        }
+        return HistoryHandoff(
+            channel: channel,
+            key: historyKey,
+            binding: HistoryTransferEnvelope.Binding(
+                aci: validated.aci, deviceId: credential.deviceId, linkCode: validated.linkCode
+            ),
+            linkStartedAt: Int64(startedAt.timeIntervalSince1970 * 1000)
+        )
     }
 
     private func armTimer(_ current: Int) {

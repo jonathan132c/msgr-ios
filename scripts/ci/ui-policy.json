@@ -468,7 +468,27 @@
         "MsgrUITests/RegistrationRestoreUITests",
         "MsgrUITests/LinkedDevicesUITests",
         "MsgrUITests/IPadLinkUITests",
-        "MsgrUITests/IPadInitialSyncUITests"
+        "MsgrUITests/IPadInitialSyncUITests",
+        "MsgrUITests/LinkedHistoryImportUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/HistoryImport*.swift",
+        "Sources/MsgrAppShell/HistoryHandoffSlot.swift",
+        "Sources/MsgrAppShell/AppEnvironment+HistoryImport.swift",
+        "Sources/MsgrAppShell/UITestHistoryImport.swift",
+        "Sources/MsgrProtocol/HistoryImporter*.swift",
+        "Sources/MsgrProtocol/HistoryArchiveKey.swift",
+        "Sources/MsgrProtocol/HistoryArchiveFetching.swift",
+        "Sources/MsgrProtocol/HistoryUITestArchive.swift",
+        "Sources/MsgrStorage/MessageStore+HistoryImport.swift",
+        "UITests/MsgrUITests/LinkedHistoryImportUITests.swift"
+      ],
+      "tests": [
+        "MsgrUITests/LinkedHistoryImportUITests",
+        "MsgrUITests/IPadInitialSyncUITests",
+        "MsgrUITests/IPadLinkUITests"
       ]
     },
     {

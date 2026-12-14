@@ -62,7 +62,12 @@ final class LinkedStateContractReceiptsTests: XCTestCase {
         XCTAssertTrue(text.contains("\nexposes: []\n"), "the ticket exposes no handoff")
         XCTAssertTrue(text.contains("- name: \(Self.name)\n  requires:\n"), "not a {name, requires} entry")
         XCTAssertFalse(text.contains("- MSGR-"), "a bare ticket key is not a contract dependency")
-        XCTAssertEqual(text.components(separatedBy: "\n- name: ").count - 1, 1, "exactly one dependsOn entry")
+        // MSGR-32.14-IOS appended msgr-linked-history-transfer-v1 to the same record: this ticket's entry is still
+        // there exactly once, beside exactly one more.
+        XCTAssertEqual(
+            text.components(separatedBy: "\n- name: \(Self.name)\n").count - 1, 1, "exactly one initial-state entry"
+        )
+        XCTAssertEqual(text.components(separatedBy: "\n- name: ").count - 1, 2, "exactly two dependsOn entries")
         let assigned = try XCTUnwrap(Self.receipts()["assignedContracts"] as? [[String: String]])
         XCTAssertEqual(
             assigned.map { "\($0["name"] ?? ""):\($0["producer"] ?? "")->\($0["consumer"] ?? "")" },

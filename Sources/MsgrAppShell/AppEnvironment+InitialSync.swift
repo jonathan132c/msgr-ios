@@ -29,9 +29,14 @@ extension AppEnvironment {
     /// completion marker is read inside `resume()` off the main actor, so a device that already imported never shows
     /// the overlay and sends nothing. A DEBUG UI-test launch gets the in-process stub (`UITestInitialSync`), never the
     /// network. `privacy` is reloaded (and its Username row refreshed) once the import landed, since the import wrote
-    /// the stored preferences behind its in-memory copy.
+    /// the stored preferences behind its in-memory copy, and `history` (MSGR-32.14-IOS) is told AFTER that reload that
+    /// the initial state is in, so a held history decision may run.
     @MainActor
-    func makeInitialSync(credential: DeviceCredential, privacy: PrivacySettingsModel?) -> InitialSyncModel? {
+    func makeInitialSync(
+        credential: DeviceCredential,
+        privacy: PrivacySettingsModel?,
+        history: HistoryImportCoordinator?
+    ) -> InitialSyncModel? {
         guard credential.deviceId >= DeviceLinkExchange.minimumLinkedDeviceId else { return nil }
         let launchDatabase = database
         let progress = initialStateProgress
@@ -62,6 +67,8 @@ extension AppEnvironment {
                 if let stored = try? UsernamePreferenceStore(database: launchDatabase).loadUsername() {
                     privacy?.setUsername(stored)
                 }
+                // MSGR-32.14-IOS: the phone's history may land only now that the initial state has.
+                history?.initialStateCompleted()
             }
         )
     }

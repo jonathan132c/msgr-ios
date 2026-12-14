@@ -5,7 +5,8 @@ Usage: python3 scripts/linked_state_contract_receipts.py --kit <gantry checkout>
 
 contracts/msgr-32-4-ios.yaml (the blackboard record MSGR-32.4-IOS is registered under; authored by MSGR-32.13-IOS)
   exposes   nothing
-  dependsOn msgr-linked-initial-state-v1 (MSGR-7.4-IOS)
+  dependsOn msgr-linked-initial-state-v1 (MSGR-7.4-IOS); MSGR-32.14-IOS appended msgr-linked-history-transfer-v1, which
+            scripts/linked_history_contract_receipts.py gates (this script checks only its own entry)
 
 Modelled on scripts/device_link_contract_receipts.py. Everything runs the kit's own contract_gate.py on ISOLATED
 copies of the instance (config, normalized stories / dependencies and the whole contract store; never the live store,
@@ -45,6 +46,7 @@ ENGINE_FILES = ("contract_gate.py", "contract_checkers.py", "lane_contracts.py",
 STATE = "msgr-linked-initial-state-v1"
 PRODUCER = "MSGR-7.4-IOS"
 NAMES = [STATE]
+LATER_ENTRY = "msgr-linked-history-transfer-v1"  # MSGR-32.14-IOS's entry in the same record
 
 # side: "producer" mutates the stored MSGR-7.4-IOS record; "candidate-depends" mutates this round's dependsOn.
 MUTATIONS = [
@@ -167,7 +169,11 @@ def main():  # noqa: C901 - one linear receipt run, kept in the 32-2 script's sh
     prod_rel = f"contracts/{slug_of(PRODUCER)}.yaml"
     prod_text = (instance / prod_rel).read_text(encoding="utf-8")
     prod = yaml.safe_load(prod_text)
-    if sorted(d["name"] for d in cand.get("dependsOn") or []) != sorted(NAMES) or cand.get("exposes"):
+    # MSGR-32.14-IOS appended msgr-linked-history-transfer-v1 to this record (gated by
+    # scripts/linked_history_contract_receipts.py): this script's own entry must still be there exactly once, and the
+    # only other entry allowed is that one.
+    depends = sorted(d["name"] for d in cand.get("dependsOn") or [])
+    if depends.count(STATE) != 1 or set(depends) - set(NAMES) - {LATER_ENTRY} or cand.get("exposes"):
         raise SystemExit("the candidate's exposes/dependsOn no longer match this script's assignment")
     if any(not isinstance(d, dict) or not isinstance(d.get("requires"), dict) for d in cand["dependsOn"]):
         raise SystemExit("every dependsOn item must be a {name, requires} map, never a bare ticket key")

@@ -85,6 +85,10 @@ public struct ShellView: View {
     @State var onboarding: OnboardingGate?
     /// A linked device's wait for the phone's initial state (MSGR-32.13-IOS); nil on the primary.
     @State var initialSync: InitialSyncModel?
+    /// A linked device's wait for the phone's history decision (MSGR-32.14-IOS); nil on the primary and on a launch
+    /// with no link-session hand-off. Stopped on the wipe / unlink / re-register path, never on background: its
+    /// socket either survives or ends as `.closed`.
+    @State var historyImport: HistoryImportCoordinator?
     @State var shell = ShellState() // MSGR-32.1-IOS: the ONE navigation state both layouts share.
     /// MSGR-32.8-IOS: the ONE coordinator that erases a linked iPad (notice, rejection, confirmed unlink); nil on a
     /// launch with nothing to erase (no App Group container, a UI-test launch).
@@ -130,7 +134,11 @@ public struct ShellView: View {
             _appLock = State(initialValue: lock)
             let privacy = environment.makePrivacySettings(credential: credential, appLock: lock, mode: .current)
             _privacy = State(initialValue: privacy)
-            _initialSync = State(initialValue: environment.makeInitialSync(credential: credential, privacy: privacy))
+            let history = environment.makeHistoryImport(credential: credential)
+            _historyImport = State(initialValue: history)
+            _initialSync = State(
+                initialValue: environment.makeInitialSync(credential: credential, privacy: privacy, history: history)
+            )
             _onboarding = State(initialValue: environment.makeOnboarding(credential: credential, privacy: privacy))
             environment.reconcileBlocks(credential: credential)
             environment.refreshHDDefault(credential: credential)
@@ -292,7 +300,9 @@ public struct ShellView: View {
         appLock = lock
         let settings = environment.makePrivacySettings(credential: credential, appLock: lock, mode: .current)
         privacy = settings
-        initialSync = environment.makeInitialSync(credential: credential, privacy: settings)
+        let history = environment.makeHistoryImport(credential: credential)
+        historyImport = history
+        initialSync = environment.makeInitialSync(credential: credential, privacy: settings, history: history)
         onboarding = environment.makeOnboarding(credential: credential, privacy: settings)
         environment.reconcileBlocks(credential: credential)
         environment.refreshHDDefault(credential: credential)
