@@ -98,6 +98,11 @@ enum AccountStateVersions {
         "block:\(aci.lowercased())"
     }
 
+    /// MSGR-11.263-IOS: orders the own-device group `screenshotPolicy` copies of one group ("1" / "0" values).
+    static func groupScreenshotKey(groupID: String) -> String {
+        "group-screenshot:\(groupID)"
+    }
+
     static let foldersKey = "folders"
     static let privacyKey = "privacy"
 
