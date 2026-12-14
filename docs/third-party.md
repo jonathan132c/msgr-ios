@@ -24,6 +24,19 @@ and the alert the Notification Service Extension rewrites, both through `Message
 the app, never in the extension). `message_incoming.mp3` and `message_outgoing.wav` are bundled for the in-app
 message sounds; nothing plays them yet.
 
+## Test fixture: two-face photo (MSGR-31.8-IOS)
+
+`Tests/Fixtures/two-faces.jpg` (528 x 400 JPEG, sRGB 8-bit, SHA-256
+`c15c75b826d2847b1828451b39264af6f27c868e102706c3df6b2a2539adafeb`) is a test input only: it ships in no app or
+extension target. It is the thumbnail of Wikimedia Commons'
+[File:Celia Cruz y Pedro Knight (cropped).jpg](https://commons.wikimedia.org/wiki/File:Celia_Cruz_y_Pedro_Knight_(cropped).jpg),
+a studio portrait of two people, marked **Public domain** on Commons (author unknown). macOS Vision's face detector
+finds exactly two faces in it, which is why it was chosen: it is what proves Blur faces' detector, flatten and send
+(`CameraFaceDetectorTests`, `CameraSendModelBlurTests`, `CameraSendBlurRoundTripTests`). No GPS, EXIF or other
+metadata is added to it; the round-trip test rewrites a copy with synthetic GPS / EXIF / TIFF at run time.
+**Human check requested:** the Commons licence is a "public domain" claim for an unknown author; confirm it, or swap in
+another photo with exactly two clear frontal faces (the tests assert two) and update this entry.
+
 ## Emoji sequence data (MSGR-5.22-IOS)
 
 MsgrCore uses the Unicode 17.0 `RGI_Emoji_ZWJ_Sequence` data from ICU 79.1, including forms with optional

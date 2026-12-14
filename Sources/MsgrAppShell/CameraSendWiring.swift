@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import MsgrAPI
 import MsgrCameraFeature
@@ -65,8 +66,24 @@ extension AppEnvironment {
             },
             send: { request in try await sender.send(request) },
             hdDefault: { CameraHDDefault.resolve(hdDefaults) },
-            mediaSendUpdate: mediaSendUpdate
+            mediaSendUpdate: mediaSendUpdate,
+            detectFaces: Self.cameraFaceDetector()
         )
+    }
+
+    /// Blur faces' detector (MSGR-31.8-IOS): ALWAYS the on-device Vision one (`CameraFaceDetector.live`; nothing it is
+    /// given or returns leaves the process), except in a DEBUG UI-test launch that scripts two faces
+    /// (`-msgr-ui-test-camera-faces two`, `UITestCameraFaces`). The review's seams take it explicitly, so a feature
+    /// that silently does nothing cannot hide behind the seam's own default.
+    static func cameraFaceDetector(
+        arguments: [String] = ProcessInfo.processInfo.arguments
+    ) -> @Sendable (Data) async throws -> [CGRect] {
+        #if DEBUG
+            if let scripted = UITestCameraFaces.requested(arguments: arguments) {
+                return scripted
+            }
+        #endif
+        return CameraFaceDetector.live
     }
 
     /// The camera's sender factory: nil in a DEBUG UI-test launch (the `storyMessageSender` rule), else one that reads
