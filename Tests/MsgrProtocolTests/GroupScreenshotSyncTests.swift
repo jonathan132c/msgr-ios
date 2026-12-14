@@ -179,6 +179,25 @@ final class GroupScreenshotSyncTests: XCTestCase {
         XCTAssertEqual(try rows(account).count, 1)
     }
 
+    /// MSGR-11.263-IOS: the copies reach the other device out of order (S1 on, S2 off, S3 on; S3 first, then the late
+    /// S2): the newest stamp wins, so the late "off" neither lowers the flag nor writes a "You stopped" row. If S2 and
+    /// S3 share a millisecond the tie rule still rejects S2, because "0" never beats "1".
+    func testAnOutOfOrderOlderSyncDoesNotUndoANewerOne() async throws {
+        let account = try await account()
+        _ = try await deliver(change(account, to: true), account, guid: "group-sync-s1")
+        account.phone.server.replace("PATCH /v1/groups/\(Self.groupID)", .json(200, #"{"revision":3}"#))
+        let older = try await change(account, to: false)
+        account.phone.server.replace("PATCH /v1/groups/\(Self.groupID)", .json(200, #"{"revision":4}"#))
+        let newer = try await change(account, to: true)
+
+        _ = try await deliver(newer, account, guid: "group-sync-s3")
+        let late = try await deliver(older, account, guid: "group-sync-s2")
+
+        XCTAssertEqual(late, .applied(.screenshotPolicyApplied), "the late copy is still recorded by its guid")
+        XCTAssertEqual(try account.device2Groups.group(id: Self.groupID)?.blockScreenshotters, true)
+        XCTAssertEqual(try rows(account).map { $0[0] }, ["You required screenshot blocking"])
+    }
+
     func testAnOlderGroupRowIsNotRewritten() async throws {
         let account = try await account()
         // The other admin required it earlier (group form, seen by fetch), then released it; then this account

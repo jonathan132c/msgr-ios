@@ -121,20 +121,30 @@ extension GroupManager {
             }
         }
         try writeSystemRows(for: change, previous: previous, next: final, gained: gained)
+        // MSGR-33.17-IOS AC3(b): the relay's GET names no actor, so this account's other devices learn that IT made the
+        // change from a group `sentSync` of a `screenshotPolicy` (best effort, like every own-device copy).
+        // MSGR-11.263-IOS: its stamp is taken here, but it is SENT after the key distribution, so the best-effort
+        // `GET /devices` lookup never delays the key a new member needs; a distribution failure is thrown after it.
+        let syncStamp = Int64(clamping: clock.nowMilliseconds)
+        var distributionFailure: GroupFailure?
+        do throws(GroupFailure) {
+            if plan.newKey != nil {
+                try await distributeKey(final, to: final.recipients(excluding: own))
+            } else if !gained.isEmpty {
+                try await distributeKey(final, to: gained.filter { $0 != own })
+            }
+        } catch {
+            distributionFailure = error
+        }
         if final.blockScreenshotters != previous.blockScreenshotters {
-            // MSGR-33.17-IOS AC3(b): the relay's GET names no actor, so this account's other devices learn that IT made
-            // the change from a group `sentSync` of a `screenshotPolicy` (best effort, like every own-device copy).
-            let timestamp = Int64(clamping: clock.nowMilliseconds)
             await sender.syncGroupSent(
-                .screenshotPolicy(blockScreenshotters: final.blockScreenshotters, timestamp: timestamp),
+                .screenshotPolicy(blockScreenshotters: final.blockScreenshotters, timestamp: syncStamp),
                 groupID: final.id,
-                timestamp: timestamp
+                timestamp: syncStamp
             )
         }
-        if plan.newKey != nil {
-            try await distributeKey(final, to: final.recipients(excluding: own))
-        } else if !gained.isEmpty {
-            try await distributeKey(final, to: gained.filter { $0 != own })
+        if let distributionFailure {
+            throw distributionFailure
         }
         return final
     }

@@ -40,6 +40,14 @@ public extension GroupStore {
                   (stored["server_confirmed"] as Bool?) ?? false,
                   ((stored["block_screenshotters"] as Bool?) ?? false) != record.blockScreenshotters
             else { return nil }
+            // MSGR-11.263-IOS: declined — a relay-only flag change is still attributed to this account when it is the
+            // ONLY admin on both rosters. MSGR-33.17-IOS AC3 needs the "You …" row on the admin's other devices, and
+            // the authenticated own-device sync cannot cover every such change: only the primary device syncs
+            // (`otherOwnDevices` is empty elsewhere), so a sole admin's change from a linked iPad, or a failed
+            // best-effort sync, would lose the attribution. The relay accepts the flag only in an admin's PATCH (403
+            // otherwise), so with this account the only admin on both rosters it is the only legitimate actor, and the
+            // change is never silent: a flip always writes a row. A relay that forges the flag is already trusted for
+            // the flag value itself.
             let own = ownAci.lowercased()
             let fetchedAdmins = record.members.filter { $0.role == .admin }.map { $0.aci.lowercased() }
             let ownChange = storedAdmins.map { $0.lowercased() } == [own] && fetchedAdmins == [own]
@@ -70,7 +78,11 @@ public extension GroupStore {
     /// - it already equals `on` because a refresh got here first and wrote the group form for this change: that row,
     ///   when it is the chat's latest requirement row, is rewritten into the "You …" row (outgoing, sent);
     /// - an unknown or unconfirmed group writes nothing (its first fetch is a silent baseline).
-    /// The relay stays authoritative: the next refresh stores whatever it returns.
+    /// MSGR-11.263-IOS: the copies of one group are ordered newest-stamp-wins (`AccountStateVersions`, ties toward
+    /// "on", the fail-safe): a copy whose `timestamp` is not newer than the newest already applied changes nothing, so
+    /// a late older "off" can neither lower the flag nor add a stale row. The stamp orders own-device copies among
+    /// themselves only.
+    /// The relay stays authoritative: the next refresh stores whatever it returns (and writes no stamp).
     static func applyOwnScreenshotChange(_ db: Database, groupID: String, on: Bool, timestamp: Int64) throws {
         guard let group = UUID(uuidString: groupID).map({ $0.uuidString.lowercased() }),
               let stored = try Row.fetchOne(
@@ -79,7 +91,8 @@ public extension GroupStore {
                   arguments: [group]
               ),
               (stored["server_confirmed"] as Bool?) ?? false,
-              let conversationID = stored["conversation_id"] as String?
+              let conversationID = stored["conversation_id"] as String?,
+              try isNewestOwnSync(db, group: group, on: on, timestamp: timestamp)
         else { return }
         let own = ScreenshotRequirementText.localChange(required: on)
         guard ((stored["block_screenshotters"] as Bool?) ?? false) == on else {
@@ -118,5 +131,12 @@ public extension GroupStore {
             sql: "UPDATE messages SET body = ?, direction = ?, status = ? WHERE id = ?",
             arguments: [own, MessageDirection.outgoing.rawValue, MessageStatus.sent.rawValue, id]
         )
+    }
+
+    /// Whether this own-device copy is the newest for `group`; when it is, its stamp is stored. An equal-stamp copy of
+    /// the same value, or an older one, is not.
+    private static func isNewestOwnSync(_ db: Database, group: String, on: Bool, timestamp: Int64) throws -> Bool {
+        let key = AccountStateVersions.groupScreenshotKey(groupID: group)
+        return try AccountStateVersions.accept(db, key: key, timestamp: timestamp, value: on ? "1" : "0")
     }
 }
