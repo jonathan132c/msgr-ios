@@ -87,6 +87,20 @@ final class CameraSendModelBlurDetectionTests: XCTestCase {
         XCTAssertTrue(model.canSend, "a failed detection left Send disabled for good")
     }
 
+    func testOnlySmallFacesStillFinishWithTheirCountNotNoFacesFound() async throws {
+        let small = [
+            CGRect(x: 0.2, y: 0.4, width: 0.02, height: 0.03),
+            CGRect(x: 0.7, y: 0.4, width: 0.03, height: 0.02),
+        ]
+        let model = try await harness { _ in small }.model
+
+        model.toggleTool(.blurFaces)
+        await model.detectionTask?.value
+
+        XCTAssertEqual(model.faceDetection, .finished(count: 2), "small faces read as \"No faces found\"")
+        XCTAssertEqual(model.editList.blurs.count, 2)
+    }
+
     func testTheDetectionStatusReadsEachState() {
         XCTAssertNil(CameraSendPresenter.faceDetectionStatus(.idle))
         XCTAssertEqual(CameraSendPresenter.faceDetectionStatus(.detecting), "Finding faces…")

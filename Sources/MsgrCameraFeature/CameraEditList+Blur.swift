@@ -31,6 +31,29 @@ public struct CameraBlurArea: Hashable, Sendable {
         return CameraBlurArea(rect: CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY), origin: origin)
     }
 
+    /// A detected face's area: `grown` clamped inside the picture, with any side under the minimum grown to it around
+    /// the visible part's centre and shifted (never shrunk) to stay inside — a small face is blurred, never dropped.
+    /// Nil only for a degenerate box: not finite, empty, or entirely outside the picture.
+    static func detected(grown: CGRect) -> CameraBlurArea? {
+        guard grown.minX.isFinite, grown.minY.isFinite, grown.maxX.isFinite, grown.maxY.isFinite,
+              grown.width > 0, grown.height > 0,
+              let xAxis = detectedSpan(grown.minX, grown.maxX),
+              let yAxis = detectedSpan(grown.minY, grown.maxY)
+        else { return nil }
+        let rect = CGRect(x: xAxis.start, y: yAxis.start, width: xAxis.length, height: yAxis.length)
+        return CameraBlurArea(rect: rect, origin: .detected)
+    }
+
+    /// One axis of `detected(grown:)`: the span `low…high` clamped to 0…1, at least the minimum long.
+    private static func detectedSpan(_ low: CGFloat, _ high: CGFloat) -> (start: CGFloat, length: CGFloat)? {
+        let start = max(low, 0)
+        let end = min(high, 1)
+        guard end > start else { return nil }
+        let minimum = CameraEditList.minimumBlurFraction
+        guard end - start < minimum else { return (start, end - start) }
+        return (min(max((start + end) / 2 - minimum / 2, 0), 1 - minimum), minimum)
+    }
+
     /// The area on the picture turned 90° clockwise: (x, y, w, h) → (1 − maxY, x, h, w), the free crop's turn.
     var turnedClockwise: CameraBlurArea {
         CameraBlurArea(
@@ -52,7 +75,8 @@ public struct CameraBlurArea: Hashable, Sendable {
 /// MSGR-31.8-IOS: Blur faces' entries in THE edit list, and the pure geometry that maps a drag or a tap on the review's
 /// preview (the turned, cropped picture drawn in `fitted`) to and from the rotated picture's unit space.
 public extension CameraEditList {
-    /// A blur area is never smaller than this share of the picture on either side.
+    /// A blur area is never smaller than this share of the picture on either side: a drawn one under it is dropped, a
+    /// detected face's is grown to it (a small face is still a face to blur).
     static let minimumBlurFraction: CGFloat = 0.05
     /// The blur's Gaussian sigma as a share of the area's shorter side: strong enough that nothing inside is
     /// recognisable (the flattener never lets it fall below a few pixels).
@@ -74,15 +98,18 @@ public extension CameraEditList {
 
     /// Adds one `detected` area per face box. Each box is a unit rectangle of the upright picture (the capture with its
     /// orientation applied, top-left origin), grown by `detectedFacePadding` and turned with the picture's CURRENT
-    /// quarter turns, so a rotate that happened while the detector ran is honoured. Returns how many areas were added.
+    /// quarter turns, so a rotate that happened while the detector ran is honoured. A box whose grown side is under
+    /// `minimumBlurFraction` is grown to it, never dropped; only a degenerate box (not finite, empty or outside the
+    /// picture) is skipped. Returns how many areas were added.
     @discardableResult
     mutating func addDetectedFaces(_ boxes: [CGRect]) -> Int {
         var added = 0
         for box in boxes {
+            guard box.width > 0, box.height > 0 else { continue }
             let grown = box.insetBy(
                 dx: -box.width * Self.detectedFacePadding, dy: -box.height * Self.detectedFacePadding
             )
-            guard var area = CameraBlurArea(rect: grown, origin: .detected).sanitized else { continue }
+            guard var area = CameraBlurArea.detected(grown: grown) else { continue }
             for _ in 0 ..< quarterTurns {
                 area = area.turnedClockwise
             }

@@ -97,10 +97,75 @@ final class CameraEditListBlurTests: XCTestCase {
         XCTAssertGreaterThan(rect.height, rect.width, "a wide box did not turn into a tall one")
     }
 
-    func testAFaceTooSmallToBlurIsNotAdded() {
+    func testASmallFaceIsGrownToTheMinimumNotDropped() throws {
+        var list = CameraEditList()
+        let box = CGRect(x: 0.5, y: 0.5, width: 0.01, height: 0.01)
+
+        XCTAssertEqual(list.addDetectedFaces([box]), 1, "a small face was dropped and would be sent sharp")
+        let rect = try XCTUnwrap(list.blurs.first).rect
+        let minimum = CameraEditList.minimumBlurFraction
+        XCTAssertGreaterThanOrEqual(rect.width, minimum - 1e-9)
+        XCTAssertGreaterThanOrEqual(rect.height, minimum - 1e-9)
+        XCTAssertTrue(rect.contains(CGPoint(x: box.midX, y: box.midY)), "the grown area left the face")
+        XCTAssertTrue(rect.contains(box), "the grown area does not cover the face")
+        XCTAssertEqual(list.blurs.first?.origin, .detected)
+    }
+
+    func testASmallFaceInACornerIsShiftedInsideAtTheMinimum() {
+        var list = CameraEditList()
+        let minimum = CameraEditList.minimumBlurFraction
+
+        list.addDetectedFaces([
+            CGRect(x: 0, y: 0, width: 0.01, height: 0.01),
+            CGRect(x: 0.99, y: 0.99, width: 0.01, height: 0.01),
+        ])
+
+        XCTAssertEqual(list.blurs.count, 2, "a face at the edge was dropped")
+        guard list.blurs.count == 2 else { return }
+        for area in list.blurs {
+            XCTAssertEqual(area.rect.width, minimum, accuracy: 1e-9, "an edge face lost its minimum width")
+            XCTAssertEqual(area.rect.height, minimum, accuracy: 1e-9, "an edge face lost its minimum height")
+            XCTAssertTrue(CGRect(x: 0, y: 0, width: 1, height: 1).contains(area.rect), "outside the picture")
+        }
+        XCTAssertEqual(list.blurs[0].rect.minX, 0, accuracy: 1e-9)
+        XCTAssertEqual(list.blurs[1].rect.maxY, 1, accuracy: 1e-9)
+    }
+
+    func testASmallFaceIsTurnedByTheCurrentQuarterTurns() throws {
+        var list = CameraEditList(quarterTurns: 1)
+
+        XCTAssertEqual(list.addDetectedFaces([CGRect(x: 0.0, y: 0.0, width: 0.02, height: 0.01)]), 1)
+
+        // Top-left of the upright picture is top-right once turned.
+        let rect = try XCTUnwrap(list.blurs.first).rect
+        XCTAssertEqual(rect.maxX, 1, accuracy: 1e-9)
+        XCTAssertEqual(rect.minY, 0, accuracy: 1e-9)
+        XCTAssertGreaterThanOrEqual(rect.width, CameraEditList.minimumBlurFraction - 1e-9)
+    }
+
+    func testEverySmallFaceAmongLargeOnesIsCounted() {
         var list = CameraEditList()
 
-        XCTAssertEqual(list.addDetectedFaces([CGRect(x: 0.5, y: 0.5, width: 0.01, height: 0.01)]), 0)
+        let added = list.addDetectedFaces([
+            CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.2),
+            CGRect(x: 0.5, y: 0.5, width: 0.02, height: 0.03),
+            CGRect(x: 0.7, y: 0.6, width: 0.2, height: 0.2),
+        ])
+
+        XCTAssertEqual(added, 3, "the small face was not counted")
+        XCTAssertEqual(list.blurs.count, 3)
+    }
+
+    func testADegenerateBoxIsNotAdded() {
+        var list = CameraEditList()
+
+        let added = list.addDetectedFaces([
+            CGRect(x: 0.5, y: 0.5, width: 0, height: 0.1),
+            CGRect(x: 1.5, y: 1.5, width: 0.1, height: 0.1),
+            CGRect(x: CGFloat.nan, y: 0.5, width: 0.1, height: 0.1),
+        ])
+
+        XCTAssertEqual(added, 0)
         XCTAssertTrue(list.blurs.isEmpty)
     }
 
