@@ -51,11 +51,11 @@ final class MsgrMigrationScreenshotPolicyTests: XCTestCase {
         }
     }
 
-    func testItIsTheNewestMigration() {
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v36_screenshot_policy")
-        XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(2)),
-            ["v35_direct_disbands", "v36_screenshot_policy"]
-        )
+    /// MSGR-33.16-IOS appended `v37_screenshot_lock`: v36 still follows v35 directly and is only ever followed by it.
+    func testItFollowsDirectDisbandsAndIsFollowedByTheLockMigration() throws {
+        let identifiers = MsgrMigrations.identifiers
+        let index = try XCTUnwrap(identifiers.firstIndex(of: "v36_screenshot_policy"))
+        XCTAssertEqual(identifiers[index - 1], "v35_direct_disbands")
+        XCTAssertEqual(Array(identifiers.suffix(from: index)), ["v36_screenshot_policy", "v37_screenshot_lock"])
     }
 }

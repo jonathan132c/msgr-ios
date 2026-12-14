@@ -128,6 +128,9 @@ extension DeliveryCoordinator {
         // row is an untyped system row, which no announce lookup selects.
         case .screenshotPolicyApplied:
             false
+        // MSGR-33.16-IOS: a peer device's lock report writes no row either, so it is announce-free too.
+        case .screenshotLockApplied:
+            false
         case .storedText, .storedAttachment, .storedUnsupported, .storedUndecryptable, .storedDroppedContent:
             true
         case .editApplied, .pinApplied, .timerApplied, .accountStateApplied:
