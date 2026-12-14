@@ -47,6 +47,7 @@ STATE = "msgr-linked-initial-state-v1"
 PRODUCER = "MSGR-7.4-IOS"
 NAMES = [STATE]
 LATER_ENTRY = "msgr-linked-history-transfer-v1"  # MSGR-32.14-IOS's entry in the same record
+LATER_ENTRIES = {LATER_ENTRY, "msgr-linked-account-state-v1"}  # + MSGR-32.4-IOS's entry
 
 # side: "producer" mutates the stored MSGR-7.4-IOS record; "candidate-depends" mutates this round's dependsOn.
 MUTATIONS = [
@@ -169,11 +170,11 @@ def main():  # noqa: C901 - one linear receipt run, kept in the 32-2 script's sh
     prod_rel = f"contracts/{slug_of(PRODUCER)}.yaml"
     prod_text = (instance / prod_rel).read_text(encoding="utf-8")
     prod = yaml.safe_load(prod_text)
-    # MSGR-32.14-IOS appended msgr-linked-history-transfer-v1 to this record (gated by
-    # scripts/linked_history_contract_receipts.py): this script's own entry must still be there exactly once, and the
-    # only other entry allowed is that one.
+    # MSGR-32.14-IOS appended msgr-linked-history-transfer-v1 and MSGR-32.4-IOS msgr-linked-account-state-v1 to this
+    # record (gated by scripts/linked_history_contract_receipts.py and scripts/linked_account_state_contract_receipts.py):
+    # this script's own entry must still be there exactly once, and the only other entries allowed are those.
     depends = sorted(d["name"] for d in cand.get("dependsOn") or [])
-    if depends.count(STATE) != 1 or set(depends) - set(NAMES) - {LATER_ENTRY} or cand.get("exposes"):
+    if depends.count(STATE) != 1 or set(depends) - set(NAMES) - LATER_ENTRIES or cand.get("exposes"):
         raise SystemExit("the candidate's exposes/dependsOn no longer match this script's assignment")
     if any(not isinstance(d, dict) or not isinstance(d.get("requires"), dict) for d in cand["dependsOn"]):
         raise SystemExit("every dependsOn item must be a {name, requires} map, never a bare ticket key")

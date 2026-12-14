@@ -263,7 +263,9 @@ final class SentSyncFanOutTests: XCTestCase {
 
         let others = await device2.sender.otherOwnDevices(forceRefresh: true)
 
-        XCTAssertEqual(others, [])
+        // MSGR-32.4-IOS replaces the old `[]` (which made a linked iPad send nothing at all): a linked device targets
+        // the primary and learns the rest from the relay's 409 (LinkedSyncTargetsTests), but still never lists devices.
+        XCTAssertEqual(others, [1])
         XCTAssertTrue(device2.server.requests.isEmpty, "GET /devices is the primary's alone")
     }
 

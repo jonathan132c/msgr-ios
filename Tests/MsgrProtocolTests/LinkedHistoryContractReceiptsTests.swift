@@ -63,7 +63,7 @@ final class LinkedHistoryContractReceiptsTests: XCTestCase {
         XCTAssertTrue(text.contains("\n- name: \(Self.name)\n  requires:\n"), "not a {name, requires} entry")
         XCTAssertTrue(text.contains("\n- name: \(Self.earlier)\n  requires:\n"), "the initial-state entry is kept")
         XCTAssertFalse(text.contains("- MSGR-"), "a bare ticket key is not a contract dependency")
-        XCTAssertEqual(text.components(separatedBy: "\n- name: ").count - 1, 2, "exactly two dependsOn entries")
+        XCTAssertEqual(text.components(separatedBy: "\n- name: ").count - 1, 3, "exactly three dependsOn entries")
         XCTAssertLessThan(
             try XCTUnwrap(text.range(of: "- name: \(Self.earlier)")).lowerBound,
             try XCTUnwrap(text.range(of: "- name: \(Self.name)")).lowerBound,

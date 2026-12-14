@@ -2938,6 +2938,46 @@ the real phone answering, both Keychains and databases, and the real relay's 409
 | Step 3: phone offline, re-request, background / foreground | |
 | Step 4: privacy toggles imported, per-device settings kept, no echo | |
 
+## MSGR-32.4-IOS — phone and linked iPad account state, both ways (real phone, real iPad, real relay)
+
+**Status: PENDING.** The real two-device pass against a live msgr-server is observed only here; a blank field means not
+observed, never passed. Nothing in the automated proof is a real phone, a real iPad or the real relay.
+
+What is automated: LinkedSyncTargetsTests, LinkedAccountStateConsumerTests, LinkedAccountStateProducerTests,
+LinkedAccountStateLeakTests, AccountStateChannelTests, LinkedAccountStateWiringTests and
+LinkedConversationLiveUpdateTests on every `swift test`; LinkedAccountStateUITests (`make uitest-run`, `make
+uitest-ipad`) over the DEBUG in-process phone; `scripts/account-state-red-proof.sh`. What only this check shows: the
+real relay accepting an own-aci `sync` batch from a LINKED device and answering a batch that misses a live device with
+the one 409 the iPad learns from (the unproven assumption behind the iPad's targets).
+
+**Actions**
+
+1. Link a fresh iPad to a registered iPhone (MSGR-32.2-IOS) and wait for the initial sync (MSGR-32.13-IOS) to finish.
+2. On the iPhone: send a text, react, edit, pin, change a disappearing timer, read a chat, block and unblock a contact,
+   Delete for me, create a folder, flip a Privacy toggle and set a nickname.
+3. On the iPad: do each of the same, then check the iPhone.
+4. Link a second iPad, then repeat one change from the first iPad.
+5. On the iPad, force-quit before the initial sync completes (airplane mode), create a folder, reconnect.
+
+**Expected observation**
+
+- Step 2: each change appears on the iPad within seconds; a sent text shows on the sent side and an edit changes the
+  open bubble in place.
+- Step 3: each change appears on the iPhone; no message content appears in Console.app on either device.
+- Step 4: the change reaches both the iPhone and the second iPad (the first iPad's first send takes one 409 retry).
+- Step 5: nothing is published from the iPad until its initial sync completes; the folder is then sent once.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: phone -> iPad, every category | |
+| Step 3: iPad -> phone, every category | |
+| Step 4: the relay's 409 and the second iPad | |
+| Step 5: nothing published before initial sync completed | |
+
 ## MSGR-32.12-IOS — the Chats split view on an iPad and an unfolded iPhone Duo
 
 **Status: PENDING.** The split view on a physical iPad and an unfolded Duo is observed only here; a blank field means

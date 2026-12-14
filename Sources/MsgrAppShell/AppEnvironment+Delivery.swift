@@ -1,6 +1,7 @@
 import Foundation
 import MsgrAPI
 import MsgrProtocol
+import MsgrRegistration
 import MsgrSecurity
 import MsgrSettingsFeature
 import MsgrStorage
@@ -144,14 +145,14 @@ extension AppEnvironment {
             onReaction: hooks.onReaction,
             onUnlinked: hooks.onUnlinked
         )
+        let accountState = Self.startAccountStatePublisher(sender: sender, database: database, credential: credential)
         return DeliveryModel.Parts(
             coordinator: coordinator, messages: messages, profiles: profileParts,
             downloader: AttachmentDownloader(
                 messages: messages, client: client, transport: attachmentTransport,
                 store: attachmentStore, claims: attachmentDownloads
             ),
-            accountState: Self.startAccountStatePublisher(sender: sender, database: database),
-            localAci: credential.aci
+            accountState: accountState.publisher, accountStateStart: accountState.start, localAci: credential.aci
         )
     }
 
@@ -201,10 +202,28 @@ extension AppEnvironment {
 
     /// MSGR-7.5-IOS: the store-only account-state changes (Delete for me, folders, privacy toggles) reach this
     /// account's other devices through the delivery stack's sender; the publisher observes the shared encrypted store
-    /// from now on.
-    static func startAccountStatePublisher(sender: MessageSender, database: MsgrDatabase) -> AccountStatePublisher {
+    /// once `AccountStateChannel` starts it. MSGR-32.4-IOS: the phone starts at once, a linked device (device id >= 2)
+    /// only once its initial sync has completed. The subscription to `progress` is made BEFORE the marker is read.
+    /// The task is cancelled with the delivery stack (`DeliveryModel.signOut`).
+    static func startAccountStatePublisher(
+        sender: any AccountStateSyncing,
+        database: MsgrDatabase,
+        credential: DeviceCredential,
+        progress: InitialStateProgressFeed = initialStateProgressFeed
+    ) -> (publisher: AccountStatePublisher, start: Task<Void, Never>) {
         let publisher = AccountStatePublisher(sender: sender, store: AccountStateStore(database: database))
-        Task { await publisher.start() }
-        return publisher
+        let completions = progress.updates()
+        let start = AccountStateChannel.start(
+            publisher,
+            linked: credential.deviceId >= DeviceLinkExchange.minimumLinkedDeviceId,
+            isInitialStateComplete: {
+                let read = Task.detached(priority: .userInitiated) {
+                    (try? LinkedStateImportStore(database: database).isInitialSyncComplete()) ?? false
+                }
+                return await read.value
+            },
+            completions: completions
+        )
+        return (publisher, start)
     }
 }

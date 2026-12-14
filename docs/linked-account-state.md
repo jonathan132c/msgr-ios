@@ -136,6 +136,41 @@ repeats case-insensitively. Anything else malformed decodes to Unsupported.
 
 No sync ever fails the local change it follows. Nothing in any of these paths logs.
 
+## Consumer and producer (iOS linked iPad, MSGR-32.4-IOS)
+
+A linked iPad (device id >= 2) is both ends of this contract: it applies the phone's changes and sends its own, through
+the same production paths as the phone.
+
+**Consumer.** An own-aci `sync` envelope from the phone is decrypted by the iPad's `EnvelopeProcessor` and applied by
+`MessageStore.apply` exactly as on the phone (`EnvelopeProcessor+AccountState`, `MessageStore+AccountState`), so a
+sent-message change appears in the iPad's conversation as sent BY ME (live, on the conversation's snapshot stream) and
+a later edit changes that same message. Inbound apply is deliberately **not** gated on initial sync: it runs from
+delivery start under last-writer-wins, and the initial-state import (docs/linked-initial-state.md) merges through the
+same version store, so a change that arrives first is never undone by an older snapshot and one that arrives later wins.
+
+**Producer: targets.** `MessageSender.otherOwnDevices` used to return `[]` on any device id >= 2, so a linked iPad sent
+nothing at all and `AccountStatePublisher` dropped its queued deletions / folders / privacy / nickname rows as
+"no other device". A linked device now starts from the cached learned list, else the primary (device 1) alone, and
+**never** calls `GET /v1/devices` (primary only). It learns the rest from the ONE 409 the relay answers an own-aci batch
+with, like `sendSnapshotRequest`: `missingDevices` are added, `extraDevices` dropped (their sessions archived) and its
+own id removed; a 410 archives the stale sessions and keeps the targets. The learned list is kept for later sends and
+the retry still happens exactly once (`MessageSender+LinkedSync`). The phone's path is unchanged.
+
+**Producer: start gate.** The iPad's `AccountStatePublisher` is started by the shell's `AccountStateChannel` only once
+initial sync has completed — the completion marker `LinkedStateImporter` writes in the import's own transaction, or the
+first `.completed` of the process progress feed — so a folder list or privacy toggle the iPad has not received yet is
+never published over the phone's real state. The channel subscribes to the feed BEFORE reading the marker (the marker is
+written before `.completed` is announced, so no completion is lost); the phone starts at once. The start task is
+cancelled with the delivery stack (`DeliveryModel.signOut`).
+
+**Proof.** `LinkedSyncTargetsTests` (targets, the 409 / 410 retry, no `GET /devices`), `LinkedAccountStateConsumerTests`
+(every vector, in file order, phone -> iPad), `LinkedAccountStateProducerTests` (every category, iPad -> phone, outbox
+kept until the 2xx), `LinkedAccountStateLeakTests` (ciphertext on the wire and at rest, no content in the logs),
+`AccountStateChannelTests` / `LinkedAccountStateWiringTests` (the start gate and its wiring), `LinkedConversationLiveUpdateTests`,
+`LinkedAccountStateUITests` (both idioms), `LinkedAccountStateContractReceiptsTests` and
+`scripts/account-state-red-proof.sh` (docs/evidence/msgr-32-4-ios). A message expiring on the iPad is never an event
+(`testAMessageExpiringOnTheIPadIsNeverAnEvent`); an explicit timer stop is.
+
 ## Vectors
 
 `Tests/Fixtures/linked-account-state-vectors.json` holds one canonical document of every kind (own aci

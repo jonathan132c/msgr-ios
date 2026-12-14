@@ -32,6 +32,19 @@ public extension ContentDocument {
         /// ContentDocument+Nickname.swift.
         case nicknameSync(timestamp: Int64, peerAci: String, nickname: String)
 
+        /// The wire `kind` of this document (one of `ContentDocument.accountStateKinds`), content-free: what the
+        /// MSGR-32.4-IOS UI-test probe may report about a send.
+        public var kind: String {
+            switch self {
+            case .readSync: "readSync"
+            case .deleteSync: "deleteSync"
+            case .blockSync: "blockSync"
+            case .folderSync: "folderSync"
+            case .privacySync: "privacySync"
+            case .nicknameSync: "nicknameSync"
+            }
+        }
+
         /// The change's own time: the batch timestamp it is sent with and the last-writer-wins order key.
         public var timestamp: Int64 {
             switch self {

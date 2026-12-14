@@ -21,7 +21,8 @@ consumer proposal added:
      MSGR-32.4-IOS named; 2 = could not run, never a pass);
   5. contract_gate.py on the candidate with --worktree (it exposes nothing, so exit 0 checks nothing: recorded);
   6. a `--publish` of the candidate on a separate isolated copy, read back, then the producer re-gated against it.
-The candidate must carry BOTH dependsOn names, and only this script's entry must equal the store record verbatim.
+The candidate must carry all three dependsOn names (MSGR-32.4-IOS appended the account-state one), and only this
+script's entry must equal the store record verbatim.
 Writes docs/evidence/msgr-32-14-ios/contract-receipts.json (host paths scrubbed), pinned by
 Tests/MsgrProtocolTests/LinkedHistoryContractReceiptsTests.swift. Exit 0 only when every scenario passed.
 """
@@ -45,6 +46,7 @@ SCRIPT = "scripts/linked_history_contract_receipts.py"
 ENGINE_FILES = base.ENGINE_FILES
 STATE = "msgr-linked-history-transfer-v1"
 EARLIER = base.STATE  # msgr-linked-initial-state-v1: MSGR-32.13-IOS's entry
+ACCOUNT_STATE = "msgr-linked-account-state-v1"  # MSGR-32.4-IOS's entry in the same record
 PRODUCER = "MSGR-7.6-IOS"
 NAMES = [STATE]
 
@@ -98,8 +100,10 @@ def main():  # noqa: C901 - one linear receipt run, kept in the 32-13 script's s
     prod_text = (instance / prod_rel).read_text(encoding="utf-8")
     prod = yaml.safe_load(prod_text)
     depends = sorted(d["name"] for d in cand.get("dependsOn") or [])
-    if depends != sorted([EARLIER, STATE]) or cand.get("exposes"):
-        raise SystemExit("the candidate must depend on exactly the initial-state and history names and expose nothing")
+    # MSGR-32.4-IOS appended msgr-linked-account-state-v1 (gated by scripts/linked_account_state_contract_receipts.py).
+    if depends != sorted([EARLIER, STATE, ACCOUNT_STATE]) or cand.get("exposes"):
+        raise SystemExit("the candidate must depend on exactly the initial-state, history and account-state names "
+                         "and expose nothing")
     if any(not isinstance(d, dict) or not isinstance(d.get("requires"), dict) for d in cand["dependsOn"]):
         raise SystemExit("every dependsOn item must be a {name, requires} map, never a bare ticket key")
     published = next(e for e in prod["exposes"] if e["name"] == STATE)["spec"]

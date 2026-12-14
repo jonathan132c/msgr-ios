@@ -2,11 +2,11 @@
   "ticket": "MSGR-32.4-IOS",
   "author": "MSGR-32.14-IOS",
   "role": "consumer of 2 contracts (this receipt gates msgr-linked-history-transfer-v1); exposes none",
-  "baseRevision": "74daa5aa3785a61bec421ce032e990b2ada0648f",
+  "baseRevision": "1cdbe88ebda65f9b512d6b5546d2cc533c65965e",
   "generatedBy": "scripts/linked_history_contract_receipts.py",
   "generator": {
     "record": "scripts/linked_history_contract_receipts.py",
-    "sha256": "c27fb39cbce4f300b4f7e02cbbffbed1709a4ed34e8015896a31a6fec1b0c0ef"
+    "sha256": "3444b488297e4b8a1aaeec86f3179fbe291a6cbac1ca85882edb59b3802fa3d7"
   },
   "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/instance <producer> --worktree <proposal dir>; publish: <isolated>/instance-publish MSGR-32.4-IOS --worktree <worktree> --publish",
   "engine": [
@@ -31,7 +31,7 @@
     "key": "MSGR-32.4-IOS",
     "coverage": "implemented-candidate-proposal",
     "record": "contracts/msgr-32-4-ios.yaml",
-    "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf",
+    "sha256": "8b1788a4e4fc371e58e247ad0e14ab6bc82b046ae55b268c8c2a0d7dce16743f",
     "inStories": true,
     "dependsOn": [
       {
@@ -451,6 +451,332 @@
               "name": "expiresAt",
               "nullable": false,
               "optional": true
+            }
+          }
+        }
+      },
+      {
+        "name": "msgr-linked-account-state-v1",
+        "requires": {
+          "fields": [
+            "v",
+            "sentSync.kind",
+            "sentSync.destinationAci",
+            "sentSync.timestamp",
+            "sentSync.content",
+            "sentSync.content.kind",
+            "text.body",
+            "text.timestamp",
+            "reaction.timestamp",
+            "reaction.targetTimestamp",
+            "reaction.targetAuthorAci",
+            "reaction.emoji",
+            "reaction.remove",
+            "edit.timestamp",
+            "edit.targetTimestamp",
+            "edit.body",
+            "pin.timestamp",
+            "pin.targetTimestamp",
+            "pin.targetAuthorAci",
+            "pin.unpin",
+            "timerUpdate.timestamp",
+            "timerUpdate.expireTimerSeconds",
+            "readSync.kind",
+            "readSync.timestamp",
+            "readSync.type",
+            "readSync.targetAuthorAci",
+            "readSync.timestamps",
+            "deleteSync.kind",
+            "deleteSync.timestamp",
+            "deleteSync.targetAuthorAci",
+            "deleteSync.targetTimestamp",
+            "blockSync.kind",
+            "blockSync.timestamp",
+            "blockSync.peerAci",
+            "blockSync.blocked",
+            "folderSync.kind",
+            "folderSync.timestamp",
+            "folderSync.folders",
+            "folderSync.folders.id",
+            "folderSync.folders.name",
+            "folderSync.folders.memberAcis",
+            "folderSync.folders.memberGroupIds",
+            "privacySync.kind",
+            "privacySync.timestamp",
+            "privacySync.readReceipts",
+            "privacySync.typingIndicators",
+            "privacySync.linkPreviews",
+            "privacySync.defaultTimerSeconds"
+          ],
+          "wire": {
+            "v": {
+              "name": "v",
+              "nullable": false,
+              "optional": false
+            },
+            "sentSync.kind": {
+              "name": "kind",
+              "nullable": false,
+              "optional": false,
+              "enum": [
+                "sentSync"
+              ]
+            },
+            "sentSync.destinationAci": {
+              "name": "destinationAci",
+              "nullable": false,
+              "optional": false
+            },
+            "sentSync.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "sentSync.content": {
+              "name": "content",
+              "nullable": false,
+              "optional": false
+            },
+            "sentSync.content.kind": {
+              "name": "kind",
+              "nullable": false,
+              "optional": false,
+              "enum": [
+                "text",
+                "reaction",
+                "edit",
+                "pin",
+                "timerUpdate"
+              ]
+            },
+            "text.body": {
+              "name": "body",
+              "nullable": false,
+              "optional": false
+            },
+            "text.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "reaction.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "reaction.targetTimestamp": {
+              "name": "targetTimestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "reaction.targetAuthorAci": {
+              "name": "targetAuthorAci",
+              "nullable": false,
+              "optional": false
+            },
+            "reaction.emoji": {
+              "name": "emoji",
+              "nullable": false,
+              "optional": false
+            },
+            "reaction.remove": {
+              "name": "remove",
+              "nullable": false,
+              "optional": false
+            },
+            "edit.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "edit.targetTimestamp": {
+              "name": "targetTimestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "edit.body": {
+              "name": "body",
+              "nullable": false,
+              "optional": false
+            },
+            "pin.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "pin.targetTimestamp": {
+              "name": "targetTimestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "pin.targetAuthorAci": {
+              "name": "targetAuthorAci",
+              "nullable": false,
+              "optional": false
+            },
+            "pin.unpin": {
+              "name": "unpin",
+              "nullable": false,
+              "optional": false
+            },
+            "timerUpdate.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "timerUpdate.expireTimerSeconds": {
+              "name": "expireTimerSeconds",
+              "nullable": false,
+              "optional": false
+            },
+            "readSync.kind": {
+              "name": "kind",
+              "nullable": false,
+              "optional": false,
+              "enum": [
+                "readSync"
+              ]
+            },
+            "readSync.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "readSync.type": {
+              "name": "type",
+              "nullable": false,
+              "optional": false,
+              "enum": [
+                "delivery",
+                "read"
+              ]
+            },
+            "readSync.targetAuthorAci": {
+              "name": "targetAuthorAci",
+              "nullable": false,
+              "optional": false
+            },
+            "readSync.timestamps": {
+              "name": "timestamps",
+              "nullable": false,
+              "optional": false
+            },
+            "deleteSync.kind": {
+              "name": "kind",
+              "nullable": false,
+              "optional": false,
+              "enum": [
+                "deleteSync"
+              ]
+            },
+            "deleteSync.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "deleteSync.targetAuthorAci": {
+              "name": "targetAuthorAci",
+              "nullable": false,
+              "optional": false
+            },
+            "deleteSync.targetTimestamp": {
+              "name": "targetTimestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "blockSync.kind": {
+              "name": "kind",
+              "nullable": false,
+              "optional": false,
+              "enum": [
+                "blockSync"
+              ]
+            },
+            "blockSync.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "blockSync.peerAci": {
+              "name": "peerAci",
+              "nullable": false,
+              "optional": false
+            },
+            "blockSync.blocked": {
+              "name": "blocked",
+              "nullable": false,
+              "optional": false
+            },
+            "folderSync.kind": {
+              "name": "kind",
+              "nullable": false,
+              "optional": false,
+              "enum": [
+                "folderSync"
+              ]
+            },
+            "folderSync.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "folderSync.folders": {
+              "name": "folders",
+              "nullable": false,
+              "optional": false
+            },
+            "folderSync.folders.id": {
+              "name": "id",
+              "nullable": false,
+              "optional": false
+            },
+            "folderSync.folders.name": {
+              "name": "name",
+              "nullable": false,
+              "optional": false
+            },
+            "folderSync.folders.memberAcis": {
+              "name": "memberAcis",
+              "nullable": false,
+              "optional": false
+            },
+            "folderSync.folders.memberGroupIds": {
+              "name": "memberGroupIds",
+              "nullable": false,
+              "optional": false
+            },
+            "privacySync.kind": {
+              "name": "kind",
+              "nullable": false,
+              "optional": false,
+              "enum": [
+                "privacySync"
+              ]
+            },
+            "privacySync.timestamp": {
+              "name": "timestamp",
+              "nullable": false,
+              "optional": false
+            },
+            "privacySync.readReceipts": {
+              "name": "readReceipts",
+              "nullable": false,
+              "optional": false
+            },
+            "privacySync.typingIndicators": {
+              "name": "typingIndicators",
+              "nullable": false,
+              "optional": false
+            },
+            "privacySync.linkPreviews": {
+              "name": "linkPreviews",
+              "nullable": false,
+              "optional": false
+            },
+            "privacySync.defaultTimerSeconds": {
+              "name": "defaultTimerSeconds",
+              "nullable": false,
+              "optional": false
             }
           }
         }
@@ -967,6 +1293,11 @@
         "sha256": "b2d2326e7ba9b7e8061ba70a0ffdf713e25e473cd4d841d758c9e4771c40e0a1"
       },
       {
+        "file": "contracts/msgr-32-14-ios.yaml",
+        "key": "MSGR-32.14-IOS",
+        "sha256": "c2ff4bb41c52de249657cc49950f22bfa866b0caf0bbe683c5b570f643d454a0"
+      },
+      {
         "file": "contracts/msgr-32-2-ios.yaml",
         "key": "MSGR-32.2-IOS",
         "sha256": "0bca0fe09272e6cf2ad66c3f31ea1ba27e2222dd91891915a976177e0bdc8d97"
@@ -1190,7 +1521,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
+            "sha256": "8b1788a4e4fc371e58e247ad0e14ab6bc82b046ae55b268c8c2a0d7dce16743f"
           }
         ]
       },
@@ -1234,7 +1565,7 @@
           "name",
           "archive_key"
         ],
-        "sha256": "e6efc8def2a03cec23774c1a83319b4f1fbe95a862696ea84905f1e2f93f8428"
+        "sha256": "996ab26ccf64cccdb64c2421bbef13a9f7bd86473244a63641426d5085bc829b"
       },
       "consumers": {
         "msgr-linked-history-transfer-v1": [
@@ -1248,7 +1579,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "e6efc8def2a03cec23774c1a83319b4f1fbe95a862696ea84905f1e2f93f8428"
+            "sha256": "996ab26ccf64cccdb64c2421bbef13a9f7bd86473244a63641426d5085bc829b"
           }
         ]
       },
@@ -1296,7 +1627,7 @@
           "name",
           "index_digest"
         ],
-        "sha256": "baf538cf164bdbb16266cf00161a989cfc38044e375b164499a6410887a6a46f"
+        "sha256": "a86d93c3b6fd79d0a67d2f1d2e3ff627382d7010b00fbcffccbd6576d2486a31"
       },
       "consumers": {
         "msgr-linked-history-transfer-v1": [
@@ -1310,7 +1641,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "baf538cf164bdbb16266cf00161a989cfc38044e375b164499a6410887a6a46f"
+            "sha256": "a86d93c3b6fd79d0a67d2f1d2e3ff627382d7010b00fbcffccbd6576d2486a31"
           }
         ]
       },
@@ -1358,7 +1689,7 @@
           "name",
           "device_id"
         ],
-        "sha256": "2f2b8de31829437193f84575d04c8c728406d7bb279f461879a7fa02b8fdc565"
+        "sha256": "bdcf523ac7db9918a5956545a9310f46d3d3ec2ad7b3dfa87853dc2506bae61c"
       },
       "consumers": {
         "msgr-linked-history-transfer-v1": [
@@ -1372,7 +1703,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "2f2b8de31829437193f84575d04c8c728406d7bb279f461879a7fa02b8fdc565"
+            "sha256": "bdcf523ac7db9918a5956545a9310f46d3d3ec2ad7b3dfa87853dc2506bae61c"
           }
         ]
       },
@@ -1420,7 +1751,7 @@
           "optional",
           false
         ],
-        "sha256": "4200a790619231f3c1ef60bd8f26e3e7cd5c3e24a3fad6871b94d885043b71e4"
+        "sha256": "6a7fe0f14f05309cff79d82f2c767456bad0bcffad82ceea28b2f69cc600bcd7"
       },
       "consumers": {
         "msgr-linked-history-transfer-v1": [
@@ -1434,7 +1765,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "4200a790619231f3c1ef60bd8f26e3e7cd5c3e24a3fad6871b94d885043b71e4"
+            "sha256": "6a7fe0f14f05309cff79d82f2c767456bad0bcffad82ceea28b2f69cc600bcd7"
           }
         ]
       },
@@ -1496,7 +1827,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
+            "sha256": "8b1788a4e4fc371e58e247ad0e14ab6bc82b046ae55b268c8c2a0d7dce16743f"
           }
         ]
       },
@@ -1558,7 +1889,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
+            "sha256": "8b1788a4e4fc371e58e247ad0e14ab6bc82b046ae55b268c8c2a0d7dce16743f"
           }
         ]
       },
@@ -1625,7 +1956,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
+            "sha256": "8b1788a4e4fc371e58e247ad0e14ab6bc82b046ae55b268c8c2a0d7dce16743f"
           }
         ]
       },
@@ -1693,7 +2024,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
+            "sha256": "8b1788a4e4fc371e58e247ad0e14ab6bc82b046ae55b268c8c2a0d7dce16743f"
           }
         ]
       },
@@ -1755,7 +2086,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
+            "sha256": "8b1788a4e4fc371e58e247ad0e14ab6bc82b046ae55b268c8c2a0d7dce16743f"
           }
         ]
       },
@@ -1810,7 +2141,7 @@
         "key": "MSGR-32.4-IOS",
         "coverage": "implemented-candidate-proposal",
         "record": "contracts/msgr-32-4-ios.yaml",
-        "sha256": "9f784e353a168aa4addc749cbaf9689e9a66a63334c8bacb5ae40921df8371cf"
+        "sha256": "8b1788a4e4fc371e58e247ad0e14ab6bc82b046ae55b268c8c2a0d7dce16743f"
       },
       "exit": 0,
       "verdict": {
@@ -1828,7 +2159,7 @@
       "stderr": "",
       "readBack": {
         "record": "contracts/msgr-32-4-ios.yaml",
-        "sha256": "a7b346a932523dd70d0638588d9dec6317fea9856db0bf5686f78666bd582d61",
+        "sha256": "9c29d87dfdfc8f03f35d08eeda7ce9d1e800ca0ff08af0aa8f4887258408c7c4",
         "recordEqualsCandidate": true,
         "consumerOf": {
           "msgr-linked-history-transfer-v1": [
@@ -1862,7 +2193,7 @@
             "key": "MSGR-32.4-IOS",
             "coverage": "registered-store (rehearsal publish)",
             "record": "contracts/msgr-32-4-ios.yaml",
-            "sha256": "a7b346a932523dd70d0638588d9dec6317fea9856db0bf5686f78666bd582d61"
+            "sha256": "9c29d87dfdfc8f03f35d08eeda7ce9d1e800ca0ff08af0aa8f4887258408c7c4"
           }
         ]
       },

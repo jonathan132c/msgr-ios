@@ -26,7 +26,7 @@ extension MessageSender {
     static let ownDevicesFailureRetryInterval: TimeInterval = 60
 
     /// What one fan-out did.
-    enum SyncOutcome: Equatable, Sendable {
+    public enum SyncOutcome: Equatable, Sendable {
         /// The account has no other device (or its device list could not be read): nothing was sent.
         case notNeeded
         /// The other devices' batch was accepted.
@@ -80,19 +80,22 @@ extension MessageSender {
             default:
                 throw Self.finalFailure(error)
             }
-            // A 409 missingDevices for our own aci means a device linked since the list was read.
-            targets = await otherOwnDevices(forceRefresh: true)
+            // A 409 missingDevices for our own aci means a device linked since the list was read; a linked device
+            // learns it from the refusal itself (MessageSender+LinkedSync.swift), the phone re-reads the list.
+            targets = await retryTargets(after: error, current: targets)
             guard !targets.isEmpty else { return false }
         }
     }
 
     /// This account's other device ids, ascending: the cached `GET /devices` answer while it is fresh, else a new
-    /// read. Only the primary may list devices, so any other device has none to sync to. A failed read keeps the last
+    /// read. Only the primary may list devices, so a linked device starts from the primary and what the relay's 409
+    /// taught it (`linkedInitialTargets`, MSGR-32.4-IOS), never reading the list. A failed read keeps the last
     /// known list (empty when there is none) and is not retried until `ownDevicesFailureRetryInterval` has passed;
     /// overlapping callers share the one read in flight. `forceRefresh` (the 409 / 410 path) bypasses the cache, the
     /// failure backoff and any read in flight, so the retry always sees a list read after the refusal.
     func otherOwnDevices(forceRefresh: Bool) async -> [Int] {
-        guard let credential = client.credential, credential.deviceId == 1 else { return [] }
+        guard let credential = client.credential else { return [] }
+        guard credential.deviceId == EnvelopeProcessor.primaryDeviceId else { return linkedInitialTargets() }
         let own = credential.deviceId
         if forceRefresh {
             return await readOwnDevices(excluding: own)

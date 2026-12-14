@@ -17,12 +17,12 @@ import MsgrStorage
 ///   per-device setting or a message expiring never reaches it.
 /// - An actor; nothing here logs.
 public actor AccountStatePublisher {
-    let sender: MessageSender
+    let sender: any AccountStateSyncing
     let store: AccountStateStore
     let clock: PreKeyClock
     private var observation: Task<Void, Never>?
 
-    public init(sender: MessageSender, store: AccountStateStore, clock: PreKeyClock = .system) {
+    public init(sender: any AccountStateSyncing, store: AccountStateStore, clock: PreKeyClock = .system) {
         self.sender = sender
         self.store = store
         self.clock = clock
@@ -65,10 +65,23 @@ public actor AccountStatePublisher {
         }
     }
 
+    /// Whether `start()` ran (and `stop()` has not): the signal that the channel's start gate opened.
+    public var isStarted: Bool {
+        observation != nil
+    }
+
     /// Stops observing.
     public func stop() {
         observation?.cancel()
         observation = nil
+    }
+
+    /// `stop()`, returning only once the observation has ended: no read of the store is left in flight (a test about
+    /// to remove the database's directory waits on this signal instead of racing the cancellation).
+    func stopAndWait() async {
+        let ending = observation
+        stop()
+        await ending?.value
     }
 
     /// One publication's queue id and the document it sends.

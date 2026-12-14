@@ -28,7 +28,25 @@
 # scripts/linked_history_contract_receipts.py gates MSGR-7.6-IOS on isolated store copies the same way (the compatible
 # pair, deliberate consumer- and producer-side wire-name and shape breaks, an unverifiable del-wire, a --publish
 # rehearsal) into docs/evidence/msgr-32-14-ios/contract-receipts.json, pinned by
-# Tests/MsgrProtocolTests/LinkedHistoryContractReceiptsTests. MSGR-32.4-IOS's own later entries append below.
+# Tests/MsgrProtocolTests/LinkedHistoryContractReceiptsTests.
+#
+# MSGR-32.4-IOS appends the third dependsOn entry, the linked iPad's CONSUMER and PRODUCER side of
+# msgr-linked-account-state-v1 (docs/linked-account-state.md "Consumer and producer (iOS linked iPad, MSGR-32.4-IOS)"),
+# the record MSGR-7.5-IOS publishes (contracts/schemas/linked-account-state-v1.json). Its fields and wire map are
+# copied verbatim from that stored record; the production code that reads or writes each group:
+#   sentSync.*, text.*, reaction.*, edit.*, pin.*, timerUpdate.*   READ: MsgrProtocol EnvelopeProcessor+AccountState
+#              (accountStateContent / sentSyncContent) over ContentDocument's decode, applied by MsgrStorage MessageStore
+#              (+Sync, +Interactions) in the envelope's own transaction. WRITTEN: MessageSender+Sync's `syncSent` through
+#              MessageSender+LinkedSync's targets (the primary, learned from the relay's 409, never GET /devices)
+#   readSync.*, deleteSync.*, blockSync.*, folderSync.*, privacySync.*   READ: ContentDocument+AccountState's
+#              `accountState(in:)` -> EnvelopeProcessor+AccountState -> MessageStore+AccountState. WRITTEN: MessageSender+
+#              AccountState's `syncAccountState` (read state, block) and AccountStatePublisher (the store-queued
+#              deletion / folders / privacy), started by MsgrAppShell's AccountStateChannel once initial sync completes
+# Inbound apply is not gated on that start: it runs from delivery start under last-writer-wins.
+# scripts/linked_account_state_contract_receipts.py gates MSGR-7.5-IOS on isolated store copies the same way (the
+# compatible pair, deliberate consumer- and producer-side wire-name, required-field, nullability and enum breaks, an
+# unverifiable del-wire, a --publish rehearsal) into docs/evidence/msgr-32-4-ios/contract-receipts.json, pinned by
+# Tests/MsgrProtocolTests/LinkedAccountStateContractReceiptsTests.
 key: MSGR-32.4-IOS
 exposes: []
 dependsOn:
@@ -372,3 +390,268 @@ dependsOn:
         name: expiresAt
         nullable: false
         optional: true
+- name: msgr-linked-account-state-v1
+  requires:
+    fields:
+    - v
+    - sentSync.kind
+    - sentSync.destinationAci
+    - sentSync.timestamp
+    - sentSync.content
+    - sentSync.content.kind
+    - text.body
+    - text.timestamp
+    - reaction.timestamp
+    - reaction.targetTimestamp
+    - reaction.targetAuthorAci
+    - reaction.emoji
+    - reaction.remove
+    - edit.timestamp
+    - edit.targetTimestamp
+    - edit.body
+    - pin.timestamp
+    - pin.targetTimestamp
+    - pin.targetAuthorAci
+    - pin.unpin
+    - timerUpdate.timestamp
+    - timerUpdate.expireTimerSeconds
+    - readSync.kind
+    - readSync.timestamp
+    - readSync.type
+    - readSync.targetAuthorAci
+    - readSync.timestamps
+    - deleteSync.kind
+    - deleteSync.timestamp
+    - deleteSync.targetAuthorAci
+    - deleteSync.targetTimestamp
+    - blockSync.kind
+    - blockSync.timestamp
+    - blockSync.peerAci
+    - blockSync.blocked
+    - folderSync.kind
+    - folderSync.timestamp
+    - folderSync.folders
+    - folderSync.folders.id
+    - folderSync.folders.name
+    - folderSync.folders.memberAcis
+    - folderSync.folders.memberGroupIds
+    - privacySync.kind
+    - privacySync.timestamp
+    - privacySync.readReceipts
+    - privacySync.typingIndicators
+    - privacySync.linkPreviews
+    - privacySync.defaultTimerSeconds
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      sentSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - sentSync
+      sentSync.destinationAci:
+        name: destinationAci
+        nullable: false
+        optional: false
+      sentSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      sentSync.content:
+        name: content
+        nullable: false
+        optional: false
+      sentSync.content.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - text
+        - reaction
+        - edit
+        - pin
+        - timerUpdate
+      text.body:
+        name: body
+        nullable: false
+        optional: false
+      text.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      reaction.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      reaction.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      reaction.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      reaction.emoji:
+        name: emoji
+        nullable: false
+        optional: false
+      reaction.remove:
+        name: remove
+        nullable: false
+        optional: false
+      edit.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      edit.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      edit.body:
+        name: body
+        nullable: false
+        optional: false
+      pin.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      pin.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      pin.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      pin.unpin:
+        name: unpin
+        nullable: false
+        optional: false
+      timerUpdate.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      timerUpdate.expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: false
+        optional: false
+      readSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - readSync
+      readSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      readSync.type:
+        name: type
+        nullable: false
+        optional: false
+        enum:
+        - delivery
+        - read
+      readSync.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      readSync.timestamps:
+        name: timestamps
+        nullable: false
+        optional: false
+      deleteSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - deleteSync
+      deleteSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      deleteSync.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      deleteSync.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      blockSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - blockSync
+      blockSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      blockSync.peerAci:
+        name: peerAci
+        nullable: false
+        optional: false
+      blockSync.blocked:
+        name: blocked
+        nullable: false
+        optional: false
+      folderSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - folderSync
+      folderSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      folderSync.folders:
+        name: folders
+        nullable: false
+        optional: false
+      folderSync.folders.id:
+        name: id
+        nullable: false
+        optional: false
+      folderSync.folders.name:
+        name: name
+        nullable: false
+        optional: false
+      folderSync.folders.memberAcis:
+        name: memberAcis
+        nullable: false
+        optional: false
+      folderSync.folders.memberGroupIds:
+        name: memberGroupIds
+        nullable: false
+        optional: false
+      privacySync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - privacySync
+      privacySync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      privacySync.readReceipts:
+        name: readReceipts
+        nullable: false
+        optional: false
+      privacySync.typingIndicators:
+        name: typingIndicators
+        nullable: false
+        optional: false
+      privacySync.linkPreviews:
+        name: linkPreviews
+        nullable: false
+        optional: false
+      privacySync.defaultTimerSeconds:
+        name: defaultTimerSeconds
+        nullable: false
+        optional: false

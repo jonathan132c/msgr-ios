@@ -16,7 +16,8 @@
     "MsgrUITests/IPadNewMessageSheetUITests",
     "MsgrUITests/IPadSettingsSplitUITests",
     "MsgrUITests/IPadCallUITests",
-    "MsgrUITests/IPadInspectorUITests"
+    "MsgrUITests/IPadInspectorUITests",
+    "MsgrUITests/LinkedAccountStateUITests"
   ],
   "always": [],
   "features": [
@@ -36,10 +37,14 @@
         "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
         "UITests/MsgrUITests/IPadCallUITests.swift",
         "UITests/MsgrUITests/IPadInspectorUITests.swift",
+        "UITests/MsgrUITests/LinkedAccountStateUITests.swift",
         "UITests/MsgrUITests/MsgrLaunch.swift",
         "UITests/MsgrUITests/UIWait.swift",
         "Sources/MsgrProtocol/Linked*",
         "Sources/MsgrProtocol/MessageSender+Snapshot*",
+        "Sources/MsgrProtocol/MessageSender+Sync.swift",
+        "Sources/MsgrProtocol/MessageSender+AccountState.swift",
+        "Sources/MsgrProtocol/AccountState*",
         "Sources/MsgrProtocol/EnvelopeProcessor+Snapshot.swift",
         "Sources/MsgrStorage/LinkedStateImportStore.swift",
         "Sources/MsgrSettingsFeature/PrivacySettingsModel+Reload.swift",
@@ -54,7 +59,8 @@
         "MsgrUITests/IPadNewMessageSheetUITests",
         "MsgrUITests/IPadSettingsSplitUITests",
         "MsgrUITests/IPadCallUITests",
-        "MsgrUITests/IPadInspectorUITests"
+        "MsgrUITests/IPadInspectorUITests",
+        "MsgrUITests/LinkedAccountStateUITests"
       ]
     }
   ],
@@ -73,6 +79,7 @@
     "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
     "UITests/MsgrUITests/IPadCallUITests.swift",
     "UITests/MsgrUITests/IPadInspectorUITests.swift",
+    "UITests/MsgrUITests/LinkedAccountStateUITests.swift",
     "UITests/MsgrUITests/MsgrLaunch.swift",
     "UITests/MsgrUITests/UIWait.swift",
     "scripts/ci/ui-policy-ipad.json"
