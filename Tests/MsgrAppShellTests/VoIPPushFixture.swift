@@ -207,14 +207,16 @@ struct VoIPPushFixture {
         return try latestEnvelope(age: 0)
     }
 
-    /// MSGR-19.5-IOS: Alice's real encrypted reaction (❤️) to the message with content timestamp `target` authored by
-    /// `author` (Bob's aci for one of Bob's own messages, Alice's for one of hers).
-    func sealedReaction(target: Int64, author: String, remove: Bool = false) async throws -> IncomingEnvelope {
+    /// MSGR-19.5-IOS: Alice's real encrypted reaction (`emoji`, ❤️ by default; MSGR-5.26-IOS) to the message with
+    /// content timestamp `target` authored by `author` (Bob's aci for his own messages, Alice's for hers).
+    func sealedReaction(
+        target: Int64, author: String, remove: Bool = false, emoji: String = "❤️"
+    ) async throws -> IncomingEnvelope {
         let timestamp = clock.milliseconds
         let document = ContentDocument.reaction(
             timestamp: timestamp,
             target: ContentDocument.Target(timestamp: target, authorAci: author),
-            emoji: "❤️",
+            emoji: emoji,
             remove: remove
         )
         try await alice.submit(document, timestamp: timestamp, to: bob.credential.aci)

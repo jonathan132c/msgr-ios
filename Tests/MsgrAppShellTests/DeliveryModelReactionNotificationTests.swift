@@ -6,8 +6,9 @@ import XCTest
 
 /// MSGR-19.5-IOS AC1 / AC2 / AC3 / AC5 on the app's side: `DeliveryModel.reaction` (the coordinator's `onReaction`)
 /// posts the local notification while the app is not active and shows the in-app banner over any other chat while it
-/// is, both titled with the reactor's name over "<name> liked your …" — and nothing for a reaction the user is not
-/// owed. Red before the fix: the model had no reaction path at all.
+/// is, both titled with the reactor's name over the emoji's copy (MSGR-5.26-IOS: "<name> liked / disliked / loves /
+/// reacted to your message") — and nothing for a reaction the user is not owed. Red before the fix: the model had no
+/// reaction path at all.
 @MainActor
 final class DeliveryModelReactionNotificationTests: XCTestCase {
     private var fixture: ShellFixture?
@@ -43,11 +44,12 @@ final class DeliveryModelReactionNotificationTests: XCTestCase {
 
     /// Mara's reaction (stored through the production apply) to Bob's message at 100, or `author`'s message.
     private func reaction(
-        _ messages: MessageStore, at timestamp: Int64 = 200, author: String = "00000000-0000-4000-8000-000000000001"
+        _ messages: MessageStore, at timestamp: Int64 = 200, author: String = "00000000-0000-4000-8000-000000000001",
+        emoji: String = "❤️"
     ) throws -> ReactionNotice {
         let outcome = try messages.apply(
             .reaction(
-                target: InteractionTarget(timestamp: 100, authorAci: author), emoji: "❤️", remove: false,
+                target: InteractionTarget(timestamp: 100, authorAci: author), emoji: emoji, remove: false,
                 timestamp: timestamp
             ),
             guid: UUID().uuidString, sourceAci: peer, sourceDeviceId: 1, receivedAt: timestamp
@@ -93,7 +95,7 @@ final class DeliveryModelReactionNotificationTests: XCTestCase {
 
     // MARK: - Backgrounded: the system notification (AC1 / AC2)
 
-    func testBackgroundedTheReactionPostsTheReactorsNameAndLikedYourComment() async throws {
+    func testBackgroundedTheReactionPostsTheReactorsNameAndTheEmojisCopy() async throws {
         let fixture = try ShellFixture()
         self.fixture = fixture
         let (messages, _) = try seeded(fixture)
@@ -104,7 +106,7 @@ final class DeliveryModelReactionNotificationTests: XCTestCase {
         await model.reaction(notice)
 
         XCTAssertEqual(sink.titles, ["Mara Jennings"])
-        XCTAssertEqual(sink.previews, ["Mara Jennings liked your comment"])
+        XCTAssertEqual(sink.previews, ["Mara Jennings loves your message"])
         XCTAssertEqual(sink.messageIDs, [notice.messageID], "the tap routes by the reacted message")
         XCTAssertEqual(sink.silents, [false])
         XCTAssertEqual(try messages.reactionNotification(for: notice)?.alreadyNotified, true, "announced once")
@@ -113,9 +115,9 @@ final class DeliveryModelReactionNotificationTests: XCTestCase {
         XCTAssertEqual(sink.messageIDs.count, 1, "the same reaction notified twice")
     }
 
-    func testBackgroundedAPhotoOrAFileNamesWhatWasLiked() async throws {
-        let cases = [("image/png", "Mara Jennings liked your photo"), ("audio/mp4", "Mara Jennings liked your file")]
-        for (type, body) in cases {
+    /// MSGR-5.26-IOS: the copy follows the emoji, never the target — a photo and a file read "your message" too.
+    func testBackgroundedAPhotoOrAFileSaysYourMessage() async throws {
+        for type in ["image/png", "audio/mp4"] {
             let fixture = try ShellFixture()
             defer { fixture.remove() }
             let (messages, _) = try seeded(fixture, attachment: type)
@@ -123,7 +125,25 @@ final class DeliveryModelReactionNotificationTests: XCTestCase {
 
             try await backgrounded(delivery(fixture, notifier: sink)).reaction(reaction(messages))
 
-            XCTAssertEqual(sink.previews, [body], type)
+            XCTAssertEqual(sink.previews, ["Mara Jennings loves your message"], type)
+        }
+    }
+
+    /// MSGR-5.26-IOS: the stored emoji picks the local notification's copy.
+    func testBackgroundedEachEmojiPostsItsCopy() async throws {
+        for (emoji, body) in [
+            ("👍", "Mara Jennings liked your message"), ("👎", "Mara Jennings disliked your message"),
+            ("😂", "Mara Jennings reacted to your message"),
+        ] {
+            let fixture = try ShellFixture()
+            defer { fixture.remove() }
+            let (messages, _) = try seeded(fixture)
+            let sink = RecordingNotifier()
+
+            try await backgrounded(delivery(fixture, notifier: sink)).reaction(reaction(messages, emoji: emoji))
+
+            XCTAssertEqual(sink.titles, ["Mara Jennings"], emoji)
+            XCTAssertEqual(sink.previews, [body], emoji)
         }
     }
 
@@ -159,10 +179,26 @@ final class DeliveryModelReactionNotificationTests: XCTestCase {
 
         let banner = try XCTUnwrap(model.inAppBanner.current, "no banner for the reaction")
         XCTAssertEqual(banner.title, "Mara Jennings")
-        XCTAssertEqual(banner.body, "Mara Jennings liked your photo", "shown whatever Show message text says")
+        XCTAssertEqual(banner.body, "Mara Jennings loves your message", "shown whatever Show message text says")
         XCTAssertEqual(banner.conversationID, conversation)
         XCTAssertEqual(banner.messageID, notice.messageID)
         XCTAssertTrue(sink.messageIDs.isEmpty, "the active app posted a system notification")
+    }
+
+    /// MSGR-5.26-IOS: the banner reads the stored emoji too (👎 over another chat, previews off).
+    func testTheBannerUsesTheEmojisCopy() async throws {
+        let fixture = try ShellFixture()
+        self.fixture = fixture
+        let (messages, _) = try seeded(fixture)
+        let model = delivery(fixture, notifier: RecordingNotifier(), previews: { false })
+        unlocked(model, lock: lock(), visible: "some-other-chat")
+
+        try await model.reaction(reaction(messages, emoji: "👎"))
+        await model.inAppBanner.settled()
+
+        let banner = try XCTUnwrap(model.inAppBanner.current, "no banner for the reaction")
+        XCTAssertEqual(banner.title, "Mara Jennings")
+        XCTAssertEqual(banner.body, "Mara Jennings disliked your message")
     }
 
     /// "That chat is not on screen": with the reacted conversation open, no banner (asserted after the decision).
@@ -199,20 +235,20 @@ final class DeliveryModelReactionNotificationTests: XCTestCase {
         let second = try reaction(messages, at: 300)
         await model.reaction(second)
         await model.inAppBanner.settled()
-        XCTAssertEqual(model.inAppBanner.current?.body, "Mara Jennings liked your comment")
+        XCTAssertEqual(model.inAppBanner.current?.body, "Mara Jennings loves your message")
         XCTAssertEqual(model.inAppBanner.current?.count, 1)
     }
 
     func testTheReactionPresentationIgnoresTheMessageCount() {
         let message = InAppBannerMessage(
-            messageID: "m", conversationID: "c", title: " Mara Jennings ", preview: "Mara Jennings liked your file",
+            messageID: "m", conversationID: "c", title: " Mara Jennings ", preview: "Mara Jennings loves your message",
             isReaction: true
         )
 
         let presentation = InAppBannerPresenter.presentation(message, count: 3, previewsOn: false)
 
         XCTAssertEqual(presentation.title, "Mara Jennings")
-        XCTAssertEqual(presentation.body, "Mara Jennings liked your file")
+        XCTAssertEqual(presentation.body, "Mara Jennings loves your message")
         XCTAssertEqual(presentation.count, 1)
         XCTAssertTrue(presentation.isReaction)
     }

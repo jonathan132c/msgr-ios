@@ -6,7 +6,8 @@ import XCTest
 
 /// MSGR-19.5-IOS: the storage half of reaction notifications over a real encrypted temp database, every row written
 /// through the production writes (`insertOutgoing` / `insertOutgoingAttachment`, `apply(.reaction)`): which reactions
-/// are owed, what they read as ("comment" / "photo" / "file"), and the once-only mark / lookup / prune.
+/// are owed, what the target is ("comment" / "photo" / "file") and which emoji it carries (MSGR-5.26-IOS: the copy's
+/// input), and the once-only mark / lookup / prune.
 final class MessageStoreReactionNotificationTests: XCTestCase {
     private var directory: URL?
     private var database: MsgrDatabase?
@@ -51,12 +52,13 @@ final class MessageStoreReactionNotificationTests: XCTestCase {
         remove: Bool = false,
         at timestamp: Int64,
         receivedAt: Int64 = 10000,
-        sender: String? = nil
+        sender: String? = nil,
+        emoji: String = "❤️"
     ) throws -> IncomingApplyOutcome {
         try messages.apply(
             .reaction(
                 target: InteractionTarget(timestamp: target, authorAci: author),
-                emoji: "❤️", remove: remove, timestamp: timestamp
+                emoji: emoji, remove: remove, timestamp: timestamp
             ),
             guid: UUID().uuidString, sourceAci: sender ?? peer, sourceDeviceId: 1, receivedAt: receivedAt
         )
@@ -159,11 +161,20 @@ final class MessageStoreReactionNotificationTests: XCTestCase {
         let (messages, conversation) = try store()
         try messages.insertOutgoing(conversationID: conversation, body: "See you", quote: nil, timestamp: 100)
         let first = try notice(react(messages, target: 100, at: 200))
-        let second = try notice(react(messages, target: 100, at: 300, receivedAt: 10001))
+        let second = try notice(react(messages, target: 100, at: 300, receivedAt: 10001, emoji: "👎"))
 
         XCTAssertNil(try messages.reactionNotification(for: first))
-        XCTAssertNotNil(try messages.reactionNotification(for: second))
+        XCTAssertEqual(try messages.reactionNotification(for: second)?.emoji, "👎", "the NEW emoji, not the first")
         XCTAssertEqual(try messages.newestOwedReaction(receivedSince: 0), second)
+    }
+
+    /// MSGR-5.26-IOS: the read model carries the stored emoji, which picks the notification's copy.
+    func testTheReadModelCarriesTheStoredEmoji() throws {
+        let (messages, conversation) = try store()
+        try messages.insertOutgoing(conversationID: conversation, body: "See you", quote: nil, timestamp: 100)
+        let owed = try notice(react(messages, target: 100, at: 200, emoji: "👎"))
+
+        XCTAssertEqual(try messages.reactionNotification(for: owed)?.emoji, "👎")
     }
 
     // MARK: - Once only

@@ -9,8 +9,9 @@ import XCTest
 
 /// MSGR-19.5-IOS through the PRODUCTION entry point, `NotificationServiceCore.didReceive`: Alice's REAL encrypted
 /// reaction to one of Bob's own messages is pulled from Bob's relay stub, decrypted and committed by the app's own pull
-/// path, and the relay's content-free alert is rewritten on the device as "Mara Jennings" / "Mara Jennings liked your
-/// comment" (photo / file). A reaction to Alice's own message, or a removal, raises nothing (an empty content); a
+/// path, and the relay's content-free alert is rewritten on the device as "Mara Jennings" / the reaction's copy
+/// (MSGR-5.26-IOS: "… liked / disliked / loves / reacted to your message" by the emoji, whatever the target is).
+/// A reaction to Alice's own message, or a removal, raises nothing (an empty content); a
 /// reaction that fails to decrypt keeps the original alert. Red before the fix: every applied reaction was stored
 /// unannounced, so each push showed the generic "New message" original.
 @MainActor
@@ -32,7 +33,7 @@ final class ExtensionReactionNotificationTests: XCTestCase {
 
     // MARK: - AC1 / AC2: the rewritten notification
 
-    func testAReactionToTheUsersTextIsRewrittenAsLikedYourComment() async throws {
+    func testAReactionToTheUsersTextIsRewrittenWithTheEmojisCopy() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
         let (harness, conversation) = try harness(fixture)
@@ -47,7 +48,7 @@ final class ExtensionReactionNotificationTests: XCTestCase {
         )
 
         XCTAssertEqual(delivered.title, Self.name)
-        XCTAssertEqual(delivered.body, "Mara Jennings liked your comment")
+        XCTAssertEqual(delivered.body, "Mara Jennings loves your message")
         XCTAssertEqual(delivered.threadIdentifier, Self.name)
         XCTAssertNotNil(delivered.sound, "a reaction notification sounds like a message")
         XCTAssertEqual(delivered.userInfo.count, 1, "the metadata is the reacted message's local id only")
@@ -60,9 +61,10 @@ final class ExtensionReactionNotificationTests: XCTestCase {
         XCTAssertEqual(opened, conversation, "the tap opens the reacted message's conversation")
     }
 
-    func testAReactionToAPhotoOrAFileNamesWhatWasLiked() async throws {
+    /// MSGR-5.26-IOS: the copy follows the emoji, never the target — a photo and a file read "your message" too.
+    func testAReactionToAPhotoOrAFileSaysYourMessage() async throws {
         for (contentType, body) in [
-            ("image/jpeg", "Mara Jennings liked your photo"), ("application/pdf", "Mara Jennings liked your file"),
+            ("image/jpeg", "Mara Jennings loves your message"), ("application/pdf", "Mara Jennings loves your message"),
         ] {
             let fixture = try await VoIPPushFixture()
             defer { fixture.bob.remove() }
@@ -79,6 +81,30 @@ final class ExtensionReactionNotificationTests: XCTestCase {
         }
     }
 
+    /// MSGR-5.26-IOS: the REAL encrypted reaction's emoji picks the copy — 👍 liked, 👎 disliked, ❤️ loves, any
+    /// other emoji "reacted to" — through the production rewrite.
+    func testEachReactionEmojiPicksItsCopyInTheRewrittenAlert() async throws {
+        for (emoji, body) in [
+            ("👍", "Mara Jennings liked your message"), ("👎", "Mara Jennings disliked your message"),
+            ("❤️", "Mara Jennings loves your message"), ("😂", "Mara Jennings reacted to your message"),
+        ] {
+            let fixture = try await VoIPPushFixture()
+            defer { fixture.bob.remove() }
+            let (harness, conversation) = try harness(fixture)
+            try fixture.messages.insertOutgoing(
+                conversationID: conversation, body: "See you at 4", quote: nil, timestamp: 1000
+            )
+            try await fixture.serve([
+                fixture.sealedReaction(target: 1000, author: fixture.bob.credential.aci, emoji: emoji),
+            ])
+
+            let delivered = try await harness.deliverContent()
+
+            XCTAssertEqual(delivered.title, Self.name, emoji)
+            XCTAssertEqual(delivered.body, body, emoji)
+        }
+    }
+
     /// The copy carries no message text, so it is shown — like the title — with previews off and App lock on.
     func testThePreviewGateNeverHidesTheReactionCopy() async throws {
         let fixture = try await VoIPPushFixture()
@@ -89,7 +115,7 @@ final class ExtensionReactionNotificationTests: XCTestCase {
 
         let delivered = try await harness.deliverContent()
 
-        XCTAssertEqual(delivered.body, "Mara Jennings liked your comment")
+        XCTAssertEqual(delivered.body, "Mara Jennings loves your message")
         XCTAssertFalse(visibleStrings(of: delivered).contains { $0.contains("Secret") }, "the reacted text leaked")
     }
 
@@ -107,7 +133,7 @@ final class ExtensionReactionNotificationTests: XCTestCase {
         let wake = NotificationServiceHarness.relayPayload
 
         let wakeText = "\(wake)"
-        for secret in [Self.name, "Mara", "❤️", "liked", fixture.aliceAci, own] {
+        for secret in [Self.name, "Mara", "❤️", "liked", "loves", fixture.aliceAci, own] {
             XCTAssertFalse(wakeText.contains(secret), "the wake payload carries \(secret)")
         }
         XCTAssertFalse(envelope.content.isEmpty)
@@ -117,7 +143,9 @@ final class ExtensionReactionNotificationTests: XCTestCase {
 
         let delivered = try await harness.deliverContent(NotificationServiceHarness.request(userInfo: wake))
 
-        XCTAssertEqual(delivered.body, "Mara Jennings liked your comment", "composed on the device after decrypting")
+        XCTAssertEqual(
+            delivered.body, "Mara Jennings loves your message", "composed on the device after decrypting"
+        )
         let keys = Set(delivered.userInfo.keys.compactMap { $0 as? String })
         XCTAssertEqual(keys, [NotificationPayload.localMessageIDKey])
     }
@@ -190,7 +218,7 @@ final class ExtensionReactionNotificationTests: XCTestCase {
 
         let delivered = try await harness.deliverContent()
 
-        XCTAssertEqual(delivered.body, "Mara Jennings liked your comment")
+        XCTAssertEqual(delivered.body, "Mara Jennings loves your message")
     }
 
     /// A silent wake's app notification announced it: the extension's push for the same reaction shows nothing more.
@@ -206,7 +234,7 @@ final class ExtensionReactionNotificationTests: XCTestCase {
         let app = harness.appDelivery(notifier: notifier, previews: true, appLock: false)
         _ = try await app.handlePush()
         XCTAssertEqual(notifier.titles, [Self.name])
-        XCTAssertEqual(notifier.previews, ["Mara Jennings liked your comment"])
+        XCTAssertEqual(notifier.previews, ["Mara Jennings loves your message"])
         XCTAssertEqual(notifier.messageIDs, [own])
         try fixture.serve([])
 

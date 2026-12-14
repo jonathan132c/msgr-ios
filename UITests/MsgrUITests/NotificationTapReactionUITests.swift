@@ -4,7 +4,8 @@ import XCTest
 /// text / photo / file (stored through the production `MessageStore.apply`, read back through the reaction read model)
 /// is posted as the production `LocalMessageNotifier` banner (`-msgr-ui-test-notification-banner reaction-*`,
 /// DEBUG-only `UITestNotificationBanner`). The test observes the DELIVERED system notification — its title is the
-/// reactor's name, its body "Mara Okafor liked your …" — then taps it and lands in her chat. A simulator receives no
+/// reactor's name, its body "Mara Okafor loves your message" (MSGR-5.26-IOS: the fixture reacts ❤️; the copy follows
+/// the emoji, never the target) — then taps it and lands in her chat. A simulator receives no
 /// APNs push; the decrypt-then-compose path behind the push is pinned by ExtensionReactionNotificationTests, and the
 /// on-device two-account run is docs/manual-tests.md's MSGR-19.5-IOS section.
 final class NotificationTapReactionUITests: XCTestCase {
@@ -13,10 +14,10 @@ final class NotificationTapReactionUITests: XCTestCase {
     }
 
     @MainActor
-    func testABackgroundedReactionToMyTextShowsLikedYourCommentAndOpensHerChat() {
+    func testABackgroundedReactionToMyTextShowsLovesYourMessageAndOpensHerChat() {
         let app = Self.launch(kind: "reaction-comment")
 
-        let banner = Self.deliveredBanner(containing: "Mara Okafor liked your comment", in: app)
+        let banner = Self.deliveredBanner(containing: "Mara Okafor loves your message", in: app)
 
         XCTAssertTrue(banner.label.contains("Mara Okafor"), "the title is not the reactor's name: \(banner.label)")
         banner.tap()
@@ -27,15 +28,15 @@ final class NotificationTapReactionUITests: XCTestCase {
     }
 
     @MainActor
-    func testABackgroundedReactionToMyPhotoShowsLikedYourPhoto() {
+    func testABackgroundedReactionToMyPhotoShowsLovesYourMessage() {
         let app = Self.launch(kind: "reaction-photo")
-        _ = Self.deliveredBanner(containing: "Mara Okafor liked your photo", in: app)
+        _ = Self.deliveredBanner(containing: "Mara Okafor loves your message", in: app)
     }
 
     @MainActor
-    func testABackgroundedReactionToMyFileShowsLikedYourFile() {
+    func testABackgroundedReactionToMyFileShowsLovesYourMessage() {
         let app = Self.launch(kind: "reaction-file")
-        _ = Self.deliveredBanner(containing: "Mara Okafor liked your file", in: app)
+        _ = Self.deliveredBanner(containing: "Mara Okafor loves your message", in: app)
     }
 
     // MARK: - Helpers

@@ -19,9 +19,10 @@ public struct ReactionNotice: Equatable, Hashable, Sendable {
     }
 }
 
-/// What the reacted message is, for the notification's copy ("liked your comment / photo / file"): a message with a
-/// `role = 'file'` image attachment is a photo, any other `role = 'file'` attachment (a voice message included) a file,
-/// and a text — link-preview thumbnails (`role = 'linkPreview'`) ignored — a comment.
+/// What the reacted message is: a message with a `role = 'file'` image attachment is a photo, any other
+/// `role = 'file'` attachment (a voice message included) a file, and a text — link-preview thumbnails
+/// (`role = 'linkPreview'`) ignored — a comment. MSGR-5.26-IOS: it no longer feeds the notification's copy (the
+/// reaction's emoji does); the read model still carries it.
 public enum ReactionTargetKind: String, Equatable, Sendable {
     case comment
     case photo
@@ -37,6 +38,9 @@ public struct ReactionNotification: Equatable, Sendable {
     /// The conversation's stored title: the reactor's display name (`DisplayNameRule`), nil when untitled.
     public let title: String?
     public let avatar: Data?
+    /// MSGR-5.26-IOS: the reaction's stored emoji, exactly as `ReactionEmoji` validated it and `reactions.emoji` keeps
+    /// it; it alone picks the notification's copy (liked / disliked / loves / reacted to).
+    public let emoji: String
     public let kind: ReactionTargetKind
     public let isMuted: Bool
     /// True once a surface announced it (or nothing is owed any more): the app's banner / local notification and the
@@ -45,12 +49,13 @@ public struct ReactionNotification: Equatable, Sendable {
 
     public init(
         notice: ReactionNotice, conversationID: String, title: String?, avatar: Data? = nil,
-        kind: ReactionTargetKind, isMuted: Bool = false, alreadyNotified: Bool = false
+        emoji: String, kind: ReactionTargetKind, isMuted: Bool = false, alreadyNotified: Bool = false
     ) {
         self.notice = notice
         self.conversationID = conversationID
         self.title = title
         self.avatar = avatar
+        self.emoji = emoji
         self.kind = kind
         self.isMuted = isMuted
         self.alreadyNotified = alreadyNotified
@@ -162,7 +167,7 @@ extension MessageStore {
         guard let row = try Row.fetchOne(
             db,
             sql: """
-            SELECT c.id, c.title, c.muted,
+            SELECT c.id, c.title, c.muted, r.emoji,
                 (SELECT p.avatar FROM peer_profiles p WHERE p.aci = c.recipient_aci) AS avatar,
                 EXISTS (
                     SELECT 1 FROM attachments a
@@ -191,6 +196,7 @@ extension MessageStore {
             conversationID: row["id"],
             title: row["title"],
             avatar: row["avatar"],
+            emoji: row["emoji"],
             kind: photo ? .photo : (file ? .file : .comment),
             isMuted: row["muted"],
             alreadyNotified: row["notified"]

@@ -38,8 +38,9 @@ protocol NewMessageNotifying: Sendable {
 ///   at most once per second; DeliveryModel+Sounds.swift) — never a local notification; MSGR-19.2-IOS shows the
 ///   in-app banner (`inAppBanner`, DeliveryModel+InAppBanner.swift) beside it.
 /// - MSGR-19.5-IOS: a peer's reaction to this account's message (`reaction`, DeliveryModel+Reactions.swift) shows the
-///   in-app banner while active, else posts a local notification ("<name> liked your …") — never during an alert
-///   push's drain (the extension announces it from the store) and never once either process announced it.
+///   in-app banner while active, else posts a local notification ("<name> liked / disliked / loves / reacted to your
+///   message") — never during an alert push's drain (the extension announces it from the store) and never once either
+///   process announced it.
 /// - A new text posts a local notification only while the app is not active (checked again after the title lookup,
 ///   which reads the database off the main actor); the notification carries the conversation's title (or "Unknown")
 ///   and, as its body, the literal "New message" unless a preview is allowed. During a push wake a conversation title

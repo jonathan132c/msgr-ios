@@ -4,11 +4,11 @@ import MsgrStorage
 /// MSGR-19.5-IOS: the extension's half of reaction notifications.
 extension ExtensionDelivery {
     /// The newest reaction still owed a notification that this device received within the lookback (`since`,
-    /// ms-epoch), rewritten as the reactor's name over "<name> liked your comment / photo / file" — composed here,
-    /// after the reaction was decrypted and committed, from the store alone; the push stays content-free. The tap
-    /// routes by the reacted message's local id (its conversation opens). It is marked announced under the caller's
-    /// notification lock, so the app never repeats it. Nil when none is owed; `.failed` (the original alert) when the
-    /// store cannot be read or the mark cannot be written.
+    /// ms-epoch), rewritten as the reactor's name over "<name> liked / disliked / loves / reacted to your message" (by
+    /// its emoji) — composed here, after the reaction was decrypted and committed, from the store alone; the push
+    /// stays content-free. The tap routes by the reacted message's local id (its conversation opens). It is marked
+    /// announced under the caller's notification lock, so the app never repeats it. Nil when none is owed; `.failed`
+    /// (the original alert) when the store cannot be read or the mark cannot be written.
     static func announceOwedReaction(messages: MessageStore, since: Int64) -> ExtensionOutcome? {
         let owed: ReactionNotice?
         let notification: ReactionNotification?
