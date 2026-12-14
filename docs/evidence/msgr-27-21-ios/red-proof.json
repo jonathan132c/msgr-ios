@@ -1,0 +1,66 @@
+{
+  "ticket": "MSGR-27.21-IOS",
+  "generatedBy": "scripts/conversation-header-gap-red-proof.sh",
+  "generator": {
+    "sha256": "573d2d8d2c1e7706fa659703fd207e40773f7051fd7934faba0a002c9f3968bb"
+  },
+  "sources": [
+    {
+      "file": "Sources/MsgrConversationFeature/ConversationHeader.swift",
+      "sha256": "3f54b8b9f3f03c057ddf3bab10d615174a9c2af159cba90947fda96950e621b1"
+    },
+    {
+      "file": "Sources/MsgrDesign/Tokens+ConversationHeader.swift",
+      "sha256": "302fe71c888358d733821ea97b72e9151c90aaa6a1a3b5aa2e532eb6159b87e4"
+    }
+  ],
+  "mutations": [
+    {
+      "mutation": "action gap token back to 8 pt",
+      "file": "Sources/MsgrDesign/Tokens+ConversationHeader.swift",
+      "suites": [
+        "MsgrConversationFeatureTests.ConversationHeaderActionGapTokenTests",
+        "MsgrConversationFeatureTests.ConversationHeaderActionGapTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testAdjacentActionButtonsAreThreePointsApartAndNothingElseMoved",
+        "testHeaderActionGapIsOneThirdOfTheBaseHeaderGap",
+        "testWithoutTheMoreMenuTheThreeRemainingGapsAreStillThreePoints"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "action group spaced by the base gap",
+      "file": "Sources/MsgrConversationFeature/ConversationHeader.swift",
+      "suites": [
+        "MsgrConversationFeatureTests.ConversationHeaderActionGapTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testAdjacentActionButtonsAreThreePointsApartAndNothingElseMoved",
+        "testWithoutTheMoreMenuTheThreeRemainingGapsAreStillThreePoints"
+      ],
+      "expected": "red",
+      "holds": true
+    }
+  ],
+  "realTree": [
+    {
+      "suite": "MsgrConversationFeatureTests.ConversationHeaderActionGapTests",
+      "exit": 0,
+      "passed": 2,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrConversationFeatureTests.ConversationHeaderActionGapTokenTests",
+      "exit": 0,
+      "passed": 1,
+      "expected": "green",
+      "holds": true
+    }
+  ],
+  "allHold": true
+}

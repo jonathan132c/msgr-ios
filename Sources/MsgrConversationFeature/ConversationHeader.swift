@@ -9,6 +9,8 @@ import SwiftUI
 /// Verify safety number) — Group info in a group; the verified seal is drawn ONLY while `content.isVerified`.
 /// MSGR-5.7-IOS: when `onBlock` is set (an accepted, unblocked chat) a 44 pt More menu offers Block; MSGR-29.2-IOS:
 /// when `onChangeBackground` is set it also offers Change chat background (and the menu shows for it alone in a group).
+/// MSGR-27.21-IOS: the four action buttons form one group spaced `ConversationStyle.headerActionGap` (3 pt) apart; the
+/// Back / profile block / group gaps keep `headerGap` (8 pt), and the 44 pt targets and 22 pt glyphs are unchanged.
 struct ConversationHeader: View {
     let content: ConversationHeaderContent
     let onBack: () -> Void
@@ -60,6 +62,7 @@ struct ConversationHeader: View {
                 nameBlock
             }
             .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget, alignment: .leading)
+            .msgrTestFrame("conversation-profile-block")
             .contentShape(Rectangle())
             .msgrPressFill(isPressed: profilePressed)
             .onTapGesture(perform: onVerify)
@@ -72,56 +75,61 @@ struct ConversationHeader: View {
             )
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(content.isGroup ? "conversation-group-info" : "conversation-contact-profile")
-            // Disappearing messages (MSGR-5.3-IOS): the Timer screen.
-            HeaderButton(
-                systemName: "timer",
-                label: TimerPresenter.title,
-                identifier: "conversation-timer-button",
-                action: { onTimer?() }
-            )
-            .disabled(onTimer == nil)
-            // MSGR-8.4-IOS: live exactly where Voice call is (nil disables it).
-            HeaderButton(
-                systemName: "video",
-                label: "Video call",
-                identifier: "conversation-video-call",
-                action: { onVideoCall?() }
-            )
-            .disabled(onVideoCall == nil)
-            // MSGR-8.3-IOS: live in an accepted, unblocked 1:1 chat only (nil disables it).
-            HeaderButton(
-                systemName: "phone",
-                label: "Voice call",
-                identifier: "conversation-voice-call",
-                action: { onVoiceCall?() }
-            )
-            .disabled(onVoiceCall == nil)
-            if onBlock != nil || onChangeBackground != nil {
-                MsgrPressMenu {
-                    // MSGR-29.2-IOS: the change-chat-background flow, the same one a background long-press opens.
-                    if let onChangeBackground {
-                        Button(action: onChangeBackground) {
-                            Label(ConversationPresenter.changeChatBackgroundTitle, systemImage: "photo")
+            // MSGR-27.21-IOS: the four action buttons sit `headerActionGap` (3 pt) apart, not the base `headerGap`.
+            HStack(spacing: ConversationStyle.headerActionGap) {
+                // Disappearing messages (MSGR-5.3-IOS): the Timer screen.
+                HeaderButton(
+                    systemName: "timer",
+                    label: TimerPresenter.title,
+                    identifier: "conversation-timer-button",
+                    action: { onTimer?() }
+                )
+                .disabled(onTimer == nil)
+                // MSGR-8.4-IOS: live exactly where Voice call is (nil disables it).
+                HeaderButton(
+                    systemName: "video",
+                    label: "Video call",
+                    identifier: "conversation-video-call",
+                    action: { onVideoCall?() }
+                )
+                .disabled(onVideoCall == nil)
+                // MSGR-8.3-IOS: live in an accepted, unblocked 1:1 chat only (nil disables it).
+                HeaderButton(
+                    systemName: "phone",
+                    label: "Voice call",
+                    identifier: "conversation-voice-call",
+                    action: { onVoiceCall?() }
+                )
+                .disabled(onVoiceCall == nil)
+                if onBlock != nil || onChangeBackground != nil {
+                    MsgrPressMenu {
+                        // MSGR-29.2-IOS: the change-chat-background flow, the same one a background long-press opens.
+                        if let onChangeBackground {
+                            Button(action: onChangeBackground) {
+                                Label(ConversationPresenter.changeChatBackgroundTitle, systemImage: "photo")
+                            }
+                            .accessibilityIdentifier("conversation-menu-change-background")
                         }
-                        .accessibilityIdentifier("conversation-menu-change-background")
-                    }
-                    if let onBlock {
-                        Button(role: .destructive, action: onBlock) {
-                            Label(ConversationPresenter.blockTitle, systemImage: "hand.raised")
+                        if let onBlock {
+                            Button(role: .destructive, action: onBlock) {
+                                Label(ConversationPresenter.blockTitle, systemImage: "hand.raised")
+                            }
+                            .accessibilityIdentifier("conversation-menu-block")
                         }
-                        .accessibilityIdentifier("conversation-menu-block")
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: ConversationStyle.iconSize, height: ConversationStyle.iconSize)
+                            .msgrTestFrame("conversation-more-glyph")
+                            .foregroundStyle(ConversationStyle.headerForeground)
+                            .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
+                            .msgrTestFrame("conversation-more")
+                            .contentShape(Rectangle())
                     }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: ConversationStyle.iconSize, height: ConversationStyle.iconSize)
-                        .foregroundStyle(ConversationStyle.headerForeground)
-                        .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
-                        .contentShape(Rectangle())
+                    .accessibilityLabel("More")
+                    .accessibilityIdentifier("conversation-more")
                 }
-                .accessibilityLabel("More")
-                .accessibilityIdentifier("conversation-more")
             }
         }
         .padding(.horizontal, ConversationStyle.headerInset)
@@ -212,11 +220,13 @@ private struct HeaderButton: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: ConversationStyle.iconSize, height: ConversationStyle.iconSize)
+                .msgrTestFrame("\(identifier)-glyph")
                 .foregroundStyle(ConversationStyle.headerForeground)
                 .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(MsgrPressStyle(traceID: identifier))
+        .msgrTestFrame(identifier)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
