@@ -57,8 +57,13 @@ public final class CameraSendModel {
     public internal(set) var pendingStroke: [CGPoint] = []
     /// MSGR-31.18-IOS: Add text's draft (CameraSendModel+Text.swift), placed as a text item by Done.
     public var textDraft = ""
+    /// MSGR-31.8-IOS: Blur faces' detection (CameraSendModel+Blur.swift): once per capture, the first time the tool is
+    /// turned on.
+    public internal(set) var faceDetection: CameraFaceDetectionState = .idle
+    /// The detection in flight; tests await it.
+    @ObservationIgnored public internal(set) var detectionTask: Task<Void, Never>?
 
-    @ObservationIgnored private let seams: CameraSendSeams
+    @ObservationIgnored let seams: CameraSendSeams
     @ObservationIgnored private let store: CameraCaptureStore
     @ObservationIgnored private let onBack: @MainActor () -> Void
     @ObservationIgnored private let onClose: @MainActor () -> Void
@@ -197,8 +202,10 @@ public final class CameraSendModel {
         return recipients.map(\.id).filter(selection.contains)
     }
 
+    /// MSGR-31.8-IOS: never while Blur faces' detection runs — its areas join the edit list only when it finishes, so
+    /// a Send meanwhile would flatten the photo with the faces unblurred.
     public var canSend: Bool {
-        capture != nil && pickedCount > 0 && !isSending
+        capture != nil && pickedCount > 0 && !isSending && faceDetection != .detecting
     }
 
     /// Send: one request to the seam, then the sheet closes to the chat list at once. The capture's file is deleted

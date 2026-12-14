@@ -22,8 +22,8 @@ public enum CameraEditFlattenError: Error, Equatable, Sendable {
 /// - The capture is decoded at its FULL resolution (never the review's 2048 px display decode), so HD (MSGR-31.6-IOS)
 ///   still sends the original resolution of what remains after the crop.
 /// - The EXIF orientation is baked into the pixels first, then the picture is turned in pixels (never by setting an
-///   orientation tag), then drawn on (MSGR-31.17-IOS: Draw's strokes, CameraEditFlattener+Draw.swift), then cropped in
-///   pixels.
+///   orientation tag), then its blur areas are blurred (MSGR-31.8-IOS: Blur faces, CameraEditFlattener+Blur.swift),
+///   then drawn on (MSGR-31.17-IOS: Draw's strokes, CameraEditFlattener+Draw.swift), then cropped in pixels.
 /// - The result is a JPEG written with no properties dictionary (only the lossy-compression quality), so nothing of
 ///   the capture's metadata is copied; the send pipeline's metadata stripper still runs on it.
 /// - MSGR-31.18-IOS: after the crop, the list's text items are drawn over the picture in the display font
@@ -43,12 +43,14 @@ public enum CameraEditFlattener {
         return try encode(render(image, edits: edits))
     }
 
-    /// `image` turned, drawn on (MSGR-31.17-IOS's strokes, `drawStrokes`), cropped and captioned (MSGR-31.18-IOS's text
-    /// items) as `edits` says. The review's preview draws its display-sized decode through this same function (it
+    /// `image` turned, blurred (MSGR-31.8-IOS's blur areas, `blurFaces`), drawn on (MSGR-31.17-IOS's strokes,
+    /// `drawStrokes`), cropped and captioned (MSGR-31.18-IOS's text items) as `edits` says — in that order, so ink and
+    /// text stay sharp over a blur. The review's preview draws its display-sized decode through this same function (it
     /// draws the text items live over the result), so what is shown is what is sent.
     static func render(_ image: CGImage, edits: CameraEditList) throws(CameraEditFlattenError) -> CGImage {
         let size = CGSize(width: image.width, height: image.height)
-        let rotated = try drawStrokes(on: rotate(image, quarterTurns: edits.quarterTurns), strokes: edits.strokes)
+        let turned = try rotate(image, quarterTurns: edits.quarterTurns)
+        let rotated = try drawStrokes(on: blurFaces(on: turned, areas: edits.blurs), strokes: edits.strokes)
         let crop = edits.resolvedCropRect(for: size)
         var framed = rotated
         if crop != CGRect(x: 0, y: 0, width: rotated.width, height: rotated.height) {
@@ -73,7 +75,7 @@ public enum CameraEditFlattener {
     }
 
     /// `image`'s RGB colour space, or sRGB for any other.
-    private static func colorSpace(of image: CGImage) -> CGColorSpace {
+    static func colorSpace(of image: CGImage) -> CGColorSpace {
         image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
             ?? CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
     }

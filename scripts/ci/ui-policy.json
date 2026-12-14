@@ -400,6 +400,7 @@
         "Sources/MsgrAppShell/CameraEntryHosts.swift",
         "Sources/MsgrAppShell/UITestLaunchMode+Camera.swift",
         "Sources/MsgrAppShell/UITestLaunchMode+CameraQR.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+CameraFaces.swift",
         "Sources/MsgrAppShell/UITestCameraQRFrame.swift",
         "Sources/MsgrAppShell/CameraQRActions.swift",
         "Sources/MsgrAppShell/CameraQRClassifier.swift",
@@ -410,10 +411,15 @@
         "UITests/MsgrUITests/CameraSendUITests.swift",
         "UITests/MsgrUITests/CameraEntryUITests.swift",
         "UITests/MsgrUITests/CameraRecordingUITests.swift",
-        "UITests/MsgrUITests/CameraQRUITests.swift"
+        "UITests/MsgrUITests/CameraQRUITests.swift",
+        "UITests/MsgrUITests/PhotoEditUITestSupport.swift",
+        "UITests/MsgrUITests/PhotoEditToolbarUITests.swift",
+        "UITests/MsgrUITests/PhotoEditBlurUITests.swift",
+        "UITests/MsgrUITests/PhotoEditSendUITests.swift"
       ],
       "tests": [
-        "MsgrUITests/Camera*"
+        "MsgrUITests/Camera*",
+        "MsgrUITests/PhotoEdit*"
       ]
     },
     {

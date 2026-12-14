@@ -3261,3 +3261,44 @@ not exist, so the system's default sheet wraps the same fixed 540 x 660 content)
 | Step 5: pick selects and opens the chat | |
 | Step 6: Escape on a pushed screen | |
 | Step 7: iPadOS 17 and compact width | |
+
+## MSGR-31.8-IOS — Blur faces on a real device, with real faces
+
+The automated passes prove the pixel pass and the detector on a macOS Vision run over a committed photo
+(`CameraFaceDetectorTests`, `CameraEditFlattenerBlurTests`, `CameraSendBlurRoundTripTests`) and the screen on the
+simulator with two SCRIPTED faces (`-msgr-ui-test-camera-faces two`, because the simulator's photo has no face). This
+pass is the only one that runs Vision on iOS hardware with the live camera.
+
+**Actions**
+
+1. Use an iPhone with a build of this commit and two people willing to be photographed (or one person and a framed
+   portrait). Open the chat list camera and take a photo with both faces in frame.
+2. In the review tap **Blur faces** (the fourth button on the chip, ◐). Read the picture.
+3. Drag across a patch of background; tap one of the dashed outlines; tap **Blur faces** again to put it away, then
+   again to bring it back.
+4. Tap **Crop and rotate**, pick **Square**, rotate once, put it away; tap **Draw** and draw a line across a face; tap
+   **Add text**, type `Hi`, **Done**.
+5. Pick a chat and **Send**. Open the photo on the receiving device. Check the sent photo's information (no location).
+6. Repeat 1–2 with the phone in Airplane mode, then with a clip (Video mode).
+
+**Expected observation**
+
+- Step 2: within a moment each face is blurred beyond recognition inside a dashed, white outline set slightly outside
+  it; the rest of the photo is sharp. Nothing is downloaded or sent (Airplane mode in step 6 behaves the same).
+- Step 3: the dragged patch is blurred and outlined; a tapped area is un-blurred and its outline goes; putting the tool
+  away hides the outlines and keeps the blur; bringing it back shows the same areas without a second detection.
+- Step 4: the blur, line and text all survive the square crop and turn; the line and the text are sharp over the blur.
+- Step 5: the receiver gets ONE photo carrying all four edits and no location or camera metadata.
+- Step 6: with a clip there is no Blur faces (nor Crop and rotate or Draw) — only **Add text**.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 2: both faces blurred, outlines | |
+| Step 3: drag adds, tap removes, tool off / on | |
+| Step 4: edits survive crop and turn | |
+| Step 5: received photo, metadata | |
+| Step 6: Airplane mode, clip | |

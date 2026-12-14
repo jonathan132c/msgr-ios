@@ -1,18 +1,20 @@
 import Foundation
 
 /// A tool of the review's edit toolbar (MSGR-31.16-IOS, design/msgr/CameraSend.dc.html: the dark chip top right).
-/// Crop and rotate, then Draw (MSGR-31.17-IOS), then Add text (MSGR-31.18-IOS), in the design's `tools` order; Blur
-/// faces adds its case to the same chip.
+/// Crop and rotate, then Draw (MSGR-31.17-IOS), then Add text (MSGR-31.18-IOS), then Blur faces (MSGR-31.8-IOS), in
+/// the design's `tools` order: the four 44 pt buttons of the chip.
 public enum CameraEditTool: String, CaseIterable, Sendable {
     case cropRotate
     case draw
     case addText
+    case blurFaces
 }
 
-/// MSGR-31.16-IOS: the review's edit tools over its ONE `CameraEditList`. Crop and rotate and Draw apply to photos
-/// only; MSGR-31.18-IOS's Add text applies to photos and clips, so a clip's toolbar shows only Add text and refuses
-/// every other edit. The list lives in this model (memory) only: Back discards the capture and the model with it, and
-/// the list is flattened into the photo (`flattenedRequest`) or burned into the clip (`preparedRequest`) only inside
+/// MSGR-31.16-IOS: the review's edit tools over its ONE `CameraEditList`. Crop and rotate, Draw and Blur faces apply to
+/// photos only; MSGR-31.18-IOS's Add text applies to photos and clips, so a clip's toolbar shows only Add text and
+/// refuses every other edit. The list lives in this model (memory) only: Back discards the capture and the model with
+/// it, and the list is flattened into the photo (`flattenedRequest`) or burned into the clip (`preparedRequest`) only
+/// inside
 /// Send.
 public extension CameraSendModel {
     /// The tools this capture's toolbar offers, in order: every tool for a photo, only Add text for a clip, none
@@ -41,7 +43,8 @@ public extension CameraSendModel {
     }
 
     /// A tap on a tool's button: makes it the active tool, or (when it already is) puts it away. A tool the capture
-    /// does not offer is ignored. Turning Add text on starts an empty draft.
+    /// does not offer is ignored. Turning Add text on starts an empty draft; turning Blur faces on starts the one
+    /// on-device face detection of this capture (MSGR-31.8-IOS).
     func toggleTool(_ tool: CameraEditTool) {
         guard isAvailable(tool) else { return }
         let turningOn = activeTool != tool
@@ -50,6 +53,9 @@ public extension CameraSendModel {
         pendingStroke = []
         if turningOn, tool == .addText {
             textDraft = ""
+        }
+        if turningOn, tool == .blurFaces {
+            startFaceDetection()
         }
     }
 

@@ -287,6 +287,20 @@ public extension MsgrMetric {
     /// (derived), so 0.5 → 4 takes about nine steps.
     static let cameraSendEditTextScaleStep: CGFloat = 1.25
 
+    // MARK: Blur faces (MSGR-31.8-IOS, design/msgr/CameraSend.dc.html)
+
+    // The artboard draws a blur area as a circle with `outline: 1.5px dashed rgba(255,255,255,.7); outline-offset: 4px`
+    // (its fill, `backdrop-filter: blur(14px)`, is the blur itself — the flattener's pass here). The dash and gap
+    // lengths are not in the artboard: derived (MSGR-31.8-IOS) from the 1.5 pt line, the way a browser draws `dashed`.
+
+    /// The dashed outline's line width (`outline: 1.5px`).
+    static let cameraSendBlurOutlineWidth: CGFloat = 1.5
+    /// How far the outline sits outside the area (`outline-offset: 4px`).
+    static let cameraSendBlurOutlineOffset: CGFloat = 4
+    /// Dash and gap lengths of the outline (derived, MSGR-31.8-IOS: 4 and 2.67 line widths; no artboard value).
+    static let cameraSendBlurDash: CGFloat = 6
+    static let cameraSendBlurDashGap: CGFloat = 4
+
     // MARK: Tablet (MSGR-31.2-IOS: no tablet camera artboard exists)
 
     /// The landscape sheet's share of the screen on a regular-width device: large and centred. No artboard draws the

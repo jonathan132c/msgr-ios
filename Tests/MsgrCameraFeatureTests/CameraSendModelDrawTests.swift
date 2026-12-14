@@ -176,7 +176,9 @@ final class CameraSendModelDrawTests: XCTestCase {
         XCTAssertEqual(CameraSendPresenter.toolLabel(.draw), "Draw")
         XCTAssertEqual(CameraSendPresenter.toolGlyph(.draw), "✎")
         XCTAssertEqual(CameraEditTool.draw.identifier, "camera-edit-draw")
-        XCTAssertEqual(CameraEditTool.allCases, [.cropRotate, .draw, .addText], "not the design's tools order")
+        XCTAssertEqual(
+            CameraEditTool.allCases, [.cropRotate, .draw, .addText, .blurFaces], "not the design's tools order"
+        )
         XCTAssertEqual(CameraSendPresenter.undoStrokeLabel, "Undo stroke")
         XCTAssertEqual(
             CameraPenWidth.allCases.map(CameraSendPresenter.penWidthLabel), ["Thin pen", "Medium pen", "Thick pen"]

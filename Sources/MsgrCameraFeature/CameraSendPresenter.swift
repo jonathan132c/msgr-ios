@@ -35,6 +35,7 @@ public enum CameraSendPresenter {
         case .cropRotate: "Crop and rotate"
         case .draw: "Draw"
         case .addText: "Add text"
+        case .blurFaces: "Blur faces"
         }
     }
 
@@ -44,6 +45,48 @@ public enum CameraSendPresenter {
         case .cropRotate: "⌗"
         case .draw: "✎"
         case .addText: "Aa"
+        case .blurFaces: "◐"
+        }
+    }
+
+    // MARK: Blur faces (MSGR-31.8-IOS)
+
+    /// The blur layer over the photo while Blur faces is active, its value (the count) and its VoiceOver action, which
+    /// adds a centred area because a drag cannot be made without sight.
+    public static let blurLayerLabel = "Blur areas"
+    public static let blurLayerHint = "Drag across the photo to add a blur area"
+    public static let addBlurAreaLabel = "Add blur area"
+    /// One area's label by where it came from, and the hint that says how to remove it.
+    public static let blurDetectedLabel = "Face blur"
+    public static let blurDrawnLabel = "Blur area"
+    public static let blurItemHint = "Double-tap to remove"
+
+    /// The layer's value: how many areas the photo carries.
+    public static func blurCountValue(_ count: Int) -> String {
+        switch count {
+        case 0: "No blur areas"
+        case 1: "1 blur area"
+        default: "\(count) blur areas"
+        }
+    }
+
+    /// An area's accessibility label.
+    public static func blurItemLabel(_ origin: CameraBlurArea.Origin) -> String {
+        switch origin {
+        case .detected: blurDetectedLabel
+        case .drawn: blurDrawnLabel
+        }
+    }
+
+    /// The status line over the photo while Blur faces is active (`camera-edit-blur-status`): detection still running
+    /// (Send is disabled meanwhile), a photo with no face, or a detector that threw. Nil when there is nothing to say —
+    /// not started, or faces found (their outlines say it).
+    public static func faceDetectionStatus(_ state: CameraFaceDetectionState) -> String? {
+        switch state {
+        case .idle: nil
+        case .detecting: "Finding faces…"
+        case let .finished(count): count == 0 ? "No faces found. Drag to blur." : nil
+        case .failed: "Couldn't find faces. Drag to blur."
         }
     }
 

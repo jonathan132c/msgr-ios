@@ -255,6 +255,20 @@ final class CameraSendWiringTests: XCTestCase {
         XCTAssertTrue(CameraCaptureSender.source(capture, viewOnce: true).viewOnce)
     }
 
+    /// MSGR-31.8-IOS: the production seams carry the ON-DEVICE detector — real Vision over the two-face fixture finds
+    /// two faces — so Blur faces cannot silently do nothing behind the seam's own default; and only the DEBUG UI-test
+    /// argument swaps it (an absent argument, or a launch that is not a UI-test launch, keeps `live`).
+    func testTheProductionSeamsDetectTheTwoFaceFixtureOnTheDevice() async throws {
+        let (shell, _) = try shell()
+        defer { shell.remove() }
+        let seams = shell.environment.makeCameraSendSeams(hdDefaults: MemoryHDDefaultMemo()) { nil }
+
+        let faces = try await seams.detectFaces(AppShellTwoFaceFixture.data())
+
+        XCTAssertEqual(faces.count, 2, "the production detector did not find the two faces: \(faces)")
+        XCTAssertNotEqual(faces, UITestCameraFaces.two, "the scripted faces reached a production seam")
+    }
+
     /// Serves real prekeys as Mara's bundle on `shell`'s relay.
     private func serveMaraKeys(on shell: StoryViewerShell) async throws {
         let keys = try ShellFixture()
