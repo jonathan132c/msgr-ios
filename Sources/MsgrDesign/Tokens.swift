@@ -275,7 +275,7 @@ public enum MsgrMetric {
     public static let conversationHeaderHeight: CGFloat = 56
     /// Horizontal inset of the conversation header.
     public static let conversationHeaderInset: CGFloat = 8
-    /// Gap between the header's back button, avatar, name block and call buttons.
+    /// Gap between the header's back button, profile block (avatar, name block) and the action-button group.
     public static let conversationHeaderGap: CGFloat = 8
     /// Side of the header's initials avatar: the ticket's 36 pt (the artboard draws 40).
     public static let conversationAvatarSize: CGFloat = 36
