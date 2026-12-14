@@ -51,9 +51,13 @@ extension DeliveryModel {
             self.localAci = localAci
         }
 
-        /// Cancels the pending start and stops observing the store (teardown: unlink, re-register).
+        /// Cancels the pending start, waits for it to finish, then stops observing the store (teardown: unlink,
+        /// re-register). The wait is the invariant: a start already past its cancellation check (or the phone's,
+        /// which has none) completes BEFORE `stop()`, so the retired database is never observed after sign-out. It
+        /// is bounded: a cancelled wait on the initial-state feed ends at once.
         func stopAccountState() async {
             accountStateStart?.cancel()
+            await accountStateStart?.value
             await accountState?.stop()
         }
     }
