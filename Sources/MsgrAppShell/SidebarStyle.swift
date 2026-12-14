@@ -132,6 +132,11 @@ enum SidebarStyle {
 
     /// Whether a window `width` wide keeps the conversation at least `detailMinWidth` wide beside the 320 pt chat list
     /// and the 360 pt inspector (from 904 pt). Decided from the width alone, never the device or the orientation.
+    ///
+    /// MSGR-11.258-IOS: a review nit asked for the inspector below 904 pt; it is declined, by design (MSGR-32.5-IOS).
+    /// At 834 pt (an iPad Pro 11-inch in portrait) the conversation beside the 320 pt list and the 360 pt inspector
+    /// would be 154 pt, under the 224 pt `detailMinWidth` the composer needs, so Chat info keeps the MSGR-32.12-IOS
+    /// push there. `SidebarStyleInspectorTests` pins 904 / 903 / 834 / 669.
     static func inspectorFits(width: CGFloat) -> Bool {
         width - inspectorChatListWidth - inspectorWidth >= detailMinWidth
     }

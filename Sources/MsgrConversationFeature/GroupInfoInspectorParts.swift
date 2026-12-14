@@ -72,25 +72,6 @@ struct InspectorValueRow: View {
     }
 }
 
-/// A member's 36 pt initials tile of radius 12 ("You" for this account), hidden from VoiceOver (the row reads it).
-struct InspectorMemberAvatar: View {
-    let member: GroupInfoMember
-
-    var body: some View {
-        let tint = GroupInfoStyle.tint(index: GroupInfoPresenter.tintIndex(member))
-        Text(GroupInfoPresenter.avatarText(member))
-            .font(ConversationInspectorStyle.memberInitialsFont)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .foregroundStyle(tint.foreground)
-            .frame(
-                width: ConversationInspectorStyle.memberAvatarSize, height: ConversationInspectorStyle.memberAvatarSize
-            )
-            .background(tint.background, in: ConversationInspectorStyle.memberAvatarShape)
-            .accessibilityHidden(true)
-    }
-}
-
 /// The Add members tile: a 36 pt square with a 1 pt dashed `line-strong` outline holding an 18 pt plus.
 struct InspectorAddTile: View {
     var body: some View {

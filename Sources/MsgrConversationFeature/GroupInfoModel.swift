@@ -118,6 +118,11 @@ public final class GroupInfoModel {
 
     /// Loads (or reloads) the group. Returns once the screen shows the result.
     public func load() async {
+        // MSGR-11.258-IOS: a read with no group to show yet is `.loading` (also after a failed one, so a retry never
+        // keeps reading as failed); a reload that already holds the group keeps its phase.
+        if info == nil {
+            phase = .loading
+        }
         do {
             info = try await groups.groupInfo(conversationID: conversationID)
             phase = .ready

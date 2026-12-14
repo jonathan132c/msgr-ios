@@ -10,7 +10,9 @@ import SwiftUI
 /// members card (Add members, then the first `membersPreviewCount` members) and Leave group
 /// (`GroupInfoInspectorView+Sections`). A pending joiner sees the waiting line instead of the roster. Anything beyond
 /// the artboard (Permissions, Mentions, Requests, Disband) stays reachable through See all, which pushes the existing
-/// full screen.
+/// full screen. Before the group is there the body is a progress element (`group-inspector-loading`), and after a
+/// failed read the failure line with a 44 pt Try again button (`group-inspector-retry`), never a blank panel
+/// (MSGR-11.258-IOS).
 ///
 /// Every value comes from `ConversationInspectorStyle`; every control is at least 44 pt and presses through
 /// `MsgrPressStyle`. Identifiers are `group-inspector-*`.
@@ -33,10 +35,13 @@ struct GroupInfoInspectorView: View {
                 if let info = model.info {
                     content(info)
                 } else if model.phase == .failed {
-                    Text(GroupInfoPresenter.loadFailedText)
-                        .font(ConversationInspectorStyle.captionFont)
-                        .foregroundStyle(ConversationInspectorStyle.mutedInk)
-                        .accessibilityIdentifier("group-inspector-load-failed")
+                    loadFailure
+                } else {
+                    // MSGR-11.258-IOS: not blank while the group is being read.
+                    ProgressView()
+                        .accessibilityLabel(GroupInfoPresenter.inspectorLoadingText)
+                        .accessibilityIdentifier("group-inspector-loading")
+                        .msgrTestValue("group-inspector-loading", "loading")
                 }
             }
             .padding(ConversationInspectorStyle.panePadding)
@@ -97,6 +102,33 @@ struct GroupInfoInspectorView: View {
                 held.wrappedValue = nil
             }
         })
+    }
+
+    /// The load-failure line and its Try again button, which reads the group again in place (`GroupInfoModel.load()`
+    /// shows `.loading` meanwhile and the failure line again if the read fails again).
+    @ViewBuilder
+    private var loadFailure: some View {
+        Text(GroupInfoPresenter.loadFailedText)
+            .font(ConversationInspectorStyle.captionFont)
+            .foregroundStyle(ConversationInspectorStyle.mutedInk)
+            .accessibilityIdentifier("group-inspector-load-failed")
+            .msgrTestValue("group-inspector-load-failed", GroupInfoPresenter.loadFailedText)
+        Button(action: retry) {
+            Text(GroupInfoPresenter.retry)
+                .font(ConversationInspectorStyle.rowStrongFont)
+                .foregroundStyle(ConversationInspectorStyle.retryInk)
+                .frame(maxWidth: .infinity, minHeight: ConversationInspectorStyle.retryMinHeight)
+                .msgrPressFill(ConversationInspectorStyle.retryFill, in: ConversationInspectorStyle.retryShape)
+                .contentShape(ConversationInspectorStyle.retryShape)
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .accessibilityIdentifier("group-inspector-retry")
+        .msgrTestAction("group-inspector-retry") { retry() }
+        .msgrTestFrame("group-inspector-retry")
+    }
+
+    private func retry() {
+        Task { await model.load() }
     }
 
     @ViewBuilder
