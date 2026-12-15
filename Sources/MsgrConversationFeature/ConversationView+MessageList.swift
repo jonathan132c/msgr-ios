@@ -35,6 +35,8 @@ extension ConversationView {
                             menu: menu(for: row)
                         )
                         .id(row.id)
+                        // MSGR-17.12-IOS: DEBUG-only measured frame (a no-op in Release) while the row is laid out.
+                        .msgrTestFrame("conversation-row-\(row.id)")
                         .padding(.top, model.rowTopGaps[row.id] ?? 0)
                         // MSGR-21.2-IOS: a new row's send / receive entrance; a row at rest has no timeline.
                         .modifier(MessageEntranceModifier(
@@ -62,6 +64,8 @@ extension ConversationView {
         // MSGR-5.11-IOS: a tapped message link opens only through `MessageLinkOpening`, which re-checks it.
         .environment(\.openURL, MessageLinkOpening.action)
         .accessibilityIdentifier("conversation-messages")
+        // MSGR-17.12-IOS: the list's visible frame, which a laid-out newest row must intersect (DEBUG only).
+        .msgrTestFrame("conversation-messages")
         // MSGR-11.32-IOS: the one-line notices are inserted text, which VoiceOver does not read by itself.
         .onChange(of: model.requestNotice) { previous, current in
             if let announcement = ConversationPresenter.requestNoticeAnnouncement(

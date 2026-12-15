@@ -3426,3 +3426,46 @@ pass is the only one that runs Vision on iOS hardware with the live camera.
 | Step 4: edits survive crop and turn | |
 | Step 5: received photo, metadata | |
 | Step 6: Airplane mode, clip | |
+
+## MSGR-17.12-IOS — a conversation opens with its messages
+
+**Status: PENDING.** A physical iPhone running iOS 26 is observed only here (the report was a TestFlight build of
+2049b4d0; 9549fceb did not show it); a blank field means not observed, never passed.
+
+Root cause (found on a device 2026-12-14, fixed on main by msgr-ios #290, 7732b52e): MSGR-34.2-IOS put each long
+pause's day-and-time label beside its bubble as a second, optional child of the message list's `ForEach` element, so the
+lazy stack's children no longer matched its rows one to one. On a long history (a 982-message chat with 50 labels) the
+stack measured only its 1 pt sentinel, sized every child at 1 pt and realized none of them, so the list opened blank
+until a composer tap forced a relayout. #290 makes each row ONE `VStack(spacing: 0)` holding the optional label and the
+bubble; this ticket pins it and does not change it.
+
+What is automated: ConversationInspectorHostTests (`swift test`: on the compact screen `ConversationInspectorHost`
+returns the conversation unwrapped, and no `HStack` wraps it with the inspector off; the composer spans the compact
+window; opening and closing the iPad inspector keeps the conversation's identity) and
+ConversationOpenRegressionTests (app-hosted, real UIKit and `SecureContainer`, an 80-message history with time labels,
+Block screenshots on and off, the composer never touched: the newest message is laid out inside the list's measured
+frame). The simulator lays the same list out correctly, so it does NOT reproduce the blank, and the secure canvas is
+composited only on hardware (a simulator or `XCUIScreen` capture of it is blank by design); this step is the proof.
+
+**Actions**
+
+1. Install a dev-signed build of this commit on a physical iPhone running iOS 26, as in "MSGR-4.8-IOS — block
+   screenshots" step 1, with a 1:1 chat holding several hundred messages spread over days, so it carries many
+   day-and-time labels.
+2. Settings → **Privacy** → turn **Block screenshots** on.
+3. From **Chats** open that 1:1 chat and do not touch the composer.
+4. Go back, turn **Block screenshots** off, and repeat step 3.
+
+**Expected observation**
+
+- Steps 3 and 4: in both settings the newest messages are visible within one second of opening the chat, without
+  touching the composer.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 3 (Block screenshots on): newest messages visible within 1 s | |
+| Step 4 (Block screenshots off): newest messages visible within 1 s | |

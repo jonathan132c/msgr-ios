@@ -106,7 +106,8 @@ final class ChatInfoInspectorHostTests: XCTestCase {
         }
         XCTAssertGreaterThan(try frame("conversation-composer-bar").width, openComposer.width)
         XCTAssertEqual(MsgrTestProbe.values["conversation-info-screen"], "none")
-        XCTAssertNotNil(MsgrTestProbe.actions["conversation-voice-call"], "Voice call did not come back")
+        // The header is re-rendered (the conversation keeps its identity across the toggle), so Voice call comes back.
+        await waitForSplit("Voice call came back") { MsgrTestProbe.actions["conversation-voice-call"] != nil }
     }
 
     /// Clause 1d: the inspector's own Close ("Close group info") hides it the same way.
