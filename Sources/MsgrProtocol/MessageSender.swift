@@ -351,12 +351,6 @@ extension MessageSender {
         return try storage { try store.activeSessionDeviceIds(for: recipient, now: now) }
     }
 
-    func archive(_ recipient: String, deviceId: Int) throws(MessageSendFailure) {
-        guard let id = UInt32(exactly: deviceId) else { throw .deviceListRejected }
-        let address = try address(recipient, id)
-        try storage { try store.archiveSession(for: address) }
-    }
-
     /// This device's protocol address: the credential's aci, lowercased, and its device id.
     func localAddress() throws(MessageSendFailure) -> ProtocolAddress {
         guard let credential = client.credential, let deviceId = UInt32(exactly: credential.deviceId) else {
