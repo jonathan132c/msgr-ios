@@ -106,13 +106,8 @@ final class ChatInfoInspectorHostTests: XCTestCase {
         }
         XCTAssertGreaterThan(try frame("conversation-composer-bar").width, openComposer.width)
         XCTAssertEqual(MsgrTestProbe.values["conversation-info-screen"], "none")
-        // MSGR-17.12-IOS: with the inspector off the conversation is the unwrapped content, so the header is REBUILT
-        // (not re-rendered) when the inspector closes, and its Voice call button's action registration races the old
-        // header's teardown (two instances register and forget the same id). Read what the rebuilt header rendered
-        // instead: it draws Voice call exactly while it reads "false" (`conversation-header-inspector-shown`).
-        await waitForSplit("the rebuilt header draws Voice call") {
-            MsgrTestProbe.values["conversation-header-inspector-shown"] == "false"
-        }
+        // The header is re-rendered (the conversation keeps its identity across the toggle), so Voice call comes back.
+        await waitForSplit("Voice call came back") { MsgrTestProbe.actions["conversation-voice-call"] != nil }
     }
 
     /// Clause 1d: the inspector's own Close ("Close group info") hides it the same way.

@@ -3439,8 +3439,9 @@ stack measured only its 1 pt sentinel, sized every child at 1 pt and realized no
 until a composer tap forced a relayout. #290 makes each row ONE `VStack(spacing: 0)` holding the optional label and the
 bubble; this ticket pins it and does not change it.
 
-What is automated: ConversationInspectorHostTests (`swift test`: with the inspector off `ConversationInspectorHost`
-returns the conversation unwrapped, no `HStack`; the composer spans the compact window) and
+What is automated: ConversationInspectorHostTests (`swift test`: on the compact screen `ConversationInspectorHost`
+returns the conversation unwrapped, and no `HStack` wraps it with the inspector off; the composer spans the compact
+window; opening and closing the iPad inspector keeps the conversation's identity) and
 ConversationOpenRegressionTests (app-hosted, real UIKit and `SecureContainer`, an 80-message history with time labels,
 Block screenshots on and off, the composer never touched: the newest message is laid out inside the list's measured
 frame). The simulator lays the same list out correctly, so it does NOT reproduce the blank, and the secure canvas is
