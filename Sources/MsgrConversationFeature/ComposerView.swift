@@ -63,6 +63,7 @@ struct ComposerView: View {
         .padding(.top, ConversationStyle.composerTopPadding)
         .padding(.horizontal, ConversationStyle.composerHorizontalPadding)
         .padding(.bottom, ConversationStyle.composerBottomPadding)
+        .msgrTestFrame(ConversationPresenter.composerIdentifier) // MSGR-33.16-IOS: the layout test's measured frame.
     }
 
     private var sendBlockedBanner: some View {

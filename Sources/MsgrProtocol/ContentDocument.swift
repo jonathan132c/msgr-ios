@@ -127,6 +127,8 @@ public enum ContentDocument: Equatable, Sendable {
     /// 1:1 chat (MSGR-33.10-IOS, ContentDocument+ScreenshotPolicy.swift). `blockScreenshotters` on a `.text` is the
     /// same requirement carried by a text, so a peer that lost its state relearns it.
     case screenshotPolicy(blockScreenshotters: Bool, timestamp: Int64)
+    /// Whether the sender cannot read this 1:1 chat now (MSGR-33.16-IOS, ContentDocument+ScreenshotLock.swift).
+    case screenshotLock(locked: Bool, timestamp: Int64)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -218,6 +220,7 @@ extension ContentDocument {
         var storyContext: StoryContext?
         var story: Bool?
         var blockScreenshotters: LenientBool?
+        var locked: LenientBool?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
@@ -253,7 +256,7 @@ extension ContentDocument {
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
             case .reaction, .edit, .pin, .sentSync, .groupSentSync, .snapshotRequest, .snapshotChunk, .accountState,
-                 .story, .groupDisband, .screenshotPolicy:
+                 .story, .groupDisband, .screenshotPolicy, .screenshotLock:
                 setInteraction(document)
             case let .groupKey(groupId, key, revision):
                 kind = "groupKey"
@@ -311,6 +314,7 @@ extension ContentDocument {
             default:
                 setGroupDisband(document) // MSGR-33.15-IOS (ContentDocument+GroupDisband.swift); else nothing.
                 setScreenshotPolicy(document) // MSGR-33.10-IOS (ContentDocument+ScreenshotPolicy.swift); else nothing.
+                setScreenshotLock(document) // MSGR-33.16-IOS (ContentDocument+ScreenshotLock.swift); else nothing.
             }
         }
 
@@ -330,9 +334,9 @@ extension ContentDocument {
                 if let text = textDocument {
                     return text
                 }
-            case "screenshotPolicy":
-                if let policy = screenshotPolicy {
-                    return policy
+            case "screenshotPolicy", "screenshotLock":
+                if let screenshot = screenshotDocument {
+                    return screenshot
                 }
             case "attachment":
                 if let attachment = attachmentDocument {

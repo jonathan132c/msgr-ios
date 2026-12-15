@@ -32,6 +32,7 @@ in this document keeps its bytes.
 | `call` | `v`, `kind`, `callId`, `type` = `"offer"` \| `"answer"` \| `"ice"` \| `"hangup"` \| `"busy"`, `video`, optional `sdp`, optional `candidates` = `[{candidate, sdpMLineIndex, sdpMid}]`, optional `reason` | MSGR-8.3-IOS / MSGR-8.2-ANDROID call signaling (see "Calls" below). `callId` is a lowercase UUID that correlates every step of one call. `offer` / `answer` carry a non-empty `sdp` (the full session description, its DTLS fingerprint included) and no `candidates`; `ice` carries one or more trickled `candidates` and no `sdp`; `hangup` / `busy` carry neither. `reason` is written only on a `hangup` that is not a plain hang-up (`"timeout"`). `video` is always written. Anything else is Unsupported. |
 | `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object; for a GROUP copy `groupId` in place of `destinationAci` (MSGR-6.19-IOS, see "Group sent sync") | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
 | `screenshotPolicy` | `v`, `kind`, `timestamp`, `blockScreenshotters` | MSGR-33.10-IOS (the contract of MSGR-33.9-ANDROID / 33.11-DESKTOP, see "Screenshot policy"): the sender's requirement that the other person's devices block screenshots in this 1:1 chat (`true`), or its withdrawal (`false`). Never a notification; a document that changes the stored requirement adds one system row (MSGR-33.17-IOS, "Requirement rows"). A missing `timestamp` or a `blockScreenshotters` that is not a JSON boolean makes it Unsupported. |
+| `screenshotLock` | `v`, `kind`, `timestamp`, `locked` | MSGR-33.16-IOS (the contract of MSGR-33.9-ANDROID / 33.11-DESKTOP, see "Lock feedback"): whether the sender's device cannot read this 1:1 chat right now (`locked: true`, the other side's requirement applies while its Block screenshots is off) or can (`false`). Sent 1:1 to the peer's devices only; never a notification, row or unread count. A missing `timestamp` or a `locked` that is not a JSON boolean makes it Unsupported. |
 | `snapshotRequest` | `v`, `kind`, `timestamp` | MSGR-7.4-IOS: a linked device of this account asks the primary (device 1) for the initial linked-device state. Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else it is Unsupported. See `docs/linked-initial-state.md`. |
 | `snapshotChunk` | `v`, `kind`, `timestamp`, `snapshotId`, `index`, `total`, `data` | MSGR-7.4-IOS: one consecutive byte range (`data`, standard base64, 1 – 32768 bytes) of the canonical `msgr-linked-initial-state-v1` document, sent by the primary in envelope type `sync` to the requesting device only. `snapshotId` is a lowercase UUID naming one response; `index` is 0-based and `total` (1 – 1024) is the bounded completion marker. Anything out of range is Unsupported. See `docs/linked-initial-state.md`. |
 | `readSync`, `deleteSync`, `blockSync`, `folderSync`, `privacySync` | see `docs/linked-account-state.md` | MSGR-7.5-IOS (`msgr-linked-account-state-v1`): the linked-device account-state changes (delivered / read state, account-scoped deletion, blocks, folders, privacy toggles). Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else they are Unsupported. MSGR-7.5-IOS also APPLIES a `sentSync` whose nested document is a `reaction`, `edit`, `pin` or `timerUpdate` as this account's own change; the `sentSync` bytes are unchanged. |
@@ -311,6 +312,28 @@ for that group (equal: `true` wins), so an older or equal copy that arrives late
 sends the copy after the group key distribution. The relay stays authoritative: the next fetch stores what it returns
 (it carries no stamp). Without the copy, the fetch alone attributes the change only when this account is the only admin on both
 the stored and the fetched roster (nobody else can have made it, 403 for non-admins); otherwise it shows the group form.
+
+#### Lock feedback (MSGR-33.16-IOS)
+
+A device that is locked out of a chat (the other side requires screenshot blocking while this device's Block screenshots
+is off) tells the other person, so their chat can say why nothing is being read. The state is one document,
+`{"kind":"screenshotLock","locked":<bool>,"timestamp":<ms>,"v":1}`, and its rules are the contract of
+MSGR-33.9-ANDROID / 33.11-DESKTOP:
+
+- **Sent** 1:1, as envelope type `ciphertext` / `prekey`, to every device of the peer; never as a `sentSync`, never to
+  this account's other devices, never in a group (a locked group chat sends nothing), and never in a `sync`, `typing` or
+  `call` envelope.
+- **When**: whenever this device's lock state for a direct chat differs from the last state it sent for that chat,
+  including the first evaluation after install. A chat with no last-sent state counts as `false`, so only an already
+  locked chat reports then. The timestamp is later than the chat's previous report.
+- **Received** per sending DEVICE: the receiver keeps the newest `timestamp` for each of the peer's devices (an equal or
+  older one changes nothing). The banner is shown while ANY of the peer's devices last reported `locked: true`, and goes
+  once every device's newest report is `false`. Nothing time-based clears it, and it survives a relaunch.
+- **Banner** above the composer, in its own row (never over it; the composer still sends):
+  "<Name> can't read this chat until they turn on Block screenshots." (ASCII apostrophe).
+- **No row, unread count, conversation, message request or notification**, from the app or the notification extension.
+- A `locked` that is not a JSON boolean, or a missing `timestamp`, makes the document Unsupported. A `screenshotLock` in
+  a group, `sync`, `typing` or `call` envelope, or from this account's own aci, records only its guid.
 
 ### Group state (`stateCiphertext`, MSGR-6.3-IOS)
 
@@ -743,6 +766,16 @@ Padded length: 160 bytes.
 ```
 
 (86 bytes before padding.) Always 1:1; a receiver keeps the newest `timestamp` per chat and per direction.
+
+### Screenshot lock (MSGR-33.16-IOS)
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"screenshotLock","locked":true,"timestamp":1800000000000,"v":1}
+```
+
+(71 bytes before padding.) Always 1:1; a receiver keeps the newest `timestamp` per sending device.
 
 ### Text with a screenshot requirement (MSGR-33.10-IOS)
 

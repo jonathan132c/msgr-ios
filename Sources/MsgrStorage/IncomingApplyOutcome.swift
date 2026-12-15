@@ -48,6 +48,9 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     /// MSGR-33.10-IOS: a `screenshotPolicy` (a peer's, or another own device's `sentSync` of one) was recorded and,
     /// when newer than the stored one, applied; no message row, conversation, request or notification either way.
     case screenshotPolicyApplied
+    /// MSGR-33.16-IOS: a peer device's `screenshotLock` was recorded (newest per device wins); no message row,
+    /// conversation, unread count or notification.
+    case screenshotLockApplied
     /// The sender has no conversation here (or is not a UUID), or a reaction / pin names no message here, so a receipt,
     /// typing indicator, reaction or pin was only recorded; also an own-device `sync` envelope with nothing to apply.
     case ignored
