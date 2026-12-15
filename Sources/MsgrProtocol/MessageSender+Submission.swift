@@ -42,6 +42,20 @@ extension MessageSender {
         }
     }
 
+    /// Archives the session with `recipient`'s device `deviceId` and drops that device's stored screenshot-lock report
+    /// (MSGR-11.268-IOS). Called ONLY from the relay's 409 `extraDevices` / 410 `staleDevices` handlers (1:1, group
+    /// and own-device retries), so the device is unlinked or re-registered and its report goes with its session; for
+    /// the own aci there is no direct conversation and the drop is a no-op. A storage failure fails the send as
+    /// `.storage`, like `archiveSession`. Reset secure session archives through the store alone and keeps the reports.
+    func archive(_ recipient: String, deviceId: Int) throws(MessageSendFailure) {
+        guard let id = UInt32(exactly: deviceId) else { throw .deviceListRejected }
+        let address = try address(recipient, id)
+        try storage {
+            try store.archiveSession(for: address)
+            try messages.forgetScreenshotLockReport(peerAci: recipient, deviceId: id)
+        }
+    }
+
     /// What a submission error means once no retry is left.
     static func finalFailure(_ error: MsgrAPIError) -> MessageSendFailure {
         switch error {
