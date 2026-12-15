@@ -68,6 +68,8 @@ struct ConversationColumnHeader: View {
                 isSelected: inspectorShown
             )
         }
+        // MSGR-17.12-IOS: what the header rendered (DEBUG only): Voice call is drawn exactly while this reads "false".
+        .msgrTestValue("conversation-header-inspector-shown", "\(inspectorShown)")
         .padding(ConversationStyle.columnHeaderPadding)
         .frame(height: ConversationStyle.columnHeaderHeight)
         .overlay(alignment: .bottom) {
