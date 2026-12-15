@@ -35,8 +35,10 @@ extension ConversationView {
                             menu: menu(for: row)
                         )
                         .id(row.id)
-                        // MSGR-17.12-IOS: DEBUG-only measured frame (a no-op in Release) while the row is laid out.
-                        .msgrTestFrame("conversation-row-\(row.id)")
+                        // MSGR-17.12-IOS / MSGR-11.270-IOS: DEBUG-only, and only the newest row is measured (the one
+                        // ConversationOpenRegressionTests reads), so no other row carries a GeometryReader; Release
+                        // evaluates neither the id nor the condition.
+                        .msgrTestFrame("conversation-row-\(row.id)", when: row.id == model.rows.last?.id)
                         .padding(.top, model.rowTopGaps[row.id] ?? 0)
                         // MSGR-21.2-IOS: a new row's send / receive entrance; a row at rest has no timeline.
                         .modifier(MessageEntranceModifier(
