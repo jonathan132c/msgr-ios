@@ -33,6 +33,9 @@ public struct ScreenshotLockReport: Equatable, Sendable {
 /// - Only an accepted, unblocked, DIRECT chat is ever reported (never a group, never Note to Self), and a chat with no
 ///   `screenshot_lock_sent` row counts as last sent "not locked", so the first evaluation after install reports only a
 ///   chat that is already locked.
+/// - A report row is removed only by the conversation's cascade or by `forgetScreenshotLockReport`, when a send learns
+///   the device is gone (MSGR-11.268-IOS). Nothing time-based clears it, so a device unlinked while this device never
+///   sends to the peer again keeps the banner until the next send.
 public extension MessageStore {
     // MARK: - Receive
 
@@ -79,7 +82,23 @@ public extension MessageStore {
         }
     }
 
+    /// Drops the stored report of `peerAci`'s device `deviceId` (MSGR-11.268-IOS), so a device that is gone no longer
+    /// holds the banner. Called only when the relay reports that device as extra (409) or stale (410) on a send, that
+    /// is unlinked or re-registered. A later report from a live device with that id still follows newest-wins. A
+    /// non-UUID aci, an aci with no direct conversation and a device with no stored report are no-ops.
+    func forgetScreenshotLockReport(peerAci: String, deviceId: UInt32) throws(MsgrStorageError) {
+        guard let aci = UUID(uuidString: peerAci).map({ $0.uuidString.lowercased() }) else { return }
+        try write { db in
+            guard let conversationID = try Self.directConversation(db, of: aci) else { return }
+            try db.execute(
+                sql: "DELETE FROM screenshot_lock_reports WHERE conversation_id = ? AND device_id = ?",
+                arguments: [conversationID, Int64(deviceId)]
+            )
+        }
+    }
+
     /// Whether any device of `conversationID`'s peer last reported itself locked (false for an unknown conversation).
+    /// A report is dropped only by `forgetScreenshotLockReport` (see the file's invariants), never by age.
     func peerReportsScreenshotLock(conversationID: String) throws(MsgrStorageError) -> Bool {
         try read { db in
             try Bool.fetchOne(
@@ -144,7 +163,8 @@ public extension MessageStore {
 
 extension MessageStore {
     /// SQL for "some device of the peer of direct conversation `c` last reported itself locked". Reading the table in
-    /// the conversation snapshot also makes the live observation track it.
+    /// the conversation snapshot also makes the live observation track it. Rows of a device the relay reports gone are
+    /// removed by `forgetScreenshotLockReport` (MSGR-11.268-IOS); no age cutoff applies here.
     static let peerReportsScreenshotLockSQL = """
     (c.kind = 'direct' AND EXISTS (
         SELECT 1 FROM screenshot_lock_reports r WHERE r.conversation_id = c.id AND r.locked = 1

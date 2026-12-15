@@ -328,7 +328,10 @@ MSGR-33.9-ANDROID / 33.11-DESKTOP:
   locked chat reports then. The timestamp is later than the chat's previous report.
 - **Received** per sending DEVICE: the receiver keeps the newest `timestamp` for each of the peer's devices (an equal or
   older one changes nothing). The banner is shown while ANY of the peer's devices last reported `locked: true`, and goes
-  once every device's newest report is `false`. Nothing time-based clears it, and it survives a relaunch.
+  once every device's newest report is `false`. Nothing time-based clears it, and it survives a relaunch. A peer device
+  the relay reports as removed or re-registered (409 `extraDevices` / 410 `staleDevices` on any send to that peer) stops
+  counting: this receiver drops its stored report (MSGR-11.268-IOS, receiver-local, no wire change). Until such a send,
+  a removed device's last `locked: true` keeps the banner.
 - **Banner** above the composer, in its own row (never over it; the composer still sends):
   "<Name> can't read this chat until they turn on Block screenshots." (ASCII apostrophe).
 - **No row, unread count, conversation, message request or notification**, from the app or the notification extension.

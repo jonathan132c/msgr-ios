@@ -43,10 +43,11 @@ final class MessageStoreScreenshotLockTests: XCTestCase {
         at timestamp: Int64,
         device: UInt32 = 1,
         guid: String? = nil,
+        from peer: String = MessageStoreScreenshotLockTests.peer,
         in store: MessageStore
     ) throws -> IncomingApplyOutcome {
         try store.applyScreenshotLockReport(
-            peerAci: Self.peer, deviceId: device, locked: locked, timestamp: timestamp,
+            peerAci: peer, deviceId: device, locked: locked, timestamp: timestamp,
             guid: guid ?? "g-\(device)-\(timestamp)-\(locked)", receivedAt: 1
         )
     }
@@ -160,6 +161,54 @@ final class MessageStoreScreenshotLockTests: XCTestCase {
         try XCTUnwrap(database).queue.read { db in
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM conversations"), 0, "a stranger made a chat")
         }
+    }
+
+    // MARK: - Forgetting a removed device (MSGR-11.268-IOS)
+
+    func testForgettingADeviceDropsOnlyThatDevicesRow() throws {
+        _ = try direct()
+        let store = try store()
+        try report(true, at: 10, device: 1, in: store)
+        try report(false, at: 20, device: 2, in: store)
+        let otherAci = "0b9a7c3d-1e2f-4a5b-8c6d-7e8f9a0b1c2d"
+        _ = try ConversationStore(database: XCTUnwrap(database)).openOrCreateDirectConversation(aci: otherAci)
+        try report(true, at: 30, from: otherAci, in: store)
+
+        try store.forgetScreenshotLockReport(peerAci: Self.peer, deviceId: 1)
+
+        XCTAssertEqual(try rows(XCTUnwrap(database)), [[1, 1, 30], [2, 0, 20]], "bob's device 1 row, nothing else")
+        // Forgetting the same device id of another chat's peer leaves bob's rows.
+        try store.forgetScreenshotLockReport(peerAci: otherAci, deviceId: 2)
+        XCTAssertEqual(try rows(XCTUnwrap(database)), [[1, 1, 30], [2, 0, 20]])
+    }
+
+    func testForgettingIsANoOpForAnUnknownAciOrDevice() throws {
+        _ = try direct()
+        let store = try store()
+        try report(true, at: 10, device: 1, in: store)
+
+        try store.forgetScreenshotLockReport(peerAci: "not-a-uuid", deviceId: 1)
+        try store.forgetScreenshotLockReport(peerAci: "0b9a7c3d-1e2f-4a5b-8c6d-7e8f9a0b1c2d", deviceId: 1)
+        try store.forgetScreenshotLockReport(peerAci: Self.peer, deviceId: 9)
+
+        XCTAssertEqual(try rows(XCTUnwrap(database)), [[1, 1, 10]])
+    }
+
+    /// The aci is normalized like the writer's, and a report after forgetting still follows newest-wins.
+    func testForgettingAnUppercasedAciThenAReportStillFollowsNewestWins() throws {
+        let id = try direct()
+        let store = try store()
+        try report(true, at: 10, in: store)
+
+        try store.forgetScreenshotLockReport(peerAci: Self.peer.uppercased(), deviceId: 1)
+        XCTAssertFalse(try store.peerReportsScreenshotLock(conversationID: id))
+
+        try report(true, at: 5, in: store)
+        try report(false, at: 5, in: store)
+        try report(false, at: 4, in: store)
+
+        XCTAssertTrue(try store.peerReportsScreenshotLock(conversationID: id))
+        XCTAssertEqual(try rows(XCTUnwrap(database)), [[1, 1, 5]], "an equal or older report moved the new row")
     }
 
     // MARK: - Relaunch
