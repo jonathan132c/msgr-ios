@@ -258,6 +258,9 @@ public actor EnvelopeProcessor {
         /// MSGR-33.10-IOS: a `screenshotPolicy` (a peer's, or an own device's `sentSync` of one) applied in the
         /// decrypting transaction; no row, announce-free (EnvelopeProcessor+ScreenshotPolicy.swift).
         case screenshotPolicy
+        /// MSGR-33.16-IOS: a peer device's `screenshotLock` applied in the decrypting transaction; no row,
+        /// announce-free (EnvelopeProcessor+ScreenshotLock.swift).
+        case screenshotLock
         /// A typing document (MSGR-22.4-IOS): `content` to apply (a 1:1 signal's conversation typing row; nil for a
         /// group signal, whose guid alone is recorded) and the chat list's map `update` (nil: no conversation).
         case typing(TypingUpdate?, content: IncomingContent?)
@@ -363,8 +366,8 @@ extension EnvelopeProcessor {
             return .handOff(handOff)
         case .wipedGroup:
             return .applied(.droppedForWipedGroup, timestamp: nil)
-        case .screenshotPolicy:
-            return .applied(.screenshotPolicyApplied, timestamp: nil)
+        case .screenshotPolicy, .screenshotLock:
+            return .applied(decrypted.screenshotOutcome, timestamp: nil)
         case let .typing(update, typingContent):
             let outcome = try applyTypingContent(
                 typingContent,

@@ -41,6 +41,10 @@ struct ConversationLockSwitch<Messages: View>: View {
                 ConversationLockCard(name: model.header.name, isGroup: model.isGroup)
             } else {
                 messages
+                // MSGR-33.16-IOS: its own row between the list and the composer, never an overlay.
+                if model.showsScreenshotLockFeedback {
+                    ConversationLockFeedbackBanner(name: model.header.name)
+                }
                 ComposerView(model: model, onCamera: onCamera)
             }
         }

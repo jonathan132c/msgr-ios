@@ -356,7 +356,8 @@ extension MessageStore {
             contactName: nonBlank(conversation["peer_contact_name"]),
             chatBackground: photo,
             ownScreenshotRequirement: conversation["own_screenshot_requirement"] as Bool? ?? false,
-            screenshotRequirementApplies: conversation["screenshot_requirement_applies"] as Bool? ?? false
+            screenshotRequirementApplies: conversation["screenshot_requirement_applies"] as Bool? ?? false,
+            peerReportsScreenshotLock: conversation["peer_reports_screenshot_lock"] as Bool? ?? false
         )
     }
 
@@ -369,6 +370,7 @@ extension MessageStore {
             SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked, c.muted,
                 c.own_screenshot_requirement,
                 \(screenshotRequirementAppliesSQL) AS screenshot_requirement_applies,
+                \(peerReportsScreenshotLockSQL) AS peer_reports_screenshot_lock,
                 (SELECT r.chat_background_revision FROM conversations r INDEXED BY chat_background_revisions
                     WHERE r.id = c.id AND r.chat_background_revision IS NOT NULL) AS chat_background_revision,
                 \(verifiedSQL) AS is_verified,

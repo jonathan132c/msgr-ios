@@ -73,6 +73,8 @@ public struct ShellView: View {
     @State var expiryJob: ExpiryJob?
     @State var stories: StoriesModel?
     @State var storyExpiryJob: StoryExpiryJob?
+    /// MSGR-33.16-IOS: tells each peer when this device's lock state for their chat changes; nil in a UI-test launch.
+    @State var screenshotLockReporter: ScreenshotLockReporter?
     @State var foregroundStarted = false
     @State private var registrationInstallation = RegistrationInstallation()
     /// An invite link being joined (MSGR-6.3-IOS), shown as a banner over the tabs.
@@ -145,6 +147,9 @@ public struct ShellView: View {
             let expiry = environment.makeExpiryJob()
             live?.expiryJob = expiry
             _expiryJob = State(initialValue: expiry)
+            _screenshotLockReporter = State(
+                initialValue: environment.makeScreenshotLockReporter(credential: credential)
+            )
             _calls = State(initialValue: environment.makeCalls(credential: credential))
             _callHistory = State(initialValue: environment.makeCallHistory())
             let stories = environment.makeStories(credential: credential)
@@ -227,6 +232,9 @@ public struct ShellView: View {
                 }
                 expiryJob?.deactivate()
                 storyExpiryJob?.deactivate()
+                if let reporter = screenshotLockReporter {
+                    Task { await reporter.deactivate() }
+                }
                 initialSync?.stop()
             default:
                 break
@@ -309,6 +317,7 @@ public struct ShellView: View {
         let expiry = environment.makeExpiryJob()
         live?.expiryJob = expiry
         expiryJob = expiry
+        screenshotLockReporter = environment.makeScreenshotLockReporter(credential: credential)
         calls = environment.makeCalls(credential: credential)
         callHistory = environment.makeCallHistory()
         stories = environment.makeStories(credential: credential)
@@ -316,6 +325,13 @@ public struct ShellView: View {
         route = .registered(credential)
         setup?.start()
         activateServices()
+    }
+
+    /// MSGR-33.16-IOS: starts the lock-feedback watch (its first evaluation reports every chat whose state differs from
+    /// the last one sent). The reporter is an actor, so the activation runs off the main actor.
+    private func activateScreenshotLockReporter() {
+        guard let reporter = screenshotLockReporter else { return }
+        Task { await reporter.activate() }
     }
 
     /// Startup, recovery and scene callbacks can coincide; activate once per background/foreground cycle.
@@ -328,6 +344,7 @@ public struct ShellView: View {
             { delivery?.foreground() },
             { expiryJob?.activate() },
             { storyExpiryJob?.activate() },
+            { activateScreenshotLockReporter() }, // MSGR-33.16-IOS: re-evaluates, retries a failed report.
             { initialSync?.resume() }, // MSGR-32.13-IOS: ask the phone for its state (no-op once imported).
         ])
     }

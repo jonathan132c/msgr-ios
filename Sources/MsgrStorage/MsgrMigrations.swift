@@ -376,5 +376,7 @@ extension MsgrMigrations {
         // MSGR-33.10-IOS: the per-chat screenshot requirement and the group flag, appended after every shipped
         // migration (so after v35_direct_disbands).
         registerScreenshotPolicy(&migrator)
+        // MSGR-33.16-IOS: the received per-device lock reports and the last state sent, appended after v36.
+        registerScreenshotLock(&migrator)
     }
 }

@@ -79,6 +79,7 @@ private let shippedMigrationOrder = [
     "v34_own_story_videos",
     "v35_direct_disbands",
     "v36_screenshot_policy",
+    "v37_screenshot_lock",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

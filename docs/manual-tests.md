@@ -3254,6 +3254,44 @@ the notification on a locked phone and the layout on an iPad and an iPhone Duo.
 | Step 6: group copy, member's switch disabled | |
 | Step 7: iPad and iPhone Duo layouts | |
 
+## MSGR-33.16-IOS — the other side learns it is locked out (two real devices)
+
+**Status: PENDING.** Attended only, NOT part of acceptance: the automated proof is `ScreenshotLockVectorTests`,
+`ScreenshotLockSendTests`, `ScreenshotLockReceiveTests`, `ScreenshotLockEndToEndTests`, `MessageStoreScreenshotLockTests`,
+`MsgrMigrationScreenshotLockTests`, `ConversationLockFeedbackTests`, `ConversationLockFeedbackLayoutTests`,
+`ScreenshotLockFeedbackNotificationTests` and `ScreenshotLockWiringTests`. What only a real run shows: the report
+crossing a real relay between two phones, and the banner on a real screen. A blank field means not observed.
+
+**Actions**
+
+1. Do "MSGR-4.6-IOS — two-device text round trip" so devices **A** and **B** share a 1:1 chat. On **B**, turn **Block
+   screenshots** OFF (Settings › Privacy).
+2. On **A**: open the chat, tap the header and turn on **Require screenshot blocking**. B's chat is now locked.
+3. On **A** (chat open): look above the composer, then type and send `still here`.
+4. On **B**: turn **Block screenshots** ON (the lock card's **Turn on Block screenshots** or Settings).
+5. On **A**: look above the composer. Then repeat 2 and, with B's chat locked, force-quit and relaunch A.
+6. If B has a second device **B2** (linked), lock both, unlock only B, then unlock B2.
+
+**Expected observation**
+
+- Step 3: A shows **<B's name> can't read this chat until they turn on Block screenshots.** in its own row above the
+  composer; the composer is not covered or disabled and `still here` sends. No message row, unread badge or notification
+  for the report on A.
+- Step 4: the banner disappears on A (no row appears).
+- Step 5: after relaunch the banner is still there while B is locked (nothing times out).
+- Step 6: with B unlocked but B2 locked the banner stays; it goes once B2 unlocks.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) / server commit | |
+| Step 3: banner copy and position, composer sends | |
+| Step 4: banner gone | |
+| Step 5: banner after relaunch | |
+| Step 6: two devices | |
+
 ## MSGR-32.15-IOS — a linked iPad leaves account-level settings to the phone
 
 **Status: PENDING.** A real linked iPad and an unfolded iPhone Duo are observed only here (a UI destination cannot be an

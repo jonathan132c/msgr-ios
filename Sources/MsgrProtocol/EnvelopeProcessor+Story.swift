@@ -29,7 +29,18 @@ extension EnvelopeProcessor {
                 return disband
             }
             // MSGR-33.10-IOS: a peer's screenshotPolicy is applied here too, never routed to a conversation row.
-            return try screenshotPolicy(document, envelope: envelope, receivedAt: receivedAt, context: context)
+            if let policy = try screenshotPolicy(
+                document, envelope: envelope, receivedAt: receivedAt, context: context
+            ) {
+                return policy
+            }
+            // MSGR-33.16-IOS: a peer device's lock report is applied here too, never routed to a conversation row.
+            return try screenshotLock(document, envelope: envelope, receivedAt: receivedAt, context: context)
+        }
+        // MSGR-33.16-IOS: a lock report is 1:1 only; one tagged for a group records its guid, never an Unsupported row.
+        if case .screenshotLock = document {
+            try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
+            return .recordedOnly
         }
         return nil
     }

@@ -39,6 +39,10 @@ extension ShellView {
         stories = nil
         storyExpiryJob?.deactivate()
         storyExpiryJob = nil
+        if let reporter = screenshotLockReporter {
+            Task { await reporter.deactivate() }
+        }
+        screenshotLockReporter = nil
         appLock = nil
         privacy = nil
         calls = nil
