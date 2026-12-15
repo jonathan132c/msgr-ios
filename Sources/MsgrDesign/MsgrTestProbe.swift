@@ -5,7 +5,8 @@ import SwiftUI
 //
 // A view marks itself with `.msgrTestAction(id, perform:)` (the EXACT closure its Button holds),
 // `.msgrTestValue(id, v)` (a rendered value: a title, a count, the ids of the rows drawn) and
-// `.msgrTestFrame(id)` (its measured frame in window coordinates). Each records only while
+// `.msgrTestFrame(id)` (its measured frame in window coordinates; `.msgrTestFrame(id, when:)`, MSGR-11.270-IOS,
+// measures only the instances of a list a test reads, so the rest carry no `GeometryReader`). Each records only while
 // `MsgrTestProbe.isRecording` is set, so the app and every other test never touch the registry, and a test's
 // `reset()` starts from nothing. In Release the three modifiers return the view unchanged and the registry does not
 // exist, so the nightly archive compiles and ships none of it.
@@ -110,6 +111,29 @@ import SwiftUI
         func msgrTestFrame(_ id: String) -> some View {
             modifier(MsgrTestFrameModifier(id: id))
         }
+
+        /// MSGR-11.270-IOS: `msgrTestFrame(_:)` for a view only some instances of a list need measured (the newest
+        /// row). While `included` is false the view carries NO `GeometryReader`, so a long list does not run an
+        /// `onChange(of: frame)` per row on every scroll frame; when it turns false the recorded frame is forgotten,
+        /// and a changed `id` hands the entry to a new owner. Both autoclosures are evaluated here, in DEBUG; the
+        /// Release overload evaluates neither, so no id string is built per row.
+        func msgrTestFrame(_ id: @autoclosure () -> String, when included: @autoclosure () -> Bool) -> some View {
+            modifier(MsgrConditionalTestFrameModifier(id: included() ? id() : nil))
+        }
+    }
+
+    private struct MsgrConditionalTestFrameModifier: ViewModifier {
+        let id: String?
+
+        /// The probe sits on a clear background of the content, so it measures the content's own bounds, exactly as
+        /// the unconditional modifier does. `.id(id)` gives a changed id a fresh owner (and a fresh `@State`).
+        func body(content: Content) -> some View {
+            content.background {
+                if let id {
+                    Color.clear.msgrTestFrame(id).id(id)
+                }
+            }
+        }
     }
 
     private struct MsgrTestActionModifier: ViewModifier {
@@ -176,6 +200,11 @@ import SwiftUI
 
         /// Release: no probe — the view unchanged.
         func msgrTestFrame(_: String) -> Self {
+            self
+        }
+
+        /// Release: no probe — the view unchanged, and neither autoclosure is ever evaluated (MSGR-11.270-IOS).
+        func msgrTestFrame(_: @autoclosure () -> String, when _: @autoclosure () -> Bool) -> Self {
             self
         }
     }
