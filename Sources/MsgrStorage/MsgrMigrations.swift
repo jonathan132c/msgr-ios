@@ -378,5 +378,7 @@ extension MsgrMigrations {
         registerScreenshotPolicy(&migrator)
         // MSGR-33.16-IOS: the received per-device lock reports and the last state sent, appended after v36.
         registerScreenshotLock(&migrator)
+        // MSGR-33.7-IOS: the peer's published screenshot flag, appended after v37.
+        registerPeerScreenshotFlag(&migrator)
     }
 }

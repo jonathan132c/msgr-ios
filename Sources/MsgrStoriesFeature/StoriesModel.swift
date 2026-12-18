@@ -96,7 +96,13 @@ public final class StoriesModel {
     public func openViewer(rowID: String) {
         let sections = sections
         let rows = (sections.new + sections.viewed).map {
-            StoryViewerModel.Row(id: $0.id, name: $0.name, initials: $0.initials, tintIndex: $0.tintIndex)
+            StoryViewerModel.Row(
+                id: $0.id,
+                name: $0.name,
+                initials: $0.initials,
+                tintIndex: $0.tintIndex,
+                screenshotsAllowed: $0.screenshotsAllowed
+            )
         }
         guard viewer == nil, composer == nil, let start = rows.firstIndex(where: { $0.id == rowID }) else { return }
         isViewerOnScreen = true

@@ -7,7 +7,8 @@
   "fieldInfo": {
     "name": "msgr-profile-v1/name",
     "about": "msgr-profile-v1/about",
-    "avatar": "msgr-profile-v1/avatar"
+    "avatar": "msgr-profile-v1/avatar",
+    "flags": "msgr-profile-v1/flags"
   },
   "algorithm": "AES-256-GCM",
   "nonceBytes": 12,
@@ -15,9 +16,9 @@
   "associatedData": "none",
   "sealedForm": "0x01 || nonce (12) || ciphertext || tag (16)",
   "versionByte": 1,
-  "paddingBuckets": {"name": 128, "about": 512, "avatar": "none"},
+  "paddingBuckets": {"name": 128, "about": 512, "avatar": "none", "flags": 32},
   "textEncoding": "UTF-8, zero-padded to the bucket; NUL or over-bucket text is refused, never truncated; trailing 0x00 stripped on open",
-  "wireEncoding": {"name": "standard padded base64 (nameCiphertext)", "about": "standard padded base64 (aboutCiphertext)", "avatar": "raw sealed bytes PUT to the presigned URL"},
+  "wireEncoding": {"name": "standard padded base64 (nameCiphertext)", "about": "standard padded base64 (aboutCiphertext)", "avatar": "raw sealed bytes PUT to the presigned URL", "flags": "standard padded base64 (flagsCiphertext, 61 sealed bytes; primary device only)"},
   "avatarMaxSealedBytes": 1048576,
   "vectors": {
     "profileKeyHex": "1111111111111111111111111111111111111111111111111111111111111111",
@@ -36,6 +37,16 @@
       "fieldKeyHex": "962840da3c9fa37f3d8af51e5e652919b59d17ca7349ad14b8dd96c780b5f68e",
       "plaintextHex": "ffd8ffe000104a464946",
       "sealedHex": "012222222222222222222222221a052124a905849381c0370cdcbb1f168b453a93d6b0de5df9e3"
+    },
+    "flags_true": {
+      "fieldKeyHex": "b3e30dadc8f72c5589a137d39a1d243ad60abee4257c5179bdb19f353f787ee7",
+      "plaintext": "{\"screenshotsAllowed\":true}",
+      "sealedBase64": "ASIiIiIiIiIiIiIiIvq9mvSpXiHLI6Efj/Mgg0XHAxicJJqc/FlBVBTpQKZfvZWg2BTkpVjr5jqzrQWpqw=="
+    },
+    "flags_false": {
+      "fieldKeyHex": "b3e30dadc8f72c5589a137d39a1d243ad60abee4257c5179bdb19f353f787ee7",
+      "plaintext": "{\"screenshotsAllowed\":false}",
+      "sealedBase64": "ASIiIiIiIiIiIiIiIvq9mvSpXiHLI6Efj/Mgg0XHAxicJJqO70BXTGnpQKZfCnFCtSrUh5mGHTmNTkTEtA=="
     }
   },
   "contentProfileKey": {

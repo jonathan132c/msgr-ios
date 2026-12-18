@@ -321,6 +321,9 @@ public struct ConversationSnapshot: Equatable, Sendable {
     /// MSGR-33.16-IOS: whether any of the peer's devices last reported itself locked out of this 1:1 chat (the
     /// newest `screenshotLock` per device, `screenshot_lock_reports`); always false for a group and note to self.
     public let peerReportsScreenshotLock: Bool
+    /// MSGR-33.7-IOS: the peer's published "allows screenshots" flag (`peer_profiles.screenshots_allowed`, v38), the
+    /// same value the chat-list row reads; always false for a group and note to self.
+    public let peerScreenshotsAllowed: Bool
 
     public init(
         id: String,
@@ -343,8 +346,10 @@ public struct ConversationSnapshot: Equatable, Sendable {
         chatBackground: Data? = nil,
         ownScreenshotRequirement: Bool = false,
         screenshotRequirementApplies: Bool = false,
-        peerReportsScreenshotLock: Bool = false
+        peerReportsScreenshotLock: Bool = false,
+        peerScreenshotsAllowed: Bool = false
     ) {
+        self.peerScreenshotsAllowed = peerScreenshotsAllowed
         self.peerReportsScreenshotLock = peerReportsScreenshotLock
         self.ownScreenshotRequirement = ownScreenshotRequirement
         self.screenshotRequirementApplies = screenshotRequirementApplies

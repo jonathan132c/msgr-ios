@@ -23,7 +23,8 @@ public enum ProfileCipherError: Error, Equatable, Sendable {
 /// - All profile cryptography comes from LibSignalClient (`hkdf`, `Aes256GcmEncryption` / `Aes256GcmEncryptedData`)
 ///   — never CryptoKit or a hand-rolled primitive.
 /// - Each field has its own key: HKDF-SHA256 over the 32-byte profile key, empty salt, info
-///   `msgr-profile-v1/name`, `msgr-profile-v1/about` or `msgr-profile-v1/avatar`, 32 bytes out. A ciphertext of one
+///   `msgr-profile-v1/name`, `msgr-profile-v1/about`, `msgr-profile-v1/avatar` or `msgr-profile-v1/flags`
+///   (MSGR-33.7-IOS), 32 bytes out. A ciphertext of one
 ///   field therefore never opens as another.
 /// - Each seal uses a fresh random 12-byte nonce (an injected one only for the documented vectors). The sealed form is
 ///   `0x01 (version) || nonce || ciphertext || 16-byte tag`; name and about travel as standard base64 of it, the avatar
@@ -39,6 +40,8 @@ public enum ProfileCipher {
     public static let nameBucket = 128
     /// The padded size of an about text, in bytes.
     public static let aboutBucket = 512
+    /// The padded size of the flags document, in bytes (MSGR-33.7-IOS).
+    public static let flagsBucket = 32
     /// The largest sealed avatar the server stores (`AVATAR_MAX_BYTES` on msgr-server).
     public static let maxAvatarCiphertext = 1_048_576
     /// Version byte + nonce + tag.
@@ -49,6 +52,8 @@ public enum ProfileCipher {
         case name
         case about
         case avatar
+        /// The primary device's screenshot flag (MSGR-33.7-IOS; `ProfileCipher+Flags.swift`).
+        case flags
 
         /// The HKDF info string.
         public var info: String {
@@ -127,7 +132,7 @@ public enum ProfileCipher {
         }
     }
 
-    private static func seal(
+    static func seal(
         _ plaintext: Data,
         field: Field,
         profileKey: Data,
@@ -153,7 +158,7 @@ public enum ProfileCipher {
         }
     }
 
-    private static func open(_ sealed: Data, field: Field, profileKey: Data) throws(ProfileCipherError) -> Data {
+    static func open(_ sealed: Data, field: Field, profileKey: Data) throws(ProfileCipherError) -> Data {
         let key = try fieldKey(field, profileKey: profileKey)
         guard sealed.count >= overhead, sealed.first == version else { throw .decryptFailed }
         do {

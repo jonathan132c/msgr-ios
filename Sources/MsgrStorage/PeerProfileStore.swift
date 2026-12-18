@@ -22,12 +22,23 @@ public struct FetchedProfile: Equatable, Sendable {
     /// The server's opaque `updatedAt` token of the fetched profile (MSGR-2.15-IOS), compared for equality only; nil
     /// when the fetch carried none.
     public let version: String?
+    /// The peer's published "allows screenshots" flag (MSGR-33.7-IOS): true ONLY when the profile's flags ciphertext
+    /// authenticated and opened to `screenshotsAllowed: true`; absent, unreadable and false are all false. The
+    /// production caller (`ProfileRefresher`) always states it; the default keeps fixtures that do not care short.
+    public let screenshotsAllowed: Bool
 
-    public init(name: ProfileName?, about: ProfileAbout?, avatar: Data?, version: String? = nil) {
+    public init(
+        name: ProfileName?,
+        about: ProfileAbout?,
+        avatar: Data?,
+        version: String? = nil,
+        screenshotsAllowed: Bool = false
+    ) {
         self.name = name
         self.about = about
         self.avatar = avatar
         self.version = version
+        self.screenshotsAllowed = screenshotsAllowed
     }
 }
 
@@ -55,6 +66,9 @@ public struct PeerProfile: Equatable, Sendable {
     public let needsFetch: Bool
     /// The opaque `updatedAt` token of the last successful fetch (v16, MSGR-2.15-IOS); nil before one carried it.
     public let profileVersion: String?
+    /// The peer's published "allows screenshots" flag as the last fetch opened it (v38, MSGR-33.7-IOS); false until one
+    /// opened to true.
+    public let screenshotsAllowed: Bool
     /// The private nickname this account gave the peer (MSGR-18.5-IOS, v20); nil when none is set.
     public var nickname: String?
     /// ms-epoch of the last nickname change, a set or a removal (v20); nil before any.
@@ -97,7 +111,7 @@ public final class PeerProfileStore: Sendable {
     /// A profile key's only valid length.
     public static let keyLength = 32
 
-    private let database: MsgrDatabase
+    let database: MsgrDatabase
 
     public init(database: MsgrDatabase) {
         self.database = database
@@ -141,11 +155,14 @@ public final class PeerProfileStore: Sendable {
             try db.execute(
                 sql: """
                 UPDATE peer_profiles
-                SET name = ?, about = ?, avatar = ?, profile_version = ?, fetched_at = ?, next_fetch_at = NULL,
-                    fetch_attempts = 0, needs_fetch = 0
+                SET name = ?, about = ?, avatar = ?, profile_version = ?, screenshots_allowed = ?, fetched_at = ?,
+                    next_fetch_at = NULL, fetch_attempts = 0, needs_fetch = 0
                 WHERE aci = ? AND profile_key = ?
                 """,
-                arguments: [profile.name?.value, profile.about?.value, profile.avatar, profile.version, now, aci, key]
+                arguments: [
+                    profile.name?.value, profile.about?.value, profile.avatar, profile.version,
+                    profile.screenshotsAllowed ? 1 : 0, now, aci, key,
+                ]
             )
             guard db.changesCount == 1 else { return false }
             try Self.refreshTitle(db, aci: aci)
@@ -155,14 +172,16 @@ public final class PeerProfileStore: Sendable {
 
     /// Records a completed fetch that yielded no usable profile (404 or an answer `key` does not open): the fetch is no
     /// longer owed, so it is not retried hot, and whatever an earlier fetch learned (or the username) stays the name.
-    /// False when `aci`'s key is no longer `key`.
+    /// The screenshot flag resets to false (MSGR-33.7-IOS): nothing readable vouches for it. False when `aci`'s key is
+    /// no longer `key`.
     @discardableResult
     public func recordFetchWithoutProfile(aci: String, key: Data, now: Int64) throws(MsgrStorageError) -> Bool {
         let aci = try Self.normalized(aci)
         return try write { db in
             try db.execute(
                 sql: """
-                UPDATE peer_profiles SET fetched_at = ?, next_fetch_at = NULL, fetch_attempts = 0, needs_fetch = 0
+                UPDATE peer_profiles SET fetched_at = ?, next_fetch_at = NULL, fetch_attempts = 0, needs_fetch = 0,
+                    screenshots_allowed = 0
                 WHERE aci = ? AND profile_key = ?
                 """,
                 arguments: [now, aci, key]
@@ -237,6 +256,7 @@ public final class PeerProfileStore: Sendable {
                 fetchAttempts: row["fetch_attempts"],
                 needsFetch: row["needs_fetch"],
                 profileVersion: row["profile_version"],
+                screenshotsAllowed: row["screenshots_allowed"],
                 nickname: row["nickname"],
                 nicknameUpdatedAt: row["nickname_updated_at"]
             )

@@ -357,7 +357,8 @@ extension MessageStore {
             chatBackground: photo,
             ownScreenshotRequirement: conversation["own_screenshot_requirement"] as Bool? ?? false,
             screenshotRequirementApplies: conversation["screenshot_requirement_applies"] as Bool? ?? false,
-            peerReportsScreenshotLock: conversation["peer_reports_screenshot_lock"] as Bool? ?? false
+            peerReportsScreenshotLock: conversation["peer_reports_screenshot_lock"] as Bool? ?? false,
+            peerScreenshotsAllowed: conversation["peer_screenshots_allowed"] as Bool? ?? false
         )
     }
 

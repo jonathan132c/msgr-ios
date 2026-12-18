@@ -10,6 +10,8 @@ public struct PresentedStoryRow: Equatable, Sendable, Identifiable {
     public let isViewed: Bool
     public let tintIndex: Int
     public let newest: Int64
+    /// MSGR-33.7-IOS: a direct row's author allows screenshots (never a group row); the avatar draws the warning dot.
+    public let screenshotsAllowed: Bool
 
     public var accessibilityLabel: String {
         "View \(name)’s story, \(meta)"
@@ -40,7 +42,8 @@ public enum StoriesPresenter {
                 meta: "\(kind) · \(age(timestamp: newest, now: now))",
                 isViewed: updates.allSatisfy(\.viewed),
                 tintIndex: row.tintIndex,
-                newest: newest
+                newest: newest,
+                screenshotsAllowed: !row.isGroup && row.peerScreenshotsAllowed
             )
         }.sorted { $0.newest == $1.newest ? $0.id < $1.id : $0.newest > $1.newest }
         return StoriesSections(new: presented.filter { !$0.isViewed }, viewed: presented.filter(\.isViewed))

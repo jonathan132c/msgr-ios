@@ -132,6 +132,11 @@ public actor ProfileRefresher {
         }
         let about = (try? ProfileCipher.openText(response.aboutCiphertext, field: .about, profileKey: key))
             .flatMap(ProfileAbout.init)
+        // MSGR-33.7-IOS: the dot's only source. True ONLY for a flags string that authenticates under this peer's key
+        // and opens to `screenshotsAllowed: true`; absent, unreadable and false all store false, and a later fetch
+        // without the field clears an earlier true.
+        let screenshotsAllowed = response.flagsCiphertext
+            .flatMap { ProfileCipher.openFlags($0, profileKey: key) }?.screenshotsAllowed == true
         let stored = try? peers.profile(aci: fetch.aci)
         let avatar = await avatar(response, key: key, stored: stored)
         let recorded = try? peers.recordFetch(
@@ -141,7 +146,8 @@ public actor ProfileRefresher {
                 name: ProfileName(rawName),
                 about: about,
                 avatar: avatar.jpeg,
-                version: avatar.version
+                version: avatar.version,
+                screenshotsAllowed: screenshotsAllowed
             ),
             now: nowMilliseconds
         )

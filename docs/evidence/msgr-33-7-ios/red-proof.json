@@ -1,0 +1,194 @@
+{
+  "ticket": "MSGR-33.7-IOS",
+  "generatedBy": "scripts/screenshot-dot-red-proof.sh",
+  "generator": {
+    "sha256": "8fa92b7f9c746a72c49a226106d38fe9d86a02b520a02e03463e0577f31d47a1"
+  },
+  "sources": [
+    {
+      "file": "Sources/MsgrAppShell/ProfileWiring.swift",
+      "sha256": "68a003e5e8c2173c5c6e39c9b6fe67bb42d1f56c7aac156f566fc47f53a35efc"
+    },
+    {
+      "file": "Sources/MsgrDesign/MsgrScreenshotWarningDot.swift",
+      "sha256": "402c15ab0853cce68808df51dbbe280afa537b57107b493fe4f52fc7f59127dd"
+    },
+    {
+      "file": "Sources/MsgrProtocol/ProfileCipher+Flags.swift",
+      "sha256": "d67a69d591779c1e3fdc30ab81962a66e848d12a14d240dc59f5a96f2a39de85"
+    },
+    {
+      "file": "Sources/MsgrProtocol/ProfileManager+Flags.swift",
+      "sha256": "930ef70d15d240d99beaa223a736842a84300f9641194e7eb727269e92f1e59e"
+    },
+    {
+      "file": "Sources/MsgrProtocol/ProfileRefresher.swift",
+      "sha256": "387d90b0a21f08ac16129cc7a8f588aaa8fc5fdbd74f87ceb879f3b610db34a6"
+    },
+    {
+      "file": "Sources/MsgrSettingsFeature/PrivacySettingsModel.swift",
+      "sha256": "28a9543f69f72a345240ea2e1f336fb11c929bdfbd411dd6f1ebbbc405e2bfb0"
+    }
+  ],
+  "mutations": [
+    {
+      "mutation": "role ignores the device id",
+      "file": "Sources/MsgrAppShell/ProfileWiring.swift",
+      "suites": [
+        "MsgrAppShellTests.ProfileHubFlagRoleTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testALinkedDeviceNeverSendsTheFlagKey",
+        "testTheRoleDerivationReadsTheDeviceIdAndNothingElse"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "a linked manager still seals a flag",
+      "file": "Sources/MsgrProtocol/ProfileManager+Flags.swift",
+      "suites": [
+        "MsgrProtocolTests.ProfileManagerFlagsTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testAFailedPublishIsRetriedUntilTheRelayAcceptsIt",
+        "testAnUnreadableSettingLeavesTheFlagOutSoTheRelayKeepsItsValue",
+        "testLinkedDeviceNeverSendsFlagsCiphertext",
+        "testPrimaryWithBlockScreenshotsOnPublishesFalse",
+        "testTogglingBlockScreenshotsPublishesTheNewValueAndAnUnchangedOneIsNotResent"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "flag not inverted",
+      "file": "Sources/MsgrAppShell/ProfileWiring.swift",
+      "suites": [
+        "MsgrAppShellTests.ProfileHubFlagRoleTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testThePrimaryPublishesItsStoredBlockScreenshotsSetting"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "absent flag stores true",
+      "file": "Sources/MsgrProtocol/ProfileRefresher.swift",
+      "suites": [
+        "MsgrProtocolTests.ProfileRefresherFlagsTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testATrueFlagIsStoredAndEveryOtherStateStoresFalse"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "openFlags returns allowed on failure",
+      "file": "Sources/MsgrProtocol/ProfileCipher+Flags.swift",
+      "suites": [
+        "MsgrProtocolTests.ProfileCipherVectorTests",
+        "MsgrProtocolTests.ProfileRefresherFlagsTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testATamperedOrForeignFlagsStringOpensToNoFlag",
+        "testATrueFlagIsStoredAndEveryOtherStateStoresFalse"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "dot drawn regardless of the flag",
+      "file": "Sources/MsgrDesign/MsgrScreenshotWarningDot.swift",
+      "suites": [
+        "MsgrConversationFeatureTests.ScreenshotWarningDotRenderTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testAFalseFlagDrawsNoDot",
+        "testAGroupAvatarNeverDrawsTheDot",
+        "testAGroupMemberTileDrawsTheDotOnlyForAFlaggedMember"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "overlay anchored bottom-trailing",
+      "file": "Sources/MsgrDesign/MsgrScreenshotWarningDot.swift",
+      "suites": [
+        "MsgrConversationFeatureTests.ScreenshotWarningDotRenderTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testAGroupMemberTileDrawsTheDotOnlyForAFlaggedMember",
+        "testTheDotIsMeasuredAtTheAvatarsTopLeftAtThreeSizes"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "setBlockScreenshots skips the seam",
+      "file": "Sources/MsgrSettingsFeature/PrivacySettingsModel.swift",
+      "suites": [
+        "MsgrSettingsFeatureTests.PrivacySettingsScreenshotFlagTests"
+      ],
+      "exit": 1,
+      "failedTests": [
+        "testAStoredChangePublishesOnceEachWay"
+      ],
+      "expected": "red",
+      "holds": true
+    }
+  ],
+  "realTree": [
+    {
+      "suite": "MsgrAppShellTests.ProfileHubFlagRoleTests",
+      "exit": 0,
+      "passed": 3,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrConversationFeatureTests.ScreenshotWarningDotRenderTests",
+      "exit": 0,
+      "passed": 5,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.ProfileCipherVectorTests",
+      "exit": 0,
+      "passed": 8,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.ProfileManagerFlagsTests",
+      "exit": 0,
+      "passed": 8,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.ProfileRefresherFlagsTests",
+      "exit": 0,
+      "passed": 3,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrSettingsFeatureTests.PrivacySettingsScreenshotFlagTests",
+      "exit": 0,
+      "passed": 4,
+      "expected": "green",
+      "holds": true
+    }
+  ],
+  "allHold": true
+}

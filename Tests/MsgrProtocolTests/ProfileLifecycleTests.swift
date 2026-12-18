@@ -82,7 +82,7 @@ final class ProfileLifecycleTests: XCTestCase {
     /// `PUT /profile` actually sent).
     private func save(_ name: String, in world: World) async throws -> RouteResponse {
         world.alice.server.replace("PUT /v1/profile", ProtocolFixture.accepted)
-        let manager = ProfileManager(profiles: world.aliceProfiles, client: world.alice.server.client)
+        let manager = ProfileManager(profiles: world.aliceProfiles, client: world.alice.server.client, flags: .linked)
         try await manager.save(name: ProfileName(name), about: .empty, avatar: nil)
         let put = try XCTUnwrap(world.alice.server.requests("PUT /v1/profile").last?.httpBody)
         let sent = try MsgrWire.makeDecoder().decode(ProfileWriteRequest.self, from: put)

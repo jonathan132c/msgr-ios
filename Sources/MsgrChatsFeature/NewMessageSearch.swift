@@ -12,8 +12,11 @@ public struct NewMessageContact: Equatable, Sendable, Identifiable {
     public let handle: String?
     public let initials: String
     public let tintIndex: Int
+    /// MSGR-33.7-IOS: the peer's published "allows screenshots" flag; the row's tile draws the warning dot from it.
+    public let screenshotsAllowed: Bool
 
     public init(record: NewMessageContactRecord) {
+        screenshotsAllowed = record.screenshotsAllowed
         let trimmed = record.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let name = trimmed.isEmpty ? ChatRowPresenter.unknownName : trimmed
         let username = record.username?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

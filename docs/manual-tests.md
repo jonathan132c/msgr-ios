@@ -3469,3 +3469,29 @@ composited only on hardware (a simulator or `XCUIScreen` capture of it is blank 
 | Build (commit SHA) | |
 | Step 3 (Block screenshots on): newest messages visible within 1 s | |
 | Step 4 (Block screenshots off): newest messages visible within 1 s | |
+
+## MSGR-33.7-IOS — the red "Allows screenshots" dot across two real devices
+
+Needs MSGR-33.2-SERVER deployed on the relay (it stores `flagsCiphertext`), two accounts that already chat (each holds
+the other's profile key), and one device per account. This pass is a POST-PUBLICATION observation: the local checks use
+a stubbed relay and prove the cipher, the publish rules and the drawing, never the relay keeping an omitted flag.
+
+1. On device A (the primary iPhone), Settings > Privacy: turn Block screenshots OFF. Within a few seconds device B's
+   chat list row for A, B's conversation header, A's contact profile and B's Group info member list (a group both are
+   in) show a red dot at the top-left corner of A's picture, labelled "Allows screenshots" for VoiceOver.
+2. Turn Block screenshots back ON on A. B's dot disappears without B reopening any screen (foreground B once if the
+   relay's refresh has not reached it; the dot follows the next profile fetch).
+3. Kill and relaunch A with Block screenshots OFF: the flag is re-sent once at launch (the relay keeps it either way).
+4. Link an iPad to A. On the iPad, change nothing and save a profile edit: B's dot for A is unchanged (a linked device
+   never writes the flag; the relay keeps the stored value when `PUT /v1/profile` omits it).
+5. No dot appears on a group's picture, on Note to Self, or on a contact who has not published a flag.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) / relay build | |
+| Step 1: dot on all four surfaces after turning Block screenshots OFF | |
+| Step 2: dot gone after turning it back ON | |
+| Step 4: iPad profile save leaves the dot unchanged | |

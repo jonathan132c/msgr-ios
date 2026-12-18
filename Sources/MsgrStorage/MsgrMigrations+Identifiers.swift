@@ -53,5 +53,6 @@ extension MsgrMigrations {
         "v35_direct_disbands",
         "v36_screenshot_policy",
         "v37_screenshot_lock",
+        "v38_peer_screenshot_flag",
     ]
 }

@@ -54,9 +54,16 @@ public protocol ContactDiscovering: Sendable {
     func requestAccess() async -> ContactsAccess
     /// Looks the permitted contacts' numbers up (only hashes leave the device) and returns the matches.
     func discover() async throws(ContactDiscoveryFailure) -> [DiscoveredContact]
+    /// MSGR-33.7-IOS: the lowercased acis among `candidates` whose stored "allows screenshots" flag is true, now and
+    /// after every committed change to it (local reads only). A thrown or failed stream means unreadable: no dot.
+    func screenshotsAllowedACIs(in candidates: Set<String>) async throws -> AsyncThrowingStream<Set<String>, any Error>
 }
 
 public extension ContactDiscovering {
+    func screenshotsAllowedACIs(in _: Set<String>) async throws -> AsyncThrowingStream<Set<String>, any Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
+
     func verifiedContactACIs() async throws -> AsyncThrowingStream<Set<String>, any Error> {
         AsyncThrowingStream { $0.finish() }
     }

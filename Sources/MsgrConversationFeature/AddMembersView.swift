@@ -49,6 +49,7 @@ public struct AddMembersView: View {
         .msgrSensitiveScreen(.conversation)
         .task { await model.load() }
         .task(id: candidateIDs) { await model.observeVerification(for: candidateIDs) }
+        .task(id: candidateIDs) { await model.observeScreenshotFlags(for: candidateIDs) }
     }
 
     private var header: some View {

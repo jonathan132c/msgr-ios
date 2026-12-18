@@ -140,6 +140,14 @@ final class FakeContactDiscovery: ContactDiscovering, @unchecked Sendable {
         }
     }
 
+    /// MSGR-33.7-IOS: the stored "allows screenshots" flags as the store's observation would publish them; nil
+    /// publishes nothing.
+    var screenshotFlags: AsyncThrowingStream<Set<String>, any Error>?
+
+    func screenshotsAllowedACIs(in _: Set<String>) async throws -> AsyncThrowingStream<Set<String>, any Error> {
+        screenshotFlags ?? AsyncThrowingStream { $0.finish() }
+    }
+
     func access() async -> ContactsAccess {
         lock.withLock { current }
     }

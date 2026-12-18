@@ -144,7 +144,8 @@ public struct ContactProfileView: View {
                 cornerRadius: ContactProfileStyle.avatarCornerRadius,
                 identifierPrefix: "contact-profile",
                 pictureLabel: header.pictureLabel,
-                placeholderLabel: header.placeholderLabel
+                placeholderLabel: header.placeholderLabel,
+                screenshotsAllowed: header.peerScreenshotsAllowed
             ) {
                 Text(header.initials)
                     .font(ContactProfileStyle.avatarFont)

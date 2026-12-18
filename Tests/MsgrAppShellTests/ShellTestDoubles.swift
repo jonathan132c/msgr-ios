@@ -228,7 +228,7 @@ struct ShellFixture {
         return ProfileHub.Parts(
             profiles: profiles,
             peers: peers,
-            manager: ProfileManager(profiles: profiles, client: server.client),
+            manager: ProfileManager(profiles: profiles, client: server.client, flags: .linked),
             refresher: ProfileRefresher(peers: peers, client: server.client),
             discoverability: DiscoverabilitySync(
                 preferences: PreferencesStore(database: database),

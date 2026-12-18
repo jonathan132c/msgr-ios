@@ -17,6 +17,8 @@ struct CallHistoryRow: Equatable, Sendable, Identifiable {
     let isMissed: Bool
     let isVideo: Bool
     let direction: CallDirection
+    /// MSGR-33.7-IOS: the peer's published "allows screenshots" flag; the avatar draws the warning dot from it.
+    let peerScreenshotsAllowed: Bool
     /// What VoiceOver reads: "<name>, <detail>, <time>".
     var accessibilityLabel: String {
         [name, detail, timeLabel].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -62,7 +64,8 @@ struct CallHistoryPresenter: Sendable {
             timeLabel: timeLabel(entry.startedAt),
             isMissed: entry.outcome == .missed,
             isVideo: entry.video,
-            direction: entry.direction
+            direction: entry.direction,
+            peerScreenshotsAllowed: entry.peerScreenshotsAllowed
         )
     }
 

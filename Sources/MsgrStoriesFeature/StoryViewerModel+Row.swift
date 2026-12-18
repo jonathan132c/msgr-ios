@@ -10,8 +10,19 @@ public extension StoryViewerModel {
         public let initials: String
         public let tintIndex: Int
         public let picture: Data?
+        /// MSGR-33.7-IOS: the poster allows screenshots (a direct row's stored flag, snapshotted at open); the header
+        /// tile draws the warning dot. False for a group row and the own row.
+        public let screenshotsAllowed: Bool
 
-        public init(id: String, name: String, initials: String, tintIndex: Int, picture: Data? = nil) {
+        public init(
+            id: String,
+            name: String,
+            initials: String,
+            tintIndex: Int,
+            picture: Data? = nil,
+            screenshotsAllowed: Bool = false
+        ) {
+            self.screenshotsAllowed = screenshotsAllowed
             self.id = id
             self.name = name
             self.initials = initials

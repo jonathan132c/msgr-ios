@@ -45,6 +45,9 @@ final class ScriptedAddGroups: GroupManaging, @unchecked Sendable {
     private let granted: AddMemberContacts
     private let verifiedHandles: Set<String>
     var verificationSnapshots: (@Sendable (Set<String>) -> AsyncStream<Set<String>>)?
+    /// MSGR-33.7-IOS: the handles whose stored "allows screenshots" flag is true, as the store's observation would
+    /// publish them; nil publishes nothing.
+    var screenshotSnapshots: (@Sendable (Set<String>) -> AsyncStream<Set<String>>)?
     private var holdsNextLookup = false
     private var lookupParked = false
     private var heldLookup: CheckedContinuation<Void, Never>?
@@ -121,6 +124,16 @@ final class ScriptedAddGroups: GroupManaging, @unchecked Sendable {
             return
         }
         await update(verifiedHandles.intersection(ids))
+    }
+
+    func observeScreenshotsAllowedHandles(
+        for ids: Set<String>,
+        _ update: @MainActor @Sendable (Set<String>) -> Void
+    ) async {
+        guard let screenshotSnapshots else { return }
+        for await handles in screenshotSnapshots(ids) {
+            await update(handles)
+        }
     }
 
     func addMemberCandidates(conversationID _: String) async throws -> AddMemberCandidates {

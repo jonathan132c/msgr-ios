@@ -96,6 +96,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     /// in a group). While this device's Block screenshots is off the row is locked: it shows
     /// "Locked: screenshots allowed" instead of a preview (the view combines this with the device preference).
     public let screenshotRequirementApplies: Bool
+    /// MSGR-33.7-IOS: the peer's published "allows screenshots" flag (`peer_profiles.screenshots_allowed`, v38) —
+    /// true only for a direct conversation whose peer's last fetch opened a true flag; false for groups, Note to Self
+    /// and everything unreadable. The row's avatar draws the warning dot from it.
+    public let peerScreenshotsAllowed: Bool
 
     public init(
         id: String,
@@ -113,8 +117,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         isMuted: Bool = false,
         isBlocked: Bool = false,
         outgoingTick: ChatListTick? = nil,
-        screenshotRequirementApplies: Bool = false
+        screenshotRequirementApplies: Bool = false,
+        peerScreenshotsAllowed: Bool = false
     ) {
+        self.peerScreenshotsAllowed = peerScreenshotsAllowed
         self.screenshotRequirementApplies = screenshotRequirementApplies
         self.outgoingTick = outgoingTick
         self.avatar = avatar

@@ -30,20 +30,27 @@ public enum ProfileFailure: Error, Equatable, Sendable {
 ///   server accepts without a new claim).
 /// - An actor, so two saves never interleave their uploads. Nothing here logs.
 public actor ProfileManager {
-    private let profiles: ProfileStore
-    private let client: MsgrClient
+    let profiles: ProfileStore
+    let client: MsgrClient
+    let flags: ProfileFlagRole
     private let clock: PreKeyClock
-    private let nonce: ProfileCipher.NonceSource
+    let nonce: ProfileCipher.NonceSource
+    /// The flag last accepted by the relay in this process (nil at start, so every launch sends once; MSGR-33.7-IOS).
+    var lastPublishedFlag: Bool?
 
-    /// `client` carries this device's credential (`/profile` is device-auth).
+    /// `client` carries this device's credential (`/profile` is device-auth). `flags` says whether this device is the
+    /// primary that publishes the screenshot flag or a linked one that never does; it has no default so every caller
+    /// states it (MSGR-33.7-IOS).
     public init(
         profiles: ProfileStore,
         client: MsgrClient,
+        flags: ProfileFlagRole,
         clock: PreKeyClock = .system,
         nonce: @escaping ProfileCipher.NonceSource = ProfileCipher.randomNonce
     ) {
         self.profiles = profiles
         self.client = client
+        self.flags = flags
         self.clock = clock
         self.nonce = nonce
     }
@@ -100,12 +107,19 @@ public actor ProfileManager {
             try ProfileCipher.sealText(stored.about ?? "", field: .about, profileKey: key, nonce: nonce)
         }
         let avatarKey = try await uploadAvatar(of: stored)
+        let flag = sealedCurrentFlag(profileKey: key)
         do {
-            try await client.putProfile(
-                ProfileWriteRequest(nameCiphertext: name, aboutCiphertext: about, avatarKey: avatarKey)
-            )
+            try await client.putProfile(ProfileWriteRequest(
+                nameCiphertext: name,
+                aboutCiphertext: about,
+                avatarKey: avatarKey,
+                flagsCiphertext: flag?.ciphertext
+            ))
         } catch {
             throw .request(error)
+        }
+        if let flag {
+            lastPublishedFlag = flag.allowed
         }
         do {
             return try profiles.markUploaded(savedAt: savedAt, avatarKey: avatarKey)
@@ -115,7 +129,7 @@ public actor ProfileManager {
     }
 
     /// The object key of the stored avatar, uploading it first when it has none yet; nil without an avatar.
-    private func uploadAvatar(of stored: LocalProfile) async throws(ProfileFailure) -> String? {
+    func uploadAvatar(of stored: LocalProfile) async throws(ProfileFailure) -> String? {
         guard let avatar = stored.avatar else { return nil }
         if let existing = stored.avatarKey {
             return existing
@@ -148,7 +162,7 @@ public actor ProfileManager {
         }
     }
 
-    private func seal<T>(_ body: () throws(ProfileCipherError) -> T) throws(ProfileFailure) -> T {
+    func seal<T>(_ body: () throws(ProfileCipherError) -> T) throws(ProfileFailure) -> T {
         do {
             return try body()
         } catch .plaintextTooLong {

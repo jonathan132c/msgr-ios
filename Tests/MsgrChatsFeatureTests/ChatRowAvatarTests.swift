@@ -103,7 +103,8 @@ final class ChatRowAvatarTests: XCTestCase {
             cornerRadius: ChatListStyle.avatarCornerRadius,
             identifierPrefix: "chat-row-\(row.id)",
             pictureLabel: ChatRowPresenter.avatarLabel(for: row),
-            placeholderLabel: ChatRowPresenter.placeholderLabel(for: row)
+            placeholderLabel: ChatRowPresenter.placeholderLabel(for: row),
+            screenshotsAllowed: row.peerScreenshotsAllowed
         ) { EmptyView() }
     }
 
@@ -197,7 +198,8 @@ final class ChatRowAvatarTests: XCTestCase {
                 cornerRadius: 24,
                 identifierPrefix: "chat-row-c",
                 pictureLabel: "p",
-                placeholderLabel: "i"
+                placeholderLabel: "i",
+                screenshotsAllowed: false
             ) { EmptyView() }
         }
         XCTAssertEqual(try tile(Self.jpeg()).state, .image)

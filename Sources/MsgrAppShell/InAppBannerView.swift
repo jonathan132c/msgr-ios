@@ -181,7 +181,8 @@ struct InAppBannerView: View {
         let tint = Style.tint(banner.conversationID)
         return MsgrAvatarView(
             picture: banner.avatar, size: Metric.avatar, cornerRadius: Metric.avatarCorner,
-            identifierPrefix: "in-app-banner", pictureLabel: "", placeholderLabel: "", accessibilityHidden: true
+            identifierPrefix: "in-app-banner", pictureLabel: "", placeholderLabel: "", accessibilityHidden: true,
+            screenshotsAllowed: false // MSGR-33.7-IOS: the banner presentation carries no peer flag yet
         ) {
             Text(AvatarMonogram.initials(for: banner.title)).font(Style.avatarFont).foregroundStyle(tint.foreground)
                 .lineLimit(1).minimumScaleFactor(Metric.avatarInitialsMinScale)

@@ -63,7 +63,9 @@ final class MsgrMigrationScreenshotLockTests: XCTestCase {
         }
     }
 
-    func testItIsTheNewestMigration() {
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v37_screenshot_lock")
+    func testItFollowsV36AndPrecedesLaterMigrations() throws {
+        let identifiers = MsgrMigrations.identifiers
+        let index = try XCTUnwrap(identifiers.firstIndex(of: "v37_screenshot_lock"))
+        XCTAssertEqual(identifiers[index - 1], "v36_screenshot_policy")
     }
 }

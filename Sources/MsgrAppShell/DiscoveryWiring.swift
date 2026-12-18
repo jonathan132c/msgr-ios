@@ -31,6 +31,12 @@ struct LiveContactDiscovery: ContactDiscovering {
         try MsgrSignalProtocolStore(database: database(), keychain: keychain).verifiedContactACIs(in: candidates)
     }
 
+    func screenshotsAllowedACIs(
+        in candidates: Set<String>
+    ) async throws -> AsyncThrowingStream<Set<String>, any Error> {
+        try PeerProfileStore(database: database()).screenshotsAllowedAcisUpdates(Array(candidates))
+    }
+
     func access() async -> ContactsAccess {
         source.access()
     }

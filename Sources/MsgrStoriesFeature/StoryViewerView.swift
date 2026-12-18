@@ -219,7 +219,9 @@ struct StoryViewerHeader: View {
             identifierPrefix: "story-viewer",
             pictureLabel: StoryViewerPresenter.avatarPictureLabel(name: row.name),
             placeholderLabel: StoryViewerPresenter.avatarPlaceholderLabel(name: row.name),
-            accessibilityHidden: true
+            accessibilityHidden: true,
+            // MSGR-33.7-IOS: the poster's stored flag, carried from the Stories row (false for groups and the own row).
+            screenshotsAllowed: row.screenshotsAllowed
         ) {
             Text(row.initials)
                 .font(StoryViewerStyle.avatarFont)

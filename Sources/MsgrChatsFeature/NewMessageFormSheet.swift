@@ -74,7 +74,7 @@ struct NewMessageFormSheet: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("new-message-sheet")
-        .task { contacts = await model?.newMessageContacts() ?? [] }
+        .task { await model?.observeNewMessageContacts { contacts = $0 } }
     }
 
     // MARK: Header

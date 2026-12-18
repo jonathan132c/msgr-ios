@@ -13,6 +13,8 @@ public struct AddMembersRow: Equatable, Sendable, Identifiable {
     /// Already a member: checked, disabled, dimmed.
     public let isMember: Bool
     public let isVerified: Bool
+    /// MSGR-33.7-IOS: the person's published "allows screenshots" flag; the avatar draws the warning dot from it.
+    public let screenshotsAllowed: Bool
 
     public var initials: String {
         AvatarMonogram.initials(for: name)
@@ -78,7 +80,7 @@ public final class AddMembersModel {
     /// as
     /// members, since the seam built it from the roster it read before the add.
     @ObservationIgnored private var joinedIDs: Set<String> = []
-    @ObservationIgnored private let groups: any GroupManaging
+    @ObservationIgnored let groups: any GroupManaging
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let calendar: Calendar
 
@@ -107,6 +109,8 @@ public final class AddMembersModel {
         // SwiftUI replaces the observation after this change. Retire its snapshot before exposing the new rows.
         verificationObservationID = nil
         verifiedHandles = []
+        screenshotObservationID = nil
+        screenshotHandles = nil
         verificationCandidateIDs = ids
     }
 
@@ -120,6 +124,11 @@ public final class AddMembersModel {
             self.verifiedHandles = handles
         }
     }
+
+    /// MSGR-33.7-IOS: the candidates whose stored "allows screenshots" flag is true as last observed; nil until the
+    /// observation answers, so each candidate's flag as read stands until then (AddMembersModel+ScreenshotDot).
+    var screenshotHandles: Set<String>?
+    @ObservationIgnored var screenshotObservationID: UUID?
 
     // MARK: - Derived
 
@@ -145,7 +154,8 @@ public final class AddMembersModel {
                 line: line,
                 isChecked: candidate.isMember || picked.contains(candidate.id),
                 isMember: candidate.isMember,
-                isVerified: verifiedHandles.contains(candidate.id)
+                isVerified: verifiedHandles.contains(candidate.id),
+                screenshotsAllowed: allowsScreenshots(candidate)
             )
         }
     }
@@ -343,7 +353,8 @@ public final class AddMembersModel {
             name: candidate.name,
             username: candidate.username,
             lastMessagedAt: candidate.lastMessagedAt,
-            isMember: true
+            isMember: true,
+            screenshotsAllowed: candidate.screenshotsAllowed
         )
     }
 

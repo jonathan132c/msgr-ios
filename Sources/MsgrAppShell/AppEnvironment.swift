@@ -294,17 +294,17 @@ struct AppEnvironment: Sendable {
             }
         #endif
         let username = try? UsernamePreferenceStore(database: database).loadUsername()
-        let client = makeDeviceClient(credential: credential)
         return PrivacySettingsModel(
             accountMode: mode,
             store: preferences,
-            registrationLock: ClientRegistrationLock(client: client),
+            registrationLock: ClientRegistrationLock(client: makeDeviceClient(credential: credential)),
             appLock: appLock,
             account: AccountSummary(username: username?.value, linkedDevices: nil, backupState: storedBackupState()),
             discoverability: LiveDiscoverability(hub: profiles, credential: credential),
             deviceListing: makeDeviceListing(credential: credential),
             inAppSounds: preferences,
-            backupInfo: makeBackupInfo()
+            backupInfo: makeBackupInfo(),
+            screenshotFlag: LiveScreenshotFlagPublisher(hub: profiles, credential: credential)
         )
     }
 

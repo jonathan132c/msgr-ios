@@ -56,8 +56,19 @@ public struct StoryListRow: Equatable, Sendable, Identifiable {
     public let isGroup: Bool
     public let tintIndex: Int
     public let updates: [StoryUpdate]
+    /// MSGR-33.7-IOS: the author's published "allows screenshots" flag (`peer_profiles.screenshots_allowed`) for a
+    /// direct row; always false for a group row.
+    public let peerScreenshotsAllowed: Bool
 
-    public init(id: String, name: String, isGroup: Bool, tintIndex: Int, updates: [StoryUpdate]) {
+    public init(
+        id: String,
+        name: String,
+        isGroup: Bool,
+        tintIndex: Int,
+        updates: [StoryUpdate],
+        peerScreenshotsAllowed: Bool = false
+    ) {
+        self.peerScreenshotsAllowed = peerScreenshotsAllowed
         self.id = id
         self.name = name
         self.isGroup = isGroup

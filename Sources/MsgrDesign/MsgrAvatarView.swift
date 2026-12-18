@@ -138,6 +138,7 @@ public struct MsgrAvatarView<Placeholder: View>: View {
     private let pictureLabel: String
     private let placeholderLabel: String
     private let isAccessibilityHidden: Bool
+    private let screenshotsAllowed: Bool
     private let placeholder: Placeholder
 
     /// The device's largest screen scale, so the decoded thumbnail stays sharp on a 3x display. (Computed: a generic
@@ -149,6 +150,11 @@ public struct MsgrAvatarView<Placeholder: View>: View {
     /// `identifierPrefix` names the tile for UI tests (`MsgrAvatarState.identifier(prefix:)`); `pictureLabel` and
     /// `placeholderLabel` are what VoiceOver reads for each state; with `accessibilityHidden` the tile is no
     /// accessibility element at all and the caller reads `state` into its own label.
+    ///
+    /// `screenshotsAllowed` (MSGR-33.7-IOS) draws the warning dot at the tile's top-left corner (identifier
+    /// `<identifierPrefix>-screenshot-dot`). It has NO default: every caller states it — a person avatar passes the
+    /// peer's stored flag, a group avatar and Note to Self pass false — and the dot stays exposed even when the tile
+    /// itself is hidden from accessibility.
     public init(
         picture: Data?,
         size: CGFloat,
@@ -157,8 +163,10 @@ public struct MsgrAvatarView<Placeholder: View>: View {
         pictureLabel: String,
         placeholderLabel: String,
         accessibilityHidden: Bool = false,
+        screenshotsAllowed: Bool,
         @ViewBuilder placeholder: () -> Placeholder
     ) {
+        self.screenshotsAllowed = screenshotsAllowed
         image = picture.flatMap { MsgrAvatarDecoder.image(from: $0, maxPixelSize: Int(size * Self.decodeScale)) }
         self.size = size
         self.cornerRadius = cornerRadius
@@ -194,5 +202,11 @@ public struct MsgrAvatarView<Placeholder: View>: View {
         }
         .accessibilityIdentifier(state.identifier(prefix: identifierPrefix))
         .accessibilityHidden(isAccessibilityHidden)
+        // After the hidden modifier on purpose: the dot is its own element and stays readable when the tile is hidden.
+        .msgrScreenshotWarningDot(
+            screenshotsAllowed,
+            avatarSize: size,
+            identifier: "\(identifierPrefix)-screenshot-dot"
+        )
     }
 }

@@ -23,6 +23,9 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     /// MSGR-33.16-IOS: some device of the peer last reported itself locked out of this chat (the newest
     /// `screenshotLock` per device); the conversation shows a banner above the composer while it holds.
     public var peerReportsScreenshotLock = false
+    /// MSGR-33.7-IOS: the peer's phone allows screenshots (their published flag opened to true), so the avatar
+    /// draws the warning dot; always false in a group and Note to Self.
+    public var peerScreenshotsAllowed = false
 
     /// What VoiceOver reads for the header's tile when it draws the picture. A group's reads "group photo", as Group
     /// info's hero does (MSGR-6.16-IOS).

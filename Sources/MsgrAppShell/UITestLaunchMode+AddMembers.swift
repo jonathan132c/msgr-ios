@@ -31,7 +31,12 @@
 
         /// The group seam of a non-conversation fixture: none outside `group`; the in-memory artboard group there.
         static func groupManaging(_ fixture: ChatsFixture?, database: LaunchDatabase) -> any GroupManaging {
-            fixture == .group ? groupManaging(database: database) : NoopGroupManaging()
+            switch fixture {
+            case .group: groupManaging(database: database)
+            // MSGR-33.7-IOS: Group info's roster with one flagged member.
+            case .screenshotDot: FixtureGroupManaging(info: GroupInfoFixture.screenshotDotInfo)
+            default: NoopGroupManaging()
+            }
         }
 
         /// A non-conversation fixture's clock: the group fixture's own "now" for an Add members launch (so "Messaged

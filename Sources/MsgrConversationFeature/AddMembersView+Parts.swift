@@ -37,6 +37,11 @@ struct AddMembersChips: View {
                     tint.background,
                     in: RoundedRectangle(cornerRadius: AddMembersStyle.chipAvatarCornerRadius, style: .continuous)
                 )
+                .msgrScreenshotWarningDot(
+                    model.allowsScreenshots(person),
+                    avatarSize: AddMembersStyle.chipAvatarSize,
+                    identifier: "add-members-chip-screenshot-dot-\(person.id)"
+                )
             Text(AddMembersPresenter.firstName(person.name))
                 .font(AddMembersStyle.chipFont)
                 .foregroundStyle(AddMembersStyle.text)
@@ -113,6 +118,11 @@ struct AddMembersRowView: View {
                         in: RoundedRectangle(cornerRadius: AddMembersStyle.avatarCornerRadius, style: .continuous)
                     )
                     .msgrVerifiedAvatar(row.isVerified)
+                    .msgrScreenshotWarningDot(
+                        row.screenshotsAllowed,
+                        avatarSize: AddMembersStyle.avatarSize,
+                        identifier: "add-members-screenshot-dot-\(row.id)"
+                    )
                 VStack(alignment: .leading, spacing: AddMembersStyle.rowLineGap) {
                     Text(row.name)
                         .font(AddMembersStyle.strongFont)

@@ -185,6 +185,10 @@
             case group
             /// The iPad split view artboard (`ChatListFixture.seedSplitView`, MSGR-32.12-IOS): three folders.
             case split
+            /// MSGR-33.7-IOS: Mara's 1:1 chat whose stored peer flag is true (written through
+            /// `PeerProfileStore.recordFetch`), the Tenants Union group (never a dot), and Group info's members, one
+            /// of them flagged (`seedScreenshotDot`).
+            case screenshotDot = "screenshot-dot"
         }
 
         /// The calendar the chat fixture is seeded and formatted in: Gregorian in the simulator's time zone.
@@ -252,15 +256,7 @@
                     now: ChatListFixture.artboardNow(calendar: fixtureCalendar)
                 )
             }
-            if fixture == .group {
-                try GroupInfoFixture.seed(
-                    groups: GroupStore(database: database),
-                    conversations: ConversationStore(database: database),
-                    now: ConversationFixture.artboardNow(calendar: fixtureCalendar)
-                )
-                // MSGR-6.5-IOS: `-msgr-ui-test-add-members` adds Add members' 1:1 chats.
-                try seedAddMembersPeople(into: database, arguments: arguments)
-            }
+            try seedGroupFixture(into: database, fixture: fixture, arguments: arguments)
             if let fixture {
                 try seedConversation(fixture, into: database)
             }
@@ -269,6 +265,7 @@
             }
             // MSGR-18.2-IOS: `-msgr-ui-test-contact-profile` adds Mara's identity key (and her name / username).
             try seedContactProfile(into: database, arguments: arguments)
+            try seedScreenshotDot(into: database, fixture: fixture) // MSGR-33.7-IOS: flags Mara after her profile
             try seedMessagingAndScreenshotLock(database, attachmentStore: attachmentStore)
             // MSGR-8.8-IOS: `-msgr-ui-test-calls history` adds call history in Mara's conversation.
             try UITestCallHistoryFixture.seedIfRequested(into: database, arguments: arguments)
@@ -336,7 +333,7 @@
             let conversations = ConversationStore(database: database)
             let messages = MessageStore(database: database)
             switch fixture {
-            case .conversation, .conversationAttachments, .conversationAvatar:
+            case .conversation, .conversationAttachments, .conversationAvatar, .screenshotDot:
                 try ConversationFixture.seed(
                     conversations: conversations,
                     messages: messages,

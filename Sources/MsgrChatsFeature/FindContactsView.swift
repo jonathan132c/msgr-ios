@@ -38,6 +38,7 @@ public struct FindContactsView: View {
         .navigationTitle("Find contacts")
         .task { await model.start() }
         .task(id: model.phase) { await model.observeVerification() }
+        .task(id: model.phase) { await model.observeScreenshotFlags() }
     }
 
     @ViewBuilder
@@ -84,6 +85,11 @@ public struct FindContactsView: View {
                     .frame(width: ChatListStyle.avatarSize, height: ChatListStyle.avatarSize)
                     .background(ChatListStyle.requestIconBackground, in: Circle())
                     .msgrVerifiedAvatar(verified == true)
+                    .msgrScreenshotWarningDot(
+                        model.allowsScreenshots(contact),
+                        avatarSize: ChatListStyle.avatarSize,
+                        identifier: "find-contacts-screenshot-dot"
+                    )
                 Text(contact.displayName)
                     .font(ChatListStyle.nameFont)
                     .foregroundStyle(ChatListStyle.name)

@@ -55,6 +55,30 @@ public final class FindContactsModel {
         verifiedPeers?.contains(contact.aci.lowercased())
     }
 
+    /// MSGR-33.7-IOS: the matches whose stored "allows screenshots" flag is true, as last observed.
+    private var screenshotsAllowedPeers: Set<String> = []
+
+    /// Whether `contact`'s avatar draws the screenshot warning dot.
+    func allowsScreenshots(_ contact: DiscoveredContact) -> Bool {
+        screenshotsAllowedPeers.contains(contact.aci.lowercased())
+    }
+
+    /// MSGR-33.7-IOS: follows the matches' stored flag while the results show (the screen's `.task(id: phase)`), so a
+    /// change redraws the dot without reopening the screen. Unreadable is no dot, never a guess.
+    func observeScreenshotFlags() async {
+        guard case let .results(matches) = phase, !matches.isEmpty else { return }
+        let candidates = Set(matches.map { $0.aci.lowercased() })
+        do {
+            for try await peers in try await discovering.screenshotsAllowedACIs(in: candidates) {
+                guard !Task.isCancelled else { return }
+                screenshotsAllowedPeers = peers
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            screenshotsAllowedPeers = []
+        }
+    }
+
     func observeVerification() async {
         guard case let .results(matches) = phase, !matches.isEmpty else { return }
         let candidates = Set(matches.map { $0.aci.lowercased() })
@@ -115,6 +139,7 @@ public final class FindContactsModel {
     /// Reads the permission (the screen's `.task`) and discovers when allowed. Never prompts.
     public func start() async {
         verifiedPeers = nil
+        screenshotsAllowedPeers = []
         phase = .checking
         await proceed(with: discovering.access())
     }
