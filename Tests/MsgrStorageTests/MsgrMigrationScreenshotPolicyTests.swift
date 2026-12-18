@@ -51,11 +51,15 @@ final class MsgrMigrationScreenshotPolicyTests: XCTestCase {
         }
     }
 
-    /// MSGR-33.16-IOS appended `v37_screenshot_lock`: v36 still follows v35 directly and is only ever followed by it.
+    /// MSGR-33.16-IOS appended `v37_screenshot_lock`, then MSGR-33.7-IOS `v38_peer_screenshot_flag`: v36 still follows
+    /// v35 directly and is followed only by them.
     func testItFollowsDirectDisbandsAndIsFollowedByTheLockMigration() throws {
         let identifiers = MsgrMigrations.identifiers
         let index = try XCTUnwrap(identifiers.firstIndex(of: "v36_screenshot_policy"))
         XCTAssertEqual(identifiers[index - 1], "v35_direct_disbands")
-        XCTAssertEqual(Array(identifiers.suffix(from: index)), ["v36_screenshot_policy", "v37_screenshot_lock"])
+        XCTAssertEqual(
+            Array(identifiers.suffix(from: index)),
+            ["v36_screenshot_policy", "v37_screenshot_lock", "v38_peer_screenshot_flag"]
+        )
     }
 }

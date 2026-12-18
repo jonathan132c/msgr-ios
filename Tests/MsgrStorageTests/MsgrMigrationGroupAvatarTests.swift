@@ -24,9 +24,9 @@ final class MsgrMigrationGroupAvatarTests: XCTestCase {
 
     func testItFollowsEveryShippedMigration() {
         // MSGR-33.15-IOS's v33_group_wipe follows it.
-        XCTAssertEqual(MsgrMigrations.identifiers.dropLast(2).last, "v35_direct_disbands")
+        XCTAssertEqual(MsgrMigrations.identifiers.dropLast(3).last, "v35_direct_disbands")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.dropLast(2).suffix(5)),
+            Array(MsgrMigrations.identifiers.dropLast(3).suffix(5)),
             [
                 "v31_pending_shares_conversation",
                 "v32_group_avatar",

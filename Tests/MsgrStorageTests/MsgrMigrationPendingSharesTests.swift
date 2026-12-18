@@ -22,9 +22,9 @@ final class MsgrMigrationPendingSharesTests: XCTestCase {
     func testItFollowsEveryShippedMigration() {
         // MSGR-11.207-IOS's v31_pending_shares_conversation follows it, then MSGR-6.16-IOS's v32_group_avatar.
         // MSGR-33.15-IOS's v33_group_wipe follows that.
-        XCTAssertEqual(MsgrMigrations.identifiers.dropLast(2).last, "v35_direct_disbands")
+        XCTAssertEqual(MsgrMigrations.identifiers.dropLast(3).last, "v35_direct_disbands")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.dropLast(2).suffix(7)),
+            Array(MsgrMigrations.identifiers.dropLast(3).suffix(7)),
             [
                 "v29_chat_background_photos", "v30_pending_shares", "v31_pending_shares_conversation",
                 "v32_group_avatar", "v33_group_wipe", "v34_own_story_videos",
