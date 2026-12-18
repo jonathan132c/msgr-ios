@@ -139,6 +139,7 @@ public struct MsgrAvatarView<Placeholder: View>: View {
     private let placeholderLabel: String
     private let isAccessibilityHidden: Bool
     private let screenshotsAllowed: Bool
+    private let hidesScreenshotDot: Bool
     private let placeholder: Placeholder
 
     /// The device's largest screen scale, so the decoded thumbnail stays sharp on a 3x display. (Computed: a generic
@@ -154,7 +155,8 @@ public struct MsgrAvatarView<Placeholder: View>: View {
     /// `screenshotsAllowed` (MSGR-33.7-IOS) draws the warning dot at the tile's top-left corner (identifier
     /// `<identifierPrefix>-screenshot-dot`). It has NO default: every caller states it — a person avatar passes the
     /// peer's stored flag, a group avatar and Note to Self pass false — and the dot stays exposed even when the tile
-    /// itself is hidden from accessibility.
+    /// itself is hidden from accessibility — unless `screenshotDotAccessibilityHidden` (MSGR-11.277-IOS), for a caller
+    /// whose own one label names the flag: the dot is then drawn but is no accessibility element.
     public init(
         picture: Data?,
         size: CGFloat,
@@ -164,9 +166,11 @@ public struct MsgrAvatarView<Placeholder: View>: View {
         placeholderLabel: String,
         accessibilityHidden: Bool = false,
         screenshotsAllowed: Bool,
+        screenshotDotAccessibilityHidden: Bool = false,
         @ViewBuilder placeholder: () -> Placeholder
     ) {
         self.screenshotsAllowed = screenshotsAllowed
+        hidesScreenshotDot = screenshotDotAccessibilityHidden
         image = picture.flatMap { MsgrAvatarDecoder.image(from: $0, maxPixelSize: Int(size * Self.decodeScale)) }
         self.size = size
         self.cornerRadius = cornerRadius
@@ -206,7 +210,8 @@ public struct MsgrAvatarView<Placeholder: View>: View {
         .msgrScreenshotWarningDot(
             screenshotsAllowed,
             avatarSize: size,
-            identifier: "\(identifierPrefix)-screenshot-dot"
+            identifier: "\(identifierPrefix)-screenshot-dot",
+            accessibilityHidden: hidesScreenshotDot
         )
     }
 }

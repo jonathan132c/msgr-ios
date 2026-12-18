@@ -92,7 +92,8 @@ public final class StoriesModel {
     }
 
     /// Opens the viewer at `rowID`'s first unviewed story, over the tab's current order (New, then Viewed) snapshotted
-    /// now, so a story marked viewed while watching never reorders the rows still to come.
+    /// now, so a story marked viewed while watching never reorders the rows still to come. Only the header's
+    /// screenshot-warning flag follows the store while the viewer is open (MSGR-11.277-IOS, the observation below).
     public func openViewer(rowID: String) {
         let sections = sections
         let rows = (sections.new + sections.viewed).map {
@@ -183,6 +184,7 @@ public final class StoriesModel {
                 for try await rows in stream {
                     guard !Task.isCancelled, let self, generation == token else { return }
                     self.rows = rows
+                    viewer?.applyScreenshotFlags(StoriesPresenter.screenshotFlags(rows))
                     phase = .ready
                 }
             } catch {

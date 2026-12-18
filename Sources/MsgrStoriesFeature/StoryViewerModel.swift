@@ -10,12 +10,15 @@ import Observation
 ///
 /// The rows are the Stories tab's order snapshotted when the viewer opened (New, then Viewed): a row's stories play
 /// oldest first from its first unviewed one (its first when all are viewed); after a row's last story the next row
-/// opens, and after the last row the viewer dismisses.
+/// opens, and after the last row the viewer dismisses. Only the header's screenshot-warning flag follows the store
+/// while the viewer is open (MSGR-11.277-IOS, `applyScreenshotFlags`); the order never changes.
 @MainActor
 @Observable
 public final class StoryViewerModel: Identifiable {
     public nonisolated let id = UUID()
     public let rows: [Row]
+    /// MSGR-11.277-IOS: the stored screenshot flag per row id as last observed (see `row`, `applyScreenshotFlags`).
+    public internal(set) var liveScreenshotsAllowed: [String: Bool] = [:]
     public private(set) var rowIndex: Int
     public private(set) var items: [StoryViewerItem] = []
     public private(set) var index = 0
@@ -70,10 +73,6 @@ public final class StoryViewerModel: Identifiable {
 
     public var current: StoryViewerItem? {
         items.indices.contains(index) ? items[index] : nil
-    }
-
-    public var row: Row? {
-        rows.indices.contains(rowIndex) ? rows[rowIndex] : nil
     }
 
     public var subtitle: String {

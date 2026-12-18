@@ -11,13 +11,18 @@ public struct MsgrScreenshotWarningDot: View {
 
     private let diameter: CGFloat
     private let identifier: String
+    private let isAccessibilityHidden: Bool
 
     /// - Parameters:
     ///   - diameter: the warn circle's diameter (`MsgrMetric.screenshotDotDiameter(avatar:)`).
     ///   - identifier: the accessibility identifier of the warn circle's element.
-    public init(diameter: CGFloat, identifier: String) {
+    ///   - accessibilityHidden: MSGR-11.277-IOS: draw the dot but make it NO accessibility element (no label, no
+    ///     identifier), for a caller whose own one label names the flag. An ancestor's `.accessibilityHidden` does
+    ///     not remove the dot's explicit element from the iOS accessibility tree, so the choice is made here.
+    public init(diameter: CGFloat, identifier: String, accessibilityHidden: Bool = false) {
         self.diameter = diameter
         self.identifier = identifier
+        isAccessibilityHidden = accessibilityHidden
     }
 
     public var body: some View {
@@ -27,10 +32,7 @@ public struct MsgrScreenshotWarningDot: View {
         Circle()
             .fill(MsgrColor.warn)
             .frame(width: diameter, height: diameter)
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isImage)
-            .accessibilityLabel(Self.label)
-            .accessibilityIdentifier(identifier)
+            .modifier(DotAccessibility(identifier: identifier, isHidden: isAccessibilityHidden))
             .background {
                 Circle()
                     .fill(MsgrColor.background)
@@ -44,17 +46,39 @@ public struct MsgrScreenshotWarningDot: View {
     }
 }
 
+/// The warn circle's accessibility: one "Allows screenshots" image element, or (hidden) none at all.
+private struct DotAccessibility: ViewModifier {
+    let identifier: String
+    let isHidden: Bool
+
+    func body(content: Content) -> some View {
+        if isHidden {
+            content.accessibilityHidden(true)
+        } else {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isImage)
+                .accessibilityLabel(MsgrScreenshotWarningDot.label)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
 public extension View {
     /// Draws the warning dot at this person avatar's top-left corner when `shows` (and nothing at all otherwise),
     /// for an avatar `avatarSize` points across. Unlike `msgrVerifiedAvatar` the dot is NOT hidden from
-    /// accessibility, so apply it OUTSIDE any `.accessibilityHidden` on the tile. `identifier` names the element for
-    /// UI tests, and its frame is recorded under the same name for hosted tests.
-    func msgrScreenshotWarningDot(_ shows: Bool, avatarSize: CGFloat, identifier: String) -> some View {
+    /// accessibility unless `accessibilityHidden` (MSGR-11.277-IOS), so apply it OUTSIDE any `.accessibilityHidden`
+    /// on the tile. `identifier` names the element for UI tests, and its frame is recorded under the same name for
+    /// hosted tests.
+    func msgrScreenshotWarningDot(
+        _ shows: Bool, avatarSize: CGFloat, identifier: String, accessibilityHidden: Bool = false
+    ) -> some View {
         overlay(alignment: .topLeading) {
             if shows {
                 MsgrScreenshotWarningDot(
                     diameter: MsgrMetric.screenshotDotDiameter(avatar: avatarSize),
-                    identifier: identifier
+                    identifier: identifier,
+                    accessibilityHidden: accessibilityHidden
                 )
                 .msgrTestFrame(identifier)
             }

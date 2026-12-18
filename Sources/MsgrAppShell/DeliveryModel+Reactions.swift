@@ -97,7 +97,8 @@ extension DeliveryModel {
             preview: NotificationPayload.reactionCopy(for: notification).body,
             isMuted: notification.isMuted,
             extensionNotified: notification.alreadyNotified,
-            isReaction: true
+            isReaction: true,
+            screenshotsAllowed: notification.peerScreenshotsAllowed
         )
     }
 }
