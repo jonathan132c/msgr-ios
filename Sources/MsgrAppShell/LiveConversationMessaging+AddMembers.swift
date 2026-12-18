@@ -86,19 +86,41 @@ extension LiveConversationMessaging {
         }
     }
 
+    /// MSGR-33.7-IOS: the candidates' stored "allows screenshots" flag, observed (`PeerProfileStore`), as handles.
+    /// Unreadable reports none: no dot, never a guess.
+    func observeScreenshotsAllowedHandles(
+        for ids: Set<String>,
+        _ update: @MainActor @Sendable (Set<String>) -> Void
+    ) async {
+        let candidates = ids.compactMap { id in memberHandles.aci(for: id).map { (id: id, aci: $0) } }
+        guard !candidates.isEmpty else { return }
+        do {
+            for try await allowed in try resolve().peers.screenshotsAllowedAcisUpdates(candidates.map(\.aci)) {
+                guard !Task.isCancelled else { return }
+                await update(Set(candidates.lazy.filter { allowed.contains($0.aci) }.map(\.id)))
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            await update([])
+        }
+    }
+
     func addMemberCandidates(conversationID: String) async throws -> AddMemberCandidates {
         let parts = try resolve()
         let context = try candidateContext(parts, conversationID: conversationID)
         let peers = try parts.conversations.recentDirectPeers(excludingAci: credential.aci)
             .filter { !context.blocked.contains($0.aci) }
         let usernames = (try? parts.peers.usernames(acis: peers.map(\.aci))) ?? [:]
+        // MSGR-33.7-IOS: unreadable = no dot, never a guess.
+        let allowed = (try? parts.peers.screenshotsAllowedAcis(peers.map(\.aci))) ?? []
         let recents = peers.map { peer in
             candidate(
                 aci: peer.aci,
                 name: peer.title ?? ConversationPresenter.unknownName,
                 username: usernames[peer.aci.lowercased()],
                 lastMessagedAt: peer.lastMessageAt,
-                members: context.members
+                members: context.members,
+                screenshotsAllowed: allowed.contains(peer.aci.lowercased())
             )
         }
         return await AddMemberCandidates(recents: recents, contacts: contactsWithoutLookup())
@@ -127,6 +149,7 @@ extension LiveConversationMessaging {
             return aci != own && !context.blocked.contains(aci) && seen.insert(aci).inserted
         }
         let usernames = (try? parts.peers.usernames(acis: eligible.map(\.aci))) ?? [:]
+        let allowed = (try? parts.peers.screenshotsAllowedAcis(eligible.map(\.aci))) ?? []
         let matched = eligible.map { contact in
             let aci = contact.aci.lowercased()
             if let name = contact.contactName {
@@ -139,7 +162,8 @@ extension LiveConversationMessaging {
                 aci: aci,
                 name: title ?? contact.displayName,
                 username: usernames[aci],
-                members: context.members
+                members: context.members,
+                screenshotsAllowed: allowed.contains(aci)
             )
         }
         return Self.contacts(for: access, matched: matched.sorted {
@@ -208,14 +232,16 @@ extension LiveConversationMessaging {
         name: String,
         username: String?,
         lastMessagedAt: Int64? = nil,
-        members: Set<String>
+        members: Set<String>,
+        screenshotsAllowed: Bool
     ) -> AddMemberCandidate {
         AddMemberCandidate(
             id: memberHandles.handle(for: aci),
             name: name,
             username: username,
             lastMessagedAt: lastMessagedAt,
-            isMember: members.contains(aci.lowercased())
+            isMember: members.contains(aci.lowercased()),
+            screenshotsAllowed: screenshotsAllowed
         )
     }
 

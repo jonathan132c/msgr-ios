@@ -8,15 +8,22 @@ import Foundation
 
 /// `PUT /profile` request: the sealed name and about text (standard base64, each 1–4096 decoded bytes on the server)
 /// and, when the profile has an avatar, the object key `POST /profile/avatar/upload-url` issued for it.
+///
+/// `flagsCiphertext` (MSGR-33.7-IOS) is the PRIMARY device's sealed flags (standard base64, `docs/profile-cipher.md`
+/// "Flags"). It is a required parameter with no default so every caller decides; `nil` is OMITTED from the encoded body
+/// (never `null`), which is how a linked device — and a primary whose flag cannot be read — leaves the relay's stored
+/// value untouched.
 public struct ProfileWriteRequest: Codable, Equatable, Sendable {
     public let nameCiphertext: String
     public let aboutCiphertext: String
     public let avatarKey: String?
+    public let flagsCiphertext: String?
 
-    public init(nameCiphertext: String, aboutCiphertext: String, avatarKey: String?) {
+    public init(nameCiphertext: String, aboutCiphertext: String, avatarKey: String?, flagsCiphertext: String?) {
         self.nameCiphertext = nameCiphertext
         self.aboutCiphertext = aboutCiphertext
         self.avatarKey = avatarKey
+        self.flagsCiphertext = flagsCiphertext
     }
 }
 
@@ -26,25 +33,30 @@ public struct ProfileWriteRequest: Codable, Equatable, Sendable {
 /// `updatedAt` (MSGR-1.13-SERVER, required, never null) is the server's OPAQUE version token of the stored profile: it
 /// changes on every `PUT /profile`. It is compared for equality only — never parsed or ordered as a time — so a client
 /// can tell "the same profile as last time" (keep the cached avatar) from "a new one" (download it again).
+///
+/// `flagsCiphertext` (MSGR-33.7-IOS, optional) is the primary device's sealed flags; absent means no dot.
 public struct ProfileResponse: Codable, Equatable, Sendable {
     public let nameCiphertext: String
     public let aboutCiphertext: String
     public let identityKey: String
     public let updatedAt: String
     public let avatarUrl: String?
+    public let flagsCiphertext: String?
 
     public init(
         nameCiphertext: String,
         aboutCiphertext: String,
         identityKey: String,
         updatedAt: String,
-        avatarUrl: String?
+        avatarUrl: String?,
+        flagsCiphertext: String? = nil
     ) {
         self.nameCiphertext = nameCiphertext
         self.aboutCiphertext = aboutCiphertext
         self.identityKey = identityKey
         self.updatedAt = updatedAt
         self.avatarUrl = avatarUrl
+        self.flagsCiphertext = flagsCiphertext
     }
 }
 

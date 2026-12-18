@@ -12,14 +12,19 @@ public struct AddMemberCandidate: Equatable, Sendable, Identifiable {
     public let lastMessagedAt: Int64?
     /// Already in the group: listed checked and disabled with "Already in this group".
     public let isMember: Bool
+    /// MSGR-33.7-IOS: the person's published "allows screenshots" flag (their stored peer profile); the row's avatar
+    /// and the selected chip draw the warning dot from it.
+    public let screenshotsAllowed: Bool
 
     public init(
         id: String,
         name: String,
         username: String? = nil,
         lastMessagedAt: Int64? = nil,
-        isMember: Bool = false
+        isMember: Bool = false,
+        screenshotsAllowed: Bool = false
     ) {
+        self.screenshotsAllowed = screenshotsAllowed
         self.id = id
         self.name = name
         self.username = username

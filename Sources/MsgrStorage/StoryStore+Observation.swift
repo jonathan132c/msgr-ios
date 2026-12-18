@@ -28,7 +28,9 @@ extension StoryStore {
         let records = try Row.fetchAll(db, sql: """
         SELECT s.timestamp, s.expiresAt, s.viewed, s.groupId,
             COALESCE(g.conversation_id, c.id) AS handle,
-            COALESCE(gc.title, c.title, 'Unknown') AS name
+            COALESCE(gc.title, c.title, 'Unknown') AS name,
+            (SELECT p.screenshots_allowed FROM peer_profiles p WHERE s.groupId IS NULL AND p.aci = s.authorAci)
+                AS peer_screenshots_allowed
         FROM stories s
         LEFT JOIN conversations c ON s.groupId IS NULL AND c.kind = 'direct' AND c.recipient_aci = s.authorAci
         LEFT JOIN groups g ON g.id = s.groupId
@@ -47,7 +49,8 @@ extension StoryStore {
             // Mutate the dictionary's stored array in place so each append is amortized constant time.
             grouped[id, default: StoryRowAccumulator(
                 name: record["name"], isGroup: group != nil,
-                tintIndex: AvatarMonogram.tintIndex(for: handle, count: 5)
+                tintIndex: AvatarMonogram.tintIndex(for: handle, count: 5),
+                screenshotsAllowed: group == nil && (record["peer_screenshots_allowed"] as Bool? ?? false)
             )].updates.append(update)
         }
         return grouped.map { id, group in
@@ -56,7 +59,8 @@ extension StoryStore {
                 name: group.name,
                 isGroup: group.isGroup,
                 tintIndex: group.tintIndex,
-                updates: group.updates
+                updates: group.updates,
+                peerScreenshotsAllowed: group.screenshotsAllowed
             )
         }.sorted {
             // The query already orders each group's updates newest first.
@@ -71,5 +75,8 @@ private struct StoryRowAccumulator {
     let name: String
     let isGroup: Bool
     let tintIndex: Int
+    /// MSGR-33.7-IOS: the author's `peer_profiles` flag (read inside the observation, so it follows live); false for
+    /// a group.
+    let screenshotsAllowed: Bool
     var updates: [StoryUpdate] = []
 }

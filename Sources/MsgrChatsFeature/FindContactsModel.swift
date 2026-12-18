@@ -1,4 +1,5 @@
 import Foundation
+import MsgrDesign
 import Observation
 
 /// Find contacts' state (MSGR-2.9-IOS), macOS-buildable so every permission path is pinned by `swift test`.
@@ -53,6 +54,38 @@ public final class FindContactsModel {
 
     func isVerified(_ contact: DiscoveredContact) -> Bool? {
         verifiedPeers?.contains(contact.aci.lowercased())
+    }
+
+    /// MSGR-33.7-IOS: the matches whose stored "allows screenshots" flag is true, as last observed.
+    private var screenshotsAllowedPeers: Set<String> = []
+
+    /// Whether `contact`'s avatar draws the screenshot warning dot.
+    func allowsScreenshots(_ contact: DiscoveredContact) -> Bool {
+        screenshotsAllowedPeers.contains(contact.aci.lowercased())
+    }
+
+    /// What VoiceOver reads for `contact`'s row: the verification mark, the name, then ". Allows screenshots" while
+    /// its dot shows — the row's Button label replaces the dot's own element.
+    func rowAccessibilityLabel(_ contact: DiscoveredContact) -> String {
+        let mark = isVerified(contact) == true ? "Safety number verified" : "No verification mark"
+        let label = "\(mark). Contact name, \(contact.displayName)"
+        return allowsScreenshots(contact) ? "\(label). \(MsgrScreenshotWarningDot.label)" : label
+    }
+
+    /// MSGR-33.7-IOS: follows the matches' stored flag while the results show (the screen's `.task(id: phase)`), so a
+    /// change redraws the dot without reopening the screen. Unreadable is no dot, never a guess.
+    func observeScreenshotFlags() async {
+        guard case let .results(matches) = phase, !matches.isEmpty else { return }
+        let candidates = Set(matches.map { $0.aci.lowercased() })
+        do {
+            for try await peers in try await discovering.screenshotsAllowedACIs(in: candidates) {
+                guard !Task.isCancelled else { return }
+                screenshotsAllowedPeers = peers
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            screenshotsAllowedPeers = []
+        }
     }
 
     func observeVerification() async {
@@ -115,6 +148,7 @@ public final class FindContactsModel {
     /// Reads the permission (the screen's `.task`) and discovers when allowed. Never prompts.
     public func start() async {
         verifiedPeers = nil
+        screenshotsAllowedPeers = []
         phase = .checking
         await proceed(with: discovering.access())
     }

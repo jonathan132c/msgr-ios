@@ -128,5 +128,10 @@ struct CallHistoryRowView: View {
         .foregroundStyle(tint.foreground)
         .frame(width: CallHistoryStyle.avatarSize, height: CallHistoryStyle.avatarSize)
         .accessibilityHidden(true)
+        .msgrScreenshotWarningDot(
+            row.peerScreenshotsAllowed,
+            avatarSize: CallHistoryStyle.avatarSize,
+            identifier: "call-row-screenshot-dot-\(row.id)"
+        )
     }
 }

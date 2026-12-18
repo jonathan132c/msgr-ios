@@ -183,7 +183,8 @@ extension LiveConversationMessaging: GroupManaging {
                 name: member.isSelf ? GroupInfoPresenter.you : (member.name ?? ConversationPresenter.unknownName),
                 label: member.label,
                 isAdmin: member.role == .admin,
-                isSelf: member.isSelf
+                isSelf: member.isSelf,
+                screenshotsAllowed: member.screenshotsAllowed
             )
         }
         let pending = Set(snapshot.members.filter { $0.role == .pending }.map(\.memberID))

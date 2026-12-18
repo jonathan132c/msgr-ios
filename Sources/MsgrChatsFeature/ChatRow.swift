@@ -52,6 +52,9 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// The row is locked — "Locked: screenshots allowed" instead of its preview — while this device's Block
     /// screenshots is off (`isLocked(blockScreenshots:)`).
     public internal(set) var screenshotRequirementApplies = false
+    /// MSGR-33.7-IOS: the peer's phone allows screenshots (their published flag opened to true): the avatar draws the
+    /// warning dot. Always false for a group and Note to Self.
+    public internal(set) var peerScreenshotsAllowed = false
 
     /// Whether the row is locked on this device: the requirement applies while screenshots are allowed.
     public func isLocked(blockScreenshots: Bool) -> Bool {
@@ -135,6 +138,7 @@ public struct ChatRowPresenter: Sendable {
         )
         row.isGroup = entry.kind == .group
         row.screenshotRequirementApplies = entry.screenshotRequirementApplies
+        row.peerScreenshotsAllowed = entry.kind == .direct && entry.peerScreenshotsAllowed
         return row
     }
 

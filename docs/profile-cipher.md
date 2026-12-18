@@ -16,7 +16,8 @@ crypto library for profiles.
 - Each field has its own AES-256 key: **HKDF-SHA256** (RFC 5869) with
   - input key material: the 32-byte profile key,
   - salt: empty (RFC 5869 then uses 32 zero bytes),
-  - info: the UTF-8 string `msgr-profile-v1/name`, `msgr-profile-v1/about` or `msgr-profile-v1/avatar`,
+  - info: the UTF-8 string `msgr-profile-v1/name`, `msgr-profile-v1/about`, `msgr-profile-v1/avatar` or
+    `msgr-profile-v1/flags`,
   - output: 32 bytes.
 
   A ciphertext of one field therefore never opens as another field.
@@ -32,6 +33,14 @@ crypto library for profiles.
 - **About**: the same with a **512**-byte bucket (`aboutCiphertext`); at most 140 characters on iOS.
 - **Avatar**: the JPEG bytes sealed once, unpadded; the raw sealed bytes (not base64) are PUT to the presigned object
   store URL. The sealed avatar is at most **1,048,576** bytes (the server's `AVATAR_MAX_BYTES`).
+- **Flags** (MSGR-33.7-IOS; identical on Android and desktop): the canonical JSON `{"screenshotsAllowed":true}` or
+  `{"screenshotsAllowed":false}` (UTF-8, no whitespace), zero-padded to exactly **32** bytes before sealing, so every
+  sealed flags string is **61** bytes, sent as standard padded base64 (`flagsCiphertext`). ONLY the primary device
+  (deviceId 1) writes it, from its own Block screenshots setting (allowed = the setting is OFF), at launch and
+  whenever the setting changes; a linked device (an iPad, always) never sends the field, and the relay keeps the
+  stored value when a `PUT /v1/profile` omits it. A reader shows the warning dot ONLY when the string opens to
+  `screenshotsAllowed: true`; absent, unreadable (not base64, wrong version, wrong length, a bad tag, another key or
+  field) or false shows none, and a value that authenticates but is not exactly the canonical document is unreadable.
 - Opening: base64-decode (name / about), check the version byte, split nonce / ciphertext / tag, authenticate and
   decrypt with the field key, then strip every trailing `0x00` (name / about). Any failure — not base64, a wrong
   version, too short, a bad tag (a wrong key or a tampered byte) — is one error; the receiver keeps whatever name it
@@ -39,13 +48,13 @@ crypto library for profiles.
 
 ## What the server sees
 
-`PUT /v1/profile` carries only `nameCiphertext`, `aboutCiphertext` and the optional `avatarKey` it issued; `GET
-/v1/profile/{aci}` returns those ciphertexts, the account's public identity key and a short-lived avatar URL. No
+`PUT /v1/profile` carries only `nameCiphertext`, `aboutCiphertext`, the optional `avatarKey` it issued and the
+optional primary-device `flagsCiphertext`; `GET /v1/profile/{aci}` returns those ciphertexts, the account's public identity key and a short-lived avatar URL. No
 profile ever carries a phone number.
 
 ## Vectors
 
-Profile key `1111…11` (32 × `0x11`), nonce `2222…22` (12 × `0x22`) for all three. Nonces are fixed here ONLY so the
+Profile key `1111…11` (32 × `0x11`), nonce `2222…22` (12 × `0x22`) for all of them. Nonces are fixed here ONLY so the
 vectors are reproducible; a real seal always uses a fresh random nonce.
 
 ### Vector: name
@@ -68,6 +77,20 @@ vectors are reproducible; a real seal always uses a fresh random nonce.
 - field key (hex): `962840da3c9fa37f3d8af51e5e652919b59d17ca7349ad14b8dd96c780b5f68e`
 - plaintext (hex): `ffd8ffe000104a464946`
 - sealed (hex): `012222222222222222222222221a052124a905849381c0370cdcbb1f168b453a93d6b0de5df9e3`
+
+### Vector: flags_true
+
+- field: `flags`
+- field key (hex): `b3e30dadc8f72c5589a137d39a1d243ad60abee4257c5179bdb19f353f787ee7`
+- plaintext (UTF-8): `{"screenshotsAllowed":true}`
+- sealed (base64): `ASIiIiIiIiIiIiIiIvq9mvSpXiHLI6Efj/Mgg0XHAxicJJqc/FlBVBTpQKZfvZWg2BTkpVjr5jqzrQWpqw==`
+
+### Vector: flags_false
+
+- field: `flags`
+- field key (hex): `b3e30dadc8f72c5589a137d39a1d243ad60abee4257c5179bdb19f353f787ee7`
+- plaintext (UTF-8): `{"screenshotsAllowed":false}`
+- sealed (base64): `ASIiIiIiIiIiIiIiIvq9mvSpXiHLI6Efj/Mgg0XHAxicJJqO70BXTGnpQKZfCnFCtSrUh5mGHTmNTkTEtA==`
 
 The field keys were cross-checked against an independent RFC 5869 implementation (Python's `hmac`), and the sealed
 bytes against an independent AES-GCM implementation (CryptoKit, in the test only).

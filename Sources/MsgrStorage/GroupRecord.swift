@@ -156,12 +156,23 @@ public struct GroupMemberSnapshot: Equatable, Sendable, Identifiable {
     public let label: String?
     public let role: GroupRole
     public let isSelf: Bool
+    /// MSGR-33.7-IOS: the member's published "allows screenshots" flag (`peer_profiles.screenshots_allowed`, joined by
+    /// aci); false for an unknown member and for this account's own row.
+    public let screenshotsAllowed: Bool
 
     public var id: String {
         memberID
     }
 
-    public init(memberID: String, name: String?, label: String?, role: GroupRole, isSelf: Bool) {
+    public init(
+        memberID: String,
+        name: String?,
+        label: String?,
+        role: GroupRole,
+        isSelf: Bool,
+        screenshotsAllowed: Bool = false
+    ) {
+        self.screenshotsAllowed = screenshotsAllowed
         self.memberID = memberID
         self.name = name
         self.label = label

@@ -305,7 +305,8 @@ public final class ConversationStore: Sendable {
                 avatar: avatars.resolve(db, row),
                 isMuted: row["muted"], isBlocked: row["blocked"],
                 outgoingTick: outgoingTick(row),
-                screenshotRequirementApplies: row["screenshot_applies"] as Bool? ?? false
+                screenshotRequirementApplies: row["screenshot_applies"] as Bool? ?? false,
+                peerScreenshotsAllowed: row["peer_screenshots_allowed"] as Bool? ?? false
             )
         }
     }

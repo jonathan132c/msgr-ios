@@ -95,6 +95,13 @@ struct GroupMemberAvatar: View {
             .frame(width: size, height: size)
             .background(tint.background, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .accessibilityHidden(true)
+            // MSGR-33.7-IOS: applied OUTSIDE the tile's own hidden modifier, so the dot stays its own element
+            // ("group-member-screenshot-dot-<id>", "Allows screenshots") in the pushed list and the inspector.
+            .msgrScreenshotWarningDot(
+                member.screenshotsAllowed,
+                avatarSize: size,
+                identifier: "group-member-screenshot-dot-\(member.id)"
+            )
     }
 }
 

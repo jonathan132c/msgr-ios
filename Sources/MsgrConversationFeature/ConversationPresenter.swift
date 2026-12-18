@@ -222,7 +222,7 @@ public struct ConversationPresenter: Sendable {
 
     public func header(for snapshot: ConversationSnapshot) -> ConversationHeaderContent {
         let name = Self.name(snapshot.title)
-        return ConversationHeaderContent(
+        var content = ConversationHeaderContent(
             name: name,
             initials: AvatarMonogram.initials(for: name),
             tintIndex: AvatarMonogram.tintIndex(for: snapshot.id, count: tintCount),
@@ -234,6 +234,8 @@ public struct ConversationPresenter: Sendable {
             screenshotRequirementApplies: snapshot.screenshotRequirementApplies,
             peerReportsScreenshotLock: snapshot.peerReportsScreenshotLock
         )
+        content.peerScreenshotsAllowed = !snapshot.isGroup && snapshot.peerScreenshotsAllowed
+        return content
     }
 
     /// `now` (ms-epoch, MSGR-23.6-IOS) decides whether a reply's story has expired; nil treats every story as up.

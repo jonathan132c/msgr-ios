@@ -77,6 +77,9 @@ public struct CallHistoryEntry: Equatable, Sendable, Identifiable {
     public let connectedAt: Int64?
     public let endedAt: Int64?
     public let outcome: CallOutcome
+    /// MSGR-33.7-IOS: the peer's published "allows screenshots" flag (`peer_profiles.screenshots_allowed`), read by the
+    /// observed query, so the row's warning dot follows it live.
+    public let peerScreenshotsAllowed: Bool
 
     public init(
         id: String,
@@ -87,8 +90,10 @@ public struct CallHistoryEntry: Equatable, Sendable, Identifiable {
         startedAt: Int64,
         connectedAt: Int64?,
         endedAt: Int64?,
-        outcome: CallOutcome
+        outcome: CallOutcome,
+        peerScreenshotsAllowed: Bool = false
     ) {
+        self.peerScreenshotsAllowed = peerScreenshotsAllowed
         self.id = id
         self.conversationID = conversationID
         self.title = title
@@ -250,7 +255,8 @@ extension MessageStore {
             db,
             sql: """
             SELECT h.call_id, h.conversation_id, c.title, h.direction, h.video, h.started_at, h.connected_at,
-                h.ended_at, h.outcome
+                h.ended_at, h.outcome,
+                (SELECT p.screenshots_allowed FROM peer_profiles p WHERE p.aci = h.peer_aci) AS peer_screenshots_allowed
             FROM call_history h JOIN conversations c ON c.id = h.conversation_id
             ORDER BY h.started_at DESC, h.rowid DESC
             LIMIT ?
@@ -269,7 +275,8 @@ extension MessageStore {
                 startedAt: row["started_at"],
                 connectedAt: row["connected_at"],
                 endedAt: row["ended_at"],
-                outcome: outcome
+                outcome: outcome,
+                peerScreenshotsAllowed: row["peer_screenshots_allowed"] as Bool? ?? false
             )
         }
     }

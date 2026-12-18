@@ -11,6 +11,11 @@ struct StoryRowView: View {
             HStack(spacing: StoriesStyle.rowGap) {
                 StoryAvatar(initials: row.initials, tintIndex: row.tintIndex, viewed: row.isViewed)
                     .accessibilityHidden(true)
+                    .msgrScreenshotWarningDot(
+                        row.screenshotsAllowed,
+                        avatarSize: StoriesStyle.avatarSize,
+                        identifier: "stories-row-screenshot-dot-\(row.id)"
+                    )
                 VStack(alignment: .leading, spacing: StoriesStyle.textGap) {
                     Text(row.name).font(StoriesStyle.nameFont).foregroundStyle(StoriesStyle.foreground)
                     Text(row.meta).font(StoriesStyle.captionFont).foregroundStyle(StoriesStyle.muted)

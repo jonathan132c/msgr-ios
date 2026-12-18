@@ -8,13 +8,17 @@ extension MessageStore {
     /// different pictures; reading `peer_profiles.avatar` (through `length`) here also makes both live observations
     /// track it, so a fetched (or changed) picture redraws both without a relaunch. MSGR-6.16-IOS: a GROUP
     /// conversation's token is its group's id, `avatar_loaded_id` and the byte length of its `group_avatars` photo
-    /// (v32), read the same way.
+    /// (v32), read the same way. MSGR-33.7-IOS: `peer_screenshots_allowed` (v38) is the peer's published "allows
+    /// screenshots" flag, NULL (read as false) for groups and Note to Self; reading it here makes both observations
+    /// track the column, so the dot appears and clears without a reopen.
     static let peerAvatarTokenSQL = """
     (SELECT p.aci FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci) AS peer_aci,
         (SELECT p.profile_version FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
             AS peer_profile_version,
         (SELECT length(p.avatar) FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
             AS peer_avatar_length,
+        (SELECT p.screenshots_allowed FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
+            AS peer_screenshots_allowed,
         (SELECT g.id FROM groups g WHERE c.kind = 'group' AND g.conversation_id = c.id) AS group_avatar_group,
         (SELECT g.avatar_loaded_id FROM groups g WHERE c.kind = 'group' AND g.conversation_id = c.id)
             AS group_avatar_version,

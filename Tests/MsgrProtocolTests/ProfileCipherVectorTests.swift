@@ -55,7 +55,11 @@ final class ProfileCipherVectorTests: XCTestCase {
 
     func testEveryDocumentedVectorSealsOpensAndMatchesAnIndependentAESGCM() throws {
         let vectors = try Self.vectors()
-        XCTAssertEqual(vectors.map(\.name), ["name", "about", "avatar"], "docs/profile-cipher.md lost a vector")
+        XCTAssertEqual(
+            vectors.map(\.name),
+            ["name", "about", "avatar", "flags_true", "flags_false"],
+            "docs/profile-cipher.md lost a vector"
+        )
         for vector in vectors {
             let field = try XCTUnwrap(ProfileCipher.Field(rawValue: XCTUnwrap(vector.fields["field"])))
             let fieldKey = try ProfileCipher.fieldKey(field, profileKey: Self.key)
@@ -68,6 +72,20 @@ final class ProfileCipherVectorTests: XCTestCase {
                 sealed = try ProfileCipher.sealAvatar(plaintext, profileKey: Self.key, nonce: Self.fixedNonce)
                 XCTAssertEqual(Self.hex(sealed), vector.fields["sealed (hex)"], vector.name)
                 XCTAssertEqual(try ProfileCipher.openAvatar(sealed, profileKey: Self.key), plaintext)
+            } else if field == .flags {
+                let allowed = vector.name == "flags_true"
+                let base64 = try ProfileCipher.sealFlags(
+                    screenshotsAllowed: allowed,
+                    profileKey: Self.key,
+                    nonce: Self.fixedNonce
+                )
+                XCTAssertEqual(base64, vector.fields["sealed (base64)"], vector.name)
+                sealed = try XCTUnwrap(Data(base64Encoded: base64))
+                XCTAssertEqual(sealed.count, 61, "MSGR-33.7-IOS: a sealed flags string is 61 bytes")
+                XCTAssertEqual(ProfileCipher.openFlags(base64, profileKey: Self.key)?.screenshotsAllowed, allowed)
+                var padded = try Data(XCTUnwrap(vector.fields["plaintext (UTF-8)"]).utf8)
+                padded.append(Data(count: ProfileCipher.flagsBucket - padded.count))
+                plaintext = padded
             } else {
                 let text = try XCTUnwrap(vector.fields["plaintext (UTF-8)"])
                 let base64 = try ProfileCipher.sealText(
@@ -109,6 +127,14 @@ final class ProfileCipherVectorTests: XCTestCase {
             if vector.name == "avatar" {
                 XCTAssertEqual(entry["plaintextHex"], vector.fields["plaintext (hex)"])
                 XCTAssertEqual(entry["sealedHex"], vector.fields["sealed (hex)"])
+            } else if vector.fields["field"] == "flags" {
+                XCTAssertEqual(entry["plaintext"], vector.fields["plaintext (UTF-8)"], vector.name)
+                let sealed = try ProfileCipher.sealFlags(
+                    screenshotsAllowed: vector.name == "flags_true",
+                    profileKey: Self.key,
+                    nonce: Self.fixedNonce
+                )
+                XCTAssertEqual(entry["sealedBase64"], sealed, vector.name)
             } else {
                 let text = try XCTUnwrap(entry["plaintext"], vector.name)
                 XCTAssertEqual(text, vector.fields["plaintext (UTF-8)"], vector.name)
@@ -165,6 +191,51 @@ final class ProfileCipherVectorTests: XCTestCase {
         ))
         XCTAssertThrowsError(try ProfileCipher.openText("not base64!", field: .name, profileKey: Self.key))
         XCTAssertThrowsError(try ProfileCipher.openText("AQ==", field: .name, profileKey: Self.key), "too short")
+    }
+
+    /// MSGR-33.7-IOS AC1: a flags string that is tampered, foreign or not the canonical document opens to NO flag
+    /// (never an error, never "allowed"), so a reader shows no dot for it.
+    func testATamperedOrForeignFlagsStringOpensToNoFlag() throws {
+        let sealed = try ProfileCipher.sealFlags(screenshotsAllowed: true, profileKey: Self.key)
+        XCTAssertEqual(ProfileCipher.openFlags(sealed, profileKey: Self.key), ProfileFlags(screenshotsAllowed: true))
+        let bytes = try XCTUnwrap(Data(base64Encoded: sealed))
+
+        var tag = bytes
+        tag[tag.count - 1] ^= 0x01
+        XCTAssertNil(ProfileCipher.openFlags(tag.base64EncodedString(), profileKey: Self.key), "flipped tag byte")
+        var body = bytes
+        body[20] ^= 0x01
+        XCTAssertNil(ProfileCipher.openFlags(body.base64EncodedString(), profileKey: Self.key), "flipped ciphertext")
+        var version = bytes
+        version[0] = 0x02
+        XCTAssertNil(ProfileCipher.openFlags(version.base64EncodedString(), profileKey: Self.key), "version 0x02")
+        XCTAssertNil(ProfileCipher.openFlags(sealed, profileKey: Data(repeating: 0x33, count: 32)), "wrong key")
+        XCTAssertNil(ProfileCipher.openFlags(sealed, profileKey: Data(count: 31)), "short key")
+        XCTAssertNil(ProfileCipher.openFlags("not base64!", profileKey: Self.key), "not base64")
+        XCTAssertNil(ProfileCipher.openFlags("AQ==", profileKey: Self.key), "too short")
+        XCTAssertNil(ProfileCipher.openFlags(bytes.dropLast().base64EncodedString(), profileKey: Self.key), "short")
+        XCTAssertNil(ProfileCipher.openFlags((bytes + Data([0])).base64EncodedString(), profileKey: Self.key), "long")
+
+        let name = try ProfileCipher.sealText("Mara", field: .name, profileKey: Self.key)
+        XCTAssertNil(ProfileCipher.openFlags(name, profileKey: Self.key), "a name ciphertext is not flags")
+
+        // An authentic seal of a document that is not exactly the one boolean key reads as no flag.
+        for text in ["{\"screenshotsAllowed\":\"true\"}", "{\"screenshotsAllowed\":1}", "{}", "true", "not json"] {
+            var padded = Data(text.utf8)
+            padded.append(Data(count: ProfileCipher.flagsBucket - padded.count))
+            let foreign = try ProfileCipher.seal(padded, field: .flags, profileKey: Self.key, nonce: Self.fixedNonce)
+            XCTAssertNil(ProfileCipher.openFlags(foreign.base64EncodedString(), profileKey: Self.key), text)
+        }
+    }
+
+    func testFlagsOfEitherValueSealToTheSameLengthAndEachSealIsFresh() throws {
+        let yes = try ProfileCipher.sealFlags(screenshotsAllowed: true, profileKey: Self.key)
+        let no = try ProfileCipher.sealFlags(screenshotsAllowed: false, profileKey: Self.key)
+        XCTAssertEqual(Data(base64Encoded: yes)?.count, 61)
+        XCTAssertEqual(Data(base64Encoded: no)?.count, 61)
+        let again = try ProfileCipher.sealFlags(screenshotsAllowed: true, profileKey: Self.key)
+        XCTAssertNotEqual(again, yes)
+        XCTAssertEqual(ProfileCipher.openFlags(again, profileKey: Self.key)?.screenshotsAllowed, true)
     }
 
     func testOversizeOrNULTextAndAnOversizeAvatarAreRefusedNeverCut() {

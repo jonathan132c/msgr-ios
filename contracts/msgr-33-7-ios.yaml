@@ -1,0 +1,46 @@
+key: MSGR-33.7-IOS
+exposes:
+- name: profile-put-request-flags
+  type: mock
+  spec:
+    fields:
+    - nameCiphertext
+    - aboutCiphertext
+    - avatarKey
+    - flagsCiphertext
+    wire:
+      nameCiphertext:
+        name: nameCiphertext
+        nullable: false
+        optional: false
+      aboutCiphertext:
+        name: aboutCiphertext
+        nullable: false
+        optional: false
+      avatarKey:
+        name: avatarKey
+        nullable: false
+        optional: true
+      flagsCiphertext:
+        name: flagsCiphertext
+        nullable: false
+        optional: true
+- name: profile-flags-cipher-v1
+  type: mock
+  spec:
+    path: schemas/profile-cipher-v1.json
+    fields:
+    - fieldInfo
+    - paddingBuckets
+    - wireEncoding
+    - vectors
+dependsOn:
+- name: msgr-server-profile-get-response-v1
+  requires:
+    fields:
+    - flagsCiphertext
+    wire:
+      flagsCiphertext:
+        name: flagsCiphertext
+        nullable: false
+        optional: true

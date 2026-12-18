@@ -18,8 +18,19 @@ public struct GroupInfoMember: Equatable, Sendable, Identifiable {
     public let label: String?
     public let isAdmin: Bool
     public let isSelf: Bool
+    /// MSGR-33.7-IOS: the member's phone allows screenshots (their published flag opened to true): the avatar tile
+    /// draws the warning dot. False for this account's own row.
+    public let screenshotsAllowed: Bool
 
-    public init(id: String, name: String, label: String?, isAdmin: Bool, isSelf: Bool) {
+    public init(
+        id: String,
+        name: String,
+        label: String?,
+        isAdmin: Bool,
+        isSelf: Bool,
+        screenshotsAllowed: Bool = false
+    ) {
+        self.screenshotsAllowed = screenshotsAllowed
         self.id = id
         self.name = name
         self.label = label
@@ -168,6 +179,12 @@ public protocol GroupManaging: Sendable {
     func mentions(conversationID: String) async throws -> [GroupMessageMatch]
     /// Reports local safety-number verification for the supplied opaque candidate handles.
     func observeVerifiedMemberHandles(for ids: Set<String>, _ update: @MainActor @Sendable (Set<String>) -> Void) async
+    /// MSGR-33.7-IOS: reports which of the supplied opaque candidate handles' stored "allows screenshots" flag is true,
+    /// now and after every change, until cancelled. Unreadable reports none.
+    func observeScreenshotsAllowedHandles(
+        for ids: Set<String>,
+        _ update: @MainActor @Sendable (Set<String>) -> Void
+    ) async
     /// Add members (MSGR-6.5-IOS): the people of this account's 1:1 chats, newest first, and its matched contacts (or
     /// why there are none), each person under ONE opaque handle in both lists. Read locally; never asks for Contacts.
     func addMemberCandidates(conversationID: String) async throws -> AddMemberCandidates
@@ -186,6 +203,12 @@ public extension GroupManaging {
     func observeVerifiedMemberHandles(for _: Set<String>, _ update: @MainActor @Sendable (Set<String>) -> Void) async {
         await update([])
     }
+
+    /// Reports nothing: each candidate keeps the flag it was read with.
+    func observeScreenshotsAllowedHandles(
+        for _: Set<String>,
+        _: @MainActor @Sendable (Set<String>) -> Void
+    ) async {}
 }
 
 /// Group management that does nothing: previews, direct conversations and a shell without a registered device.

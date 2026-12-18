@@ -40,6 +40,9 @@ extension DeliveryModel {
         await profiles.refresher.refreshPending()
         await profiles.refresher.refreshStale(olderThan: ProfileHub.staleAfter)
         _ = try? await profiles.manager.uploadIfNeeded()
+        // MSGR-33.7-IOS: the primary's screenshot flag (a linked device sends nothing). The manager's in-memory memo
+        // sends it once per launch and again only when the Block screenshots setting changed.
+        _ = try? await profiles.manager.publishFlagsIfNeeded()
         await profiles.discoverability.syncIfNeeded()
     }
 

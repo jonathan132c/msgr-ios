@@ -52,6 +52,12 @@ struct NewMessageContactRow: View {
                     .frame(width: NewMessageSheetStyle.tileSize, height: NewMessageSheetStyle.tileSize)
                     .background(tint.background, in: NewMessageSheetStyle.tileShape)
                     .accessibilityHidden(true)
+                    // MSGR-33.7-IOS: outside the tile's hidden modifier, so the dot stays its own element.
+                    .msgrScreenshotWarningDot(
+                        contact.screenshotsAllowed,
+                        avatarSize: NewMessageSheetStyle.tileSize,
+                        identifier: "new-message-screenshot-dot-\(contact.id)"
+                    )
                 VStack(alignment: .leading, spacing: 1) {
                     Text(contact.name)
                         .font(NewMessageSheetStyle.rowFont)

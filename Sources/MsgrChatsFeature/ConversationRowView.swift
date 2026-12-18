@@ -189,7 +189,8 @@ struct ConversationRowView: View {
             identifierPrefix: "chat-row-\(row.id)",
             pictureLabel: ChatRowPresenter.avatarLabel(for: row),
             placeholderLabel: ChatRowPresenter.placeholderLabel(for: row),
-            accessibilityHidden: true
+            accessibilityHidden: true,
+            screenshotsAllowed: row.peerScreenshotsAllowed
         ) {
             placeholder
         }

@@ -27,6 +27,9 @@ public final class ProfileModel {
     public private(set) var message: String?
     public private(set) var messageIsFailure = false
     public private(set) var avatar: Data?
+    /// MSGR-33.7-IOS: the account's phone allows screenshots, so the own avatar draws the warning dot. Followed while
+    /// the screen shows (`observeScreenshotsAllowed()`), so a Block screenshots change redraws it without reopening.
+    public private(set) var screenshotsAllowed = false
 
     public var name = "" {
         didSet {
@@ -85,6 +88,20 @@ public final class ProfileModel {
             show("Could not read your profile.", failure: true)
         }
         phase = .ready
+    }
+
+    /// MSGR-33.7-IOS: follows the stored flag behind the own avatar's warning dot until the caller's task (the
+    /// screen's `.task`) is cancelled. Unreadable is no dot, never a guess.
+    public func observeScreenshotsAllowed() async {
+        do {
+            for try await allowed in try await editor.screenshotsAllowedUpdates() {
+                guard !Task.isCancelled else { return }
+                screenshotsAllowed = allowed
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            screenshotsAllowed = false
+        }
     }
 
     /// A photo was picked: stored as a resized, metadata-free JPEG, or refused.

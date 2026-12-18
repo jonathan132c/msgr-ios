@@ -66,13 +66,15 @@ public final class PrivacySettingsModel {
     @ObservationIgnored var loadFailed = false
     @ObservationIgnored private let inAppSounds: (any InAppSoundsStoring)?
     @ObservationIgnored let backupInfo: (any BackupInfoReading)?
+    @ObservationIgnored private let screenshotFlag: (any ScreenshotFlagPublishing)?
     @ObservationIgnored private let now: @Sendable () -> Date
 
     /// `appLock` is the shell's one controller (nil: the switch just stores the preference, as in previews);
     /// `discoverability` sends Who can find me by number (nil: stored only, as in previews and UI tests);
     /// `deviceListing` (MSGR-7.3-IOS) is where the Linked devices row reads its count (nil: the row keeps `account`'s);
     /// `inAppSounds` (MSGR-20.5-IOS) stores In-app sounds (nil: the row is not shown); `backupInfo` (MSGR-9.7-IOS)
-    /// reads the last verified backup for the Secure backups row, its relative time measured from `now`.
+    /// reads the last verified backup for the Secure backups row, its relative time measured from `now`;
+    /// `screenshotFlag` (MSGR-33.7-IOS) is told after Block screenshots was stored (nil: previews and UI tests).
     /// `accountMode` (MSGR-32.15-IOS) decides which account-level rows exist; it has no default.
     public init(
         accountMode: SettingsAccountMode,
@@ -84,10 +86,12 @@ public final class PrivacySettingsModel {
         deviceListing: (any DeviceListing)? = nil,
         inAppSounds: (any InAppSoundsStoring)? = nil,
         backupInfo: (any BackupInfoReading)? = nil,
+        screenshotFlag: (any ScreenshotFlagPublishing)? = nil,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.accountMode = accountMode
         self.backupInfo = backupInfo
+        self.screenshotFlag = screenshotFlag
         self.now = now
         self.store = store
         self.registrationLock = registrationLock
@@ -147,8 +151,13 @@ public final class PrivacySettingsModel {
         update { $0.stories = isOn }
     }
 
+    /// Stores Block screenshots, then (MSGR-33.7-IOS) tells the `ScreenshotFlagPublishing` seam, but only after the
+    /// store accepted the change: a reverted save publishes nothing, so the relay never learns a value the setting does
+    /// not hold.
     public func setBlockScreenshots(_ isOn: Bool) {
-        update { $0.blockScreenshots = isOn }
+        if update({ $0.blockScreenshots = isOn }) {
+            screenshotFlag?.publish()
+        }
     }
 
     public func setAlwaysRelayCalls(_ isOn: Bool) {
@@ -325,14 +334,16 @@ public final class PrivacySettingsModel {
 
     /// Applies `change`, saves, and reverts on a failed save. After a failed load nothing is saved: the fallback is not
     /// what is stored, so the change is refused and the screen keeps saying it could not read the settings.
-    private func update(_ change: (inout PrivacyPreferences) -> Void) {
+    /// True only when the change was actually stored.
+    @discardableResult
+    private func update(_ change: (inout PrivacyPreferences) -> Void) -> Bool {
         let previous = preferences
         var next = preferences
         change(&next)
-        guard next != previous else { return }
+        guard next != previous else { return false }
         guard !loadFailed else {
             failure = .couldNotLoad
-            return
+            return false
         }
         preferences = next
         do {
@@ -340,9 +351,11 @@ public final class PrivacySettingsModel {
             if failure == .couldNotSave || failure == .couldNotLoad {
                 failure = nil
             }
+            return true
         } catch {
             preferences = previous
             failure = .couldNotSave
+            return false
         }
     }
 }

@@ -25,7 +25,8 @@ struct GroupInfoHeroAvatar: View {
             identifierPrefix: "group-hero",
             pictureLabel: GroupInfoPresenter.photoLabel(for: name),
             placeholderLabel: name,
-            accessibilityHidden: true
+            accessibilityHidden: true,
+            screenshotsAllowed: false // a group avatar never draws the dot (MSGR-33.7-IOS)
         ) {
             Text(initials)
                 .font(initialsFont)

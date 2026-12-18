@@ -21,4 +21,27 @@ public extension ChatListModel {
         newMessageContactsFailed = records == nil
         return (records ?? []).map { NewMessageContact(record: $0) }
     }
+
+    /// MSGR-33.7-IOS: the same contacts, handed to `update` now and after every committed change to them (a peer's
+    /// "allows screenshots" flag included) until the caller's task is cancelled — the open sheet redraws without
+    /// reopening. A store that cannot be opened or read answers none and sets `newMessageContactsFailed`.
+    func observeNewMessageContacts(_ update: @MainActor ([NewMessageContact]) -> Void) async {
+        let makeStore = makeStore
+        var opened = store
+        if opened == nil {
+            opened = await Task.detached(priority: .userInitiated) { try? makeStore() }.value
+        }
+        do {
+            guard let opened else { throw MsgrStorageError.couldNotOpenDatabase }
+            for try await records in opened.newMessageContactUpdates() {
+                guard !Task.isCancelled else { return }
+                newMessageContactsFailed = false
+                update(records.map { NewMessageContact(record: $0) })
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            newMessageContactsFailed = true
+            update([])
+        }
+    }
 }

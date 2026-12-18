@@ -179,7 +179,8 @@
                 name: candidate.name,
                 username: candidate.username,
                 lastMessagedAt: candidate.lastMessagedAt,
-                isMember: addFixture.memberIDs.contains(candidate.id) || addedIDs.contains(candidate.id)
+                isMember: addFixture.memberIDs.contains(candidate.id) || addedIDs.contains(candidate.id),
+                screenshotsAllowed: candidate.screenshotsAllowed
             )
         }
 

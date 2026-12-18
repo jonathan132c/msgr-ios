@@ -19,12 +19,14 @@ final class ProfileRoutesTests: XCTestCase {
         try await server.client.putProfile(ProfileWriteRequest(
             nameCiphertext: "bmFtZQ==",
             aboutCiphertext: "YQ==",
-            avatarKey: nil
+            avatarKey: nil,
+            flagsCiphertext: nil
         ))
         try await server.client.putProfile(ProfileWriteRequest(
             nameCiphertext: "bg==",
             aboutCiphertext: "YQ==",
-            avatarKey: "avatars/a/k"
+            avatarKey: "avatars/a/k",
+            flagsCiphertext: nil
         ))
 
         let requests = server.requests("PUT /v1/profile")

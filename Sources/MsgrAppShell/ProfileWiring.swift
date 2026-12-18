@@ -67,12 +67,39 @@ final class ProfileHub: @unchecked Sendable {
         let parts = Parts(
             profiles: profiles,
             peers: peers,
-            manager: ProfileManager(profiles: profiles, client: client),
+            manager: ProfileManager(
+                profiles: profiles,
+                client: client,
+                flags: Self.flagRole(for: credential, preferences: PreferencesStore(database: opened))
+            ),
             refresher: ProfileRefresher(peers: peers, client: client),
             discoverability: DiscoverabilitySync(preferences: PreferencesStore(database: opened), client: client)
         )
         built = (credential.aci, parts)
         return parts
+    }
+
+    /// MSGR-33.7-IOS: whether this device publishes the account's screenshot flag. Re-derived from the stored
+    /// credential's device id — device 1 is the primary; every linked device (an iPad's id is always >= 2,
+    /// MSGR-32.2-IOS) never writes it — never from the idiom or a layout. A primary reads its flag from its own Block
+    /// screenshots setting (allowed = the setting is OFF) on every publish.
+    static func flagRole(for credential: DeviceCredential, preferences: PreferencesStore) -> ProfileFlagRole {
+        guard credential.deviceId == 1 else { return .linked }
+        return .primary { try !(preferences.read().blockScreenshots) }
+    }
+
+    /// MSGR-33.7-IOS: whether the user's OWN avatar (Settings > Profile) draws the warning dot. On the primary it is
+    /// the flag that device publishes — its stored Block screenshots is off; on a linked device, the account's flag as
+    /// a fetch stored it for this aci, if ever — observed, so the open Profile screen follows a change. Unreadable is
+    /// false: never a guess.
+    func ownScreenshotsAllowedUpdates(
+        for credential: DeviceCredential
+    ) throws -> AsyncThrowingStream<Bool, any Error> {
+        let opened = try database.database()
+        guard credential.deviceId == 1 else {
+            return try PeerProfileStore(database: opened).screenshotsAllowedUpdates(aci: credential.aci)
+        }
+        return PreferencesStore(database: opened).screenshotsAllowedUpdates()
     }
 
     /// The account's profile key for `MessageSender` to attach to every outgoing text; nil while it cannot be read.
@@ -91,6 +118,10 @@ struct LiveProfileEditor: ProfileEditing {
     func load() async throws -> EditableProfile {
         let stored = try await hub.parts(for: credential).manager.current()
         return EditableProfile(name: stored?.name ?? "", about: stored?.about ?? "", avatar: stored?.avatar)
+    }
+
+    func screenshotsAllowedUpdates() async throws -> AsyncThrowingStream<Bool, any Error> {
+        try hub.ownScreenshotsAllowedUpdates(for: credential)
     }
 
     func save(_ profile: EditableProfile) async throws(ProfileEditFailure) -> ProfileSaveResult {

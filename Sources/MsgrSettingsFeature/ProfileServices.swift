@@ -42,4 +42,14 @@ public enum ProfileEditFailure: Error, Equatable, Sendable {
 public protocol ProfileEditing: Sendable {
     func load() async throws -> EditableProfile
     func save(_ profile: EditableProfile) async throws(ProfileEditFailure) -> ProfileSaveResult
+    /// MSGR-33.7-IOS: whether the account's own avatar draws the screenshot warning dot (its phone allows
+    /// screenshots), now and after every committed change to the stored flag. A thrown or failed stream is unknown:
+    /// no dot.
+    func screenshotsAllowedUpdates() async throws -> AsyncThrowingStream<Bool, any Error>
+}
+
+public extension ProfileEditing {
+    func screenshotsAllowedUpdates() async throws -> AsyncThrowingStream<Bool, any Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
 }

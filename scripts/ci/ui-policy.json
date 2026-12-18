@@ -24,6 +24,45 @@
   "features": [
     {
       "paths": [
+        "Sources/MsgrDesign/MsgrScreenshotWarningDot.swift",
+        "Sources/MsgrDesign/Tokens+ScreenshotDot.swift",
+        "Sources/MsgrDesign/MsgrAvatarView.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+ScreenshotDot.swift",
+        "Sources/MsgrConversationFeature/ConversationFixture+ScreenshotDot.swift",
+        "Sources/MsgrConversationFeature/GroupInfoRows.swift",
+        "Sources/MsgrConversationFeature/GroupInfoHeroAvatar.swift",
+        "Sources/MsgrConversationFeature/GroupManaging.swift",
+        "Sources/MsgrConversationFeature/ConversationHeaderContent.swift",
+        "Sources/MsgrConversationFeature/ConversationHeader+Column.swift",
+        "Sources/MsgrConversationFeature/ContactProfileView.swift",
+        "Sources/MsgrChatsFeature/ChatRow.swift",
+        "Sources/MsgrChatsFeature/ConversationRowView.swift",
+        "Sources/MsgrStorage/MessageStore+AvatarSQL.swift",
+        "Sources/MsgrStorage/PeerProfileStore*.swift",
+        "Sources/MsgrStorage/GroupStore+Info.swift",
+        "Sources/MsgrStorage/MsgrMigrations+PeerScreenshotFlag.swift",
+        "Sources/MsgrAppShell/ProfileWiring*.swift",
+        "Sources/MsgrAppShell/InAppBannerView.swift",
+        "Sources/MsgrAppShell/DeliveryModel+Lifecycle.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+AddMembers.swift",
+        "Sources/MsgrAPI/WireTypes+Profile.swift",
+        "Sources/MsgrProtocol/ProfileCipher*.swift",
+        "Sources/MsgrProtocol/ProfileManager*.swift",
+        "Sources/MsgrProtocol/ProfileRefresher.swift",
+        "Sources/MsgrStoriesFeature/StoryViewerView.swift",
+        "scripts/screenshot-dot-red-proof.sh",
+        "UITests/MsgrUITests/ScreenshotWarningDotUITests.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ScreenshotWarningDotUITests",
+        "MsgrUITests/ChatListUITests",
+        "MsgrUITests/ConversationUITests",
+        "MsgrUITests/ContactProfileUITests",
+        "MsgrUITests/GroupInfoUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrAPI/WireTypes+Groups.swift",
         "Sources/MsgrAppShell/DeliveryModel+Banner.swift",
         "Sources/MsgrAppShell/LiveConversationMessaging.swift",

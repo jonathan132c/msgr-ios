@@ -42,6 +42,7 @@ extension GroupStore {
             sql: """
             SELECT m.member_id, m.aci, m.role, m.label,
                    p.nickname, p.name AS profile_name, p.username, p.contact_name,
+                   COALESCE(p.screenshots_allowed, 0) AS screenshots_allowed,
                    COALESCE(NULLIF(TRIM(d.title), ''), NULLIF(TRIM(m.display_name), '')) AS fallback_name
             FROM group_members m
             LEFT JOIN peer_profiles p ON p.aci = m.aci
@@ -66,7 +67,8 @@ extension GroupStore {
                 name: name,
                 label: row["label"],
                 role: role,
-                isSelf: aci == own
+                isSelf: aci == own,
+                screenshotsAllowed: aci != own && (row["screenshots_allowed"] as Bool? ?? false)
             )
         }
     }
