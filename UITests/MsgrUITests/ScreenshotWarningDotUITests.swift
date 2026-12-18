@@ -91,12 +91,9 @@ final class ScreenshotWarningDotUITests: XCTestCase {
             app.buttons["chat-row-tenants-union-group"].label.contains(Self.label),
             "a group row's label names the flag"
         )
-        XCTAssertFalse(
-            Self.element("chat-row-tenants-union-group-screenshot-dot", in: app).exists,
-            "a group row drew the dot"
-        )
-        // MSGR-11.277-IOS: no chat-list element is labelled exactly "Allows screenshots" any more (rows name it in
-        // their own label).
+        // MSGR-11.277-IOS: a chat row's dot is no accessibility element, so whether the group row DRAWS one cannot be
+        // observed here; the group row never carries the flag (ChatRowScreenshotDotAccessibilityTests). No chat-list
+        // element is labelled exactly "Allows screenshots" any more (rows name it in their own label).
         XCTAssertEqual(
             app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Self.label)).count,
             0,

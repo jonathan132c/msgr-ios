@@ -93,12 +93,20 @@ final class ChatRowScreenshotDotAccessibilityTests: XCTestCase {
     }
 
     func testTheDotIsStillDrawnAtTheTilesTopLeft() async throws {
-        _ = try await hostChatList(flagged: true)
+        let host = try await hostChatList(flagged: true)
         await waitUntilFrame(Self.dotID)
         let dot = try XCTUnwrap(MsgrTestProbe.frames[Self.dotID], "the dot was not drawn")
         XCTAssertEqual(dot.width, 12, accuracy: 0.5, "25 % of the 48 pt tile")
         // The tile sits `screenPadding` in from the row's (window's) leading edge; the dot is at the tile's corner.
         XCTAssertEqual(dot.minX, ChatListStyle.screenPadding, accuracy: 0.5, "not at the tile's left edge")
+        // The tile is centred vertically in the row, so its top edge is the row's midY less half the tile.
+        let rowFound = await waitForElement("chat-row-\(Self.rowID)", in: host) { _ in true }
+        XCTAssertTrue(rowFound, "the row never reached the accessibility tree")
+        let rowNode = try XCTUnwrap(element("chat-row-\(Self.rowID)", in: host))
+        let row = try hostFrame(of: rowNode, in: host)
+        XCTAssertEqual(
+            dot.minY, row.midY - ChatListStyle.avatarSize / 2, accuracy: 0.5, "not at the tile's top edge (row \(row))"
+        )
     }
 
     func testAnUnflaggedPeerHasNoPhraseAndNoDot() async throws {
@@ -177,55 +185,37 @@ final class ChatRowScreenshotDotAccessibilityTests: XCTestCase {
 
     // MARK: Accessibility tree
 
-    private static func identifier(of node: AnyObject) -> String? {
-        node.accessibilityIdentifier?()
-    }
-
+    /// The walk and the bounded poll are HostedAccessibilityTree's (shared with FolderChipActionTests).
     private static func label(of node: AnyObject) -> String {
-        node.accessibilityLabel?() ?? ""
+        HostedAccessibilityTree.label(of: node)
     }
 
-    private func children(of node: AnyObject) -> [AnyObject] {
-        (node.accessibilityChildren?() ?? []).map { $0 as AnyObject }
-    }
-
-    /// Every node under `host`, breadth first.
     private func nodes(in host: NSView) -> [AnyObject] {
-        var queue: [AnyObject] = [host]
-        var seen = Set<ObjectIdentifier>()
-        var all: [AnyObject] = []
-        while !queue.isEmpty {
-            let node = queue.removeFirst()
-            guard seen.insert(ObjectIdentifier(node)).inserted else { continue }
-            all.append(node)
-            queue += children(of: node)
-        }
-        return all
+        HostedAccessibilityTree.nodes(in: host)
     }
 
     private func element(_ identifier: String, in host: NSView) -> AnyObject? {
-        nodes(in: host).first { Self.identifier(of: $0) == identifier }
+        HostedAccessibilityTree.element(identifier, in: host)
+    }
+
+    private func waitForElement(
+        _ identifier: String, in host: NSView, where condition: (AnyObject) -> Bool
+    ) async -> Bool {
+        await HostedAccessibilityTree.waitForElement(identifier, in: host, where: condition)
     }
 
     /// The tree as `identifier: label` lines, for a failure message.
     private func dump(_ host: NSView) -> String {
-        nodes(in: host).map { "\(Self.identifier(of: $0) ?? "-"): \(Self.label(of: $0))" }.joined(separator: " | ")
+        nodes(in: host)
+            .map { "\(HostedAccessibilityTree.identifier(of: $0) ?? "-"): \(Self.label(of: $0))" }
+            .joined(separator: " | ")
     }
 
-    /// Waits (at most 3 s) for the `identifier` element to satisfy `condition`, re-laying the host out and re-reading
-    /// the tree each time the main run loop has turned. The tree publishes no change signal of its own, so the
-    /// condition itself is the signal.
-    private func waitForElement(
-        _ identifier: String, in host: NSView, where condition: (AnyObject) -> Bool
-    ) async -> Bool {
-        let deadline = ContinuousClock.now + .seconds(3)
-        while ContinuousClock.now < deadline {
-            host.layoutSubtreeIfNeeded()
-            if let node = element(identifier, in: host), condition(node) {
-                return true
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return false
+    /// The row element's frame in the host's top-left coordinates (the space `MsgrTestProbe.frames` records in): its
+    /// accessibility frame is in screen coordinates, so it is converted through the window into the host.
+    private func hostFrame(of node: AnyObject, in host: NSView) throws -> CGRect {
+        let screen = try XCTUnwrap(node.accessibilityFrame?(), "the row reports no accessibility frame")
+        let window = try XCTUnwrap(host.window, "the host is in no window")
+        return host.convert(window.convertFromScreen(screen), from: nil)
     }
 }
