@@ -37,6 +37,13 @@ public actor ProfileManager {
     let nonce: ProfileCipher.NonceSource
     /// The flag last accepted by the relay in this process (nil at start, so every launch sends once; MSGR-33.7-IOS).
     var lastPublishedFlag: Bool?
+    /// True while a `PUT /v1/profile` (an owed save or a flag publish) runs. The actor is reentrant at that await, so
+    /// a later write waits in `writeWaiters` and re-reads the setting and the memo only once the earlier one landed —
+    /// never a stale memo (MSGR-33.7-IOS review).
+    private var writing = false
+    private var writeWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Runs each time a write starts waiting for an earlier one: the signal a test waits on instead of sleeping.
+    private var writeQueuedHook: (@Sendable () -> Void)?
 
     /// `client` carries this device's credential (`/profile` is device-auth). `flags` says whether this device is the
     /// primary that publishes the screenshot flag or a linked one that never does; it has no default so every caller
@@ -91,6 +98,39 @@ public actor ProfileManager {
     /// Uploads the stored profile when a save is owed; true when this call uploaded it.
     @discardableResult
     public func uploadIfNeeded() async throws(ProfileFailure) -> Bool {
+        await beginWrite()
+        defer { endWrite() }
+        return try await uploadOwed()
+    }
+
+    /// Waits until no other profile write runs, then holds the turn until `endWrite` (FIFO hand-off).
+    func beginWrite() async {
+        guard writing else {
+            writing = true
+            return
+        }
+        await withCheckedContinuation { continuation in
+            writeWaiters.append(continuation)
+            writeQueuedHook?()
+        }
+    }
+
+    /// Installs `hook`, run whenever a write queues behind one in flight (tests only).
+    func whenWriteQueued(_ hook: @escaping @Sendable () -> Void) {
+        writeQueuedHook = hook
+    }
+
+    /// Hands the turn to the next waiting write, or frees it.
+    func endWrite() {
+        if writeWaiters.isEmpty {
+            writing = false
+        } else {
+            writeWaiters.removeFirst().resume()
+        }
+    }
+
+    /// `uploadIfNeeded`'s body; the caller holds the write turn.
+    func uploadOwed() async throws(ProfileFailure) -> Bool {
         let stored: LocalProfile?
         do {
             stored = try profiles.localProfile()

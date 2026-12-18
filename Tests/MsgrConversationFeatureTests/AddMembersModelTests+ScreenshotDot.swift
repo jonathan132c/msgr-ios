@@ -25,6 +25,28 @@ extension AddMembersModelTests {
         XCTAssertEqual(groups.calls, ["candidates"], "every change arrived without reading the lists again")
     }
 
+    /// Review round 1: each row and chip Button sets its own label, which replaces the avatar dot's element, so the
+    /// flag is read in that label — and only for a flagged person.
+    func testRowAndChipLabelsReadAllowsScreenshotsOnlyForAFlaggedPerson() {
+        XCTAssertEqual(
+            AddMembersPresenter.rowAccessibilityLabel(
+                name: "Mara Okafor", line: "Messaged today", verified: true, allowsScreenshots: true
+            ),
+            "Safety number verified. Contact name, Mara Okafor, Messaged today. Allows screenshots"
+        )
+        XCTAssertEqual(
+            AddMembersPresenter.rowAccessibilityLabel(
+                name: "Mara Okafor", line: "Messaged today", verified: false, allowsScreenshots: false
+            ),
+            "No verification mark. Contact name, Mara Okafor, Messaged today"
+        )
+        XCTAssertEqual(
+            AddMembersPresenter.removeLabel(name: "Mara Okafor", allowsScreenshots: true),
+            "Remove Mara, Allows screenshots"
+        )
+        XCTAssertEqual(AddMembersPresenter.removeLabel(name: "Mara Okafor", allowsScreenshots: false), "Remove Mara")
+    }
+
     func testACandidatesReadFlagStandsUntilTheObservationAnswers() async {
         let groups = ScriptedAddGroups(contacts: .notDetermined)
         let (model, _) = await makeModel(groups)

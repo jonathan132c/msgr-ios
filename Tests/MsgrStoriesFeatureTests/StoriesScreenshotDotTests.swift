@@ -30,4 +30,21 @@ final class StoriesScreenshotDotTests: XCTestCase {
         let flagged = sections.new.filter(\.screenshotsAllowed).map(\.id)
         XCTAssertEqual(flagged, ["direct-on"])
     }
+
+    /// Review round 1: the row's Button ignores its children for VoiceOver, so the dot is announced only through the
+    /// row's own label.
+    func testOnlyAFlaggedRowsLabelCarriesAllowsScreenshots() {
+        let sections = StoriesPresenter.sections(
+            [
+                row("direct-on", group: false, allowed: true),
+                row("direct-off", group: false, allowed: false),
+                row("group-on", group: true, allowed: true),
+            ],
+            now: Self.now
+        )
+        let labels = Dictionary(uniqueKeysWithValues: sections.new.map { ($0.id, $0.accessibilityLabel) })
+        XCTAssertEqual(labels["direct-on"], "View direct-on’s story, 1 update · 0 min ago, Allows screenshots")
+        XCTAssertEqual(labels["direct-off"], "View direct-off’s story, 1 update · 0 min ago")
+        XCTAssertEqual(labels["group-on"], "View group-on’s story, Group story · 0 min ago")
+    }
 }

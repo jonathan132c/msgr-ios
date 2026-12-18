@@ -1,5 +1,6 @@
 import Foundation
 import MsgrCore
+import MsgrDesign
 
 /// Add members' copy (design/msgr/AddMembers.dc.html, MSGR-6.5-IOS), pure: every string the artboard spells is spelled
 /// here once, and the same inputs always draw the same text.
@@ -85,6 +86,26 @@ public enum AddMembersPresenter {
     /// A chip's button: "Remove Mara".
     public static func removeLabel(name: String) -> String {
         "Remove \(firstName(name))"
+    }
+
+    /// A chip's button for a person whose phone may allow screenshots: "Remove Mara, Allows screenshots" when it does.
+    /// The Button's own label replaces the chip avatar's dot for VoiceOver, so the flag is read here (MSGR-33.7-IOS).
+    public static func removeLabel(name: String, allowsScreenshots: Bool) -> String {
+        let label = removeLabel(name: name)
+        return allowsScreenshots ? "\(label), \(MsgrScreenshotWarningDot.label)" : label
+    }
+
+    /// What VoiceOver reads for a row's Button: the verification mark, then "Contact name, <name>, <line>", then
+    /// ". Allows screenshots" for a flagged person (the Button's label replaces the avatar's dot; MSGR-33.7-IOS).
+    public static func rowAccessibilityLabel(
+        name: String,
+        line: String,
+        verified: Bool,
+        allowsScreenshots: Bool
+    ) -> String {
+        let mark = verified ? "Safety number verified" : "No verification mark"
+        let label = "\(mark). Contact name, \(rowLabel(name: name, line: line))"
+        return allowsScreenshots ? "\(label). \(MsgrScreenshotWarningDot.label)" : label
     }
 
     /// The empty search result: `No one matches "zed"`.

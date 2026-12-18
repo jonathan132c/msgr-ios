@@ -1,4 +1,5 @@
 import Foundation
+import MsgrDesign
 import Observation
 
 /// Find contacts' state (MSGR-2.9-IOS), macOS-buildable so every permission path is pinned by `swift test`.
@@ -61,6 +62,14 @@ public final class FindContactsModel {
     /// Whether `contact`'s avatar draws the screenshot warning dot.
     func allowsScreenshots(_ contact: DiscoveredContact) -> Bool {
         screenshotsAllowedPeers.contains(contact.aci.lowercased())
+    }
+
+    /// What VoiceOver reads for `contact`'s row: the verification mark, the name, then ". Allows screenshots" while
+    /// its dot shows — the row's Button label replaces the dot's own element.
+    func rowAccessibilityLabel(_ contact: DiscoveredContact) -> String {
+        let mark = isVerified(contact) == true ? "Safety number verified" : "No verification mark"
+        let label = "\(mark). Contact name, \(contact.displayName)"
+        return allowsScreenshots(contact) ? "\(label). \(MsgrScreenshotWarningDot.label)" : label
     }
 
     /// MSGR-33.7-IOS: follows the matches' stored flag while the results show (the screen's `.task(id: phase)`), so a

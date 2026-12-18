@@ -38,9 +38,19 @@ extension ProfileManager {
     /// - `PUT /v1/profile` requires the name and about, so the stored ones are re-sealed and the stored avatar key is
     ///   re-sent.
     /// - The memo is set only after a 2xx, so a failed write is retried by the next call.
+    /// - Profile writes are serialised (`beginWrite`): a call made while a PUT is in flight waits for it, then compares
+    ///   the setting it reads THEN with the memo that PUT left, so a toggle undone mid-PUT is still sent and two calls
+    ///   for one value send one PUT.
     @discardableResult
     public func publishFlagsIfNeeded() async throws(ProfileFailure) -> Bool {
         guard case .primary = flags else { return false }
+        await beginWrite()
+        defer { endWrite() }
+        return try await publishOwedFlag()
+    }
+
+    /// `publishFlagsIfNeeded`'s body; the caller holds the write turn.
+    private func publishOwedFlag() async throws(ProfileFailure) -> Bool {
         let stored: LocalProfile?
         do {
             stored = try profiles.localProfile()
@@ -49,7 +59,7 @@ extension ProfileManager {
         }
         guard let stored, stored.updatedAt != nil else { return false }
         if stored.needsUpload {
-            return try await uploadIfNeeded()
+            return try await uploadOwed()
         }
         guard let flag = sealedCurrentFlag(profileKey: stored.profileKey), flag.allowed != lastPublishedFlag else {
             return false

@@ -67,7 +67,6 @@ public struct FindContactsView: View {
     /// One match. `traceID` names the row's DEBUG press samples by its position, since every row shares one identifier.
     func resultRow(_ contact: DiscoveredContact, traceID: String) -> some View {
         let verified = model.isVerified(contact)
-        let mark = verified == true ? "Safety number verified" : "No verification mark"
         let verificationValue = switch verified {
         case true?: "Marked by you"
         case false?: "Safety number not verified"
@@ -99,7 +98,7 @@ public struct FindContactsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MsgrPressStyle(traceID: traceID))
-        .accessibilityLabel("\(mark). Contact name, \(contact.displayName)")
+        .accessibilityLabel(model.rowAccessibilityLabel(contact))
         .accessibilityValue(verificationValue)
         .accessibilityIdentifier("find-contacts-row")
     }

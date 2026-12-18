@@ -36,6 +36,25 @@ final class FindContactsScreenshotDotTests: XCTestCase {
         XCTAssertEqual(discovery.discoveries, 1, "every change arrived without looking contacts up again")
     }
 
+    /// Review round 1: the row's Button label replaces the dot's element, so the flag must be read in that label.
+    func testTheRowLabelReadsAllowsScreenshotsOnlyWhileTheDotShows() async {
+        let discovery = FakeContactDiscovery(.authorized, found: [Self.mara, Self.ada])
+        let (flags, flag) = AsyncThrowingStream<Set<String>, any Error>.makeStream()
+        discovery.screenshotFlags = flags
+        let model = makeModel(discovery)
+        await model.start()
+        let observing = Task { await model.observeScreenshotFlags() }
+        defer { observing.cancel() }
+
+        flag.yield([Self.mara.aci.lowercased()])
+        await waitUntil("Mara's dot appears") { model.allowsScreenshots(Self.mara) }
+        XCTAssertEqual(
+            model.rowAccessibilityLabel(Self.mara),
+            "No verification mark. Contact name, Mara. Allows screenshots"
+        )
+        XCTAssertEqual(model.rowAccessibilityLabel(Self.ada), "No verification mark. Contact name, ada")
+    }
+
     func testAFailedObservationShowsNoDot() async {
         let discovery = FakeContactDiscovery(.authorized, found: [Self.mara])
         let (flags, flag) = AsyncThrowingStream<Set<String>, any Error>.makeStream()

@@ -69,6 +69,31 @@ final class CallHistoryModelTests: XCTestCase {
         XCTAssertEqual(presenter.row(for: entry(.completed, startedAt: 1_799_913_600_000)).timeLabel, "Yesterday")
     }
 
+    /// MSGR-33.7-IOS review: the row is one VoiceOver element that ignores its children, so the avatar's dot is only
+    /// announced through the row's own label.
+    func testAFlaggedPeersRowLabelCarriesAllowsScreenshots() {
+        let presenter = CallHistoryPresenter(now: now, calendar: calendar, locale: Locale(identifier: "en_GB"))
+        let missed = entry(.missed)
+        let flagged = CallHistoryEntry(
+            id: missed.id,
+            conversationID: missed.conversationID,
+            title: missed.title,
+            direction: missed.direction,
+            video: missed.video,
+            startedAt: missed.startedAt,
+            connectedAt: nil,
+            endedAt: nil,
+            outcome: missed.outcome,
+            peerScreenshotsAllowed: true
+        )
+
+        XCTAssertEqual(
+            presenter.row(for: flagged).accessibilityLabel,
+            "Mara Okafor, Missed voice call, 08:00, \(MsgrScreenshotWarningDot.label)"
+        )
+        XCTAssertFalse(presenter.row(for: missed).accessibilityLabel.contains(MsgrScreenshotWarningDot.label))
+    }
+
     func testOnePresenterDatesEveryBucketWithItsOwnFormatters() {
         let presenter = CallHistoryPresenter(now: now, calendar: calendar, locale: Locale(identifier: "en_GB"))
 

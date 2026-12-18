@@ -1,5 +1,6 @@
 import Foundation
 import MsgrCore
+import MsgrDesign
 import MsgrStorage
 
 public struct PresentedStoryRow: Equatable, Sendable, Identifiable {
@@ -13,8 +14,10 @@ public struct PresentedStoryRow: Equatable, Sendable, Identifiable {
     /// MSGR-33.7-IOS: a direct row's author allows screenshots (never a group row); the avatar draws the warning dot.
     public let screenshotsAllowed: Bool
 
+    /// The row's one VoiceOver element ignores its children, so a flagged author's dot is announced only here.
     public var accessibilityLabel: String {
-        "View \(name)’s story, \(meta)"
+        let label = "View \(name)’s story, \(meta)"
+        return screenshotsAllowed ? "\(label), \(MsgrScreenshotWarningDot.label)" : label
     }
 }
 

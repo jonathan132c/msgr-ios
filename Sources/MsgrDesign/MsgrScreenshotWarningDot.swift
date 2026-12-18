@@ -5,8 +5,9 @@ import SwiftUI
 /// `MsgrMetric.screenshotDotRing` outside it, so placing the view's origin at the avatar's top-left corner puts the
 /// dot's frame there and the ring just beyond. One element read as "Allows screenshots"; it takes no touches.
 public struct MsgrScreenshotWarningDot: View {
-    /// What VoiceOver reads and UI tests find.
-    public static let label = "Allows screenshots"
+    /// What VoiceOver reads and UI tests find. `nonisolated` so the nonisolated row presenters whose one VoiceOver
+    /// element replaces the dot's can read the same constant into their own labels.
+    public nonisolated static let label = "Allows screenshots"
 
     private let diameter: CGFloat
     private let identifier: String

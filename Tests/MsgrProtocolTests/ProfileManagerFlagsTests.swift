@@ -175,6 +175,60 @@ final class ProfileManagerFlagsTests: XCTestCase {
         XCTAssertEqual(try openedFlag(body(world), key: world.key), false)
     }
 
+    /// Review round 1: the actor suspends inside the PUT, so a toggle back during it read the stale memo and sent
+    /// nothing, and the first PUT's late memo write left the relay holding the setting the user had already undone.
+    func testATogglePublishedWhileAPutIsInFlightReachesTheRelayLast() async throws {
+        let world = try makeWorld()
+        let setting = Setting(blocked: false)
+        let manager = primary(world, setting)
+        try await save(manager)
+
+        let parked = expectation(description: "the Block screenshots ON publish is in flight")
+        world.server.hold(Self.putProfile) { parked.fulfill() }
+        setting.set(blocked: true)
+        let first = Task { try await manager.publishFlagsIfNeeded() }
+        await fulfillment(of: [parked], timeout: 5)
+
+        let queued = expectation(description: "the toggle back queued behind the in-flight PUT")
+        await manager.whenWriteQueued { queued.fulfill() }
+        setting.set(blocked: false)
+        let second = Task { try await manager.publishFlagsIfNeeded() }
+        await fulfillment(of: [queued], timeout: 5)
+        world.server.release(Self.putProfile)
+        _ = try await first.value
+        _ = try await second.value
+
+        XCTAssertEqual(
+            try openedFlag(body(world), key: world.key),
+            true,
+            "the relay ends on the setting the user left, not the one undone during the PUT"
+        )
+        XCTAssertEqual(world.server.requests(Self.putProfile).count, 3)
+    }
+
+    func testTwoConcurrentPublishesOfTheSameValueSendOnePut() async throws {
+        let world = try makeWorld()
+        let setting = Setting(blocked: false)
+        let manager = primary(world, setting)
+        try await save(manager)
+
+        let parked = expectation(description: "the first publish is in flight")
+        world.server.hold(Self.putProfile) { parked.fulfill() }
+        setting.set(blocked: true)
+        let first = Task { try await manager.publishFlagsIfNeeded() }
+        await fulfillment(of: [parked], timeout: 5)
+        let queued = expectation(description: "the second call queued behind the in-flight PUT")
+        await manager.whenWriteQueued { queued.fulfill() }
+        let second = Task { try await manager.publishFlagsIfNeeded() }
+        await fulfillment(of: [queued], timeout: 5)
+        world.server.release(Self.putProfile)
+        let sent = try await [first.value, second.value]
+
+        XCTAssertEqual(sent.count(where: \.self), 1, "one call sent the flag")
+        XCTAssertEqual(world.server.requests(Self.putProfile).count, 2, "the save, then ONE flag write")
+        XCTAssertEqual(try openedFlag(body(world), key: world.key), false)
+    }
+
     func testNothingIsPublishedBeforeAProfileWasEverSaved() async throws {
         let world = try makeWorld()
         let manager = primary(world, Setting(blocked: false))

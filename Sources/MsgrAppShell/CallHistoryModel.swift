@@ -19,9 +19,11 @@ struct CallHistoryRow: Equatable, Sendable, Identifiable {
     let direction: CallDirection
     /// MSGR-33.7-IOS: the peer's published "allows screenshots" flag; the avatar draws the warning dot from it.
     let peerScreenshotsAllowed: Bool
-    /// What VoiceOver reads: "<name>, <detail>, <time>".
+    /// What VoiceOver reads: "<name>, <detail>, <time>", then "Allows screenshots" for a flagged peer — the row ignores
+    /// its children, so the avatar's dot is announced only here.
     var accessibilityLabel: String {
-        [name, detail, timeLabel].filter { !$0.isEmpty }.joined(separator: ", ")
+        let flag = peerScreenshotsAllowed ? MsgrScreenshotWarningDot.label : ""
+        return [name, detail, timeLabel, flag].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 
