@@ -221,17 +221,11 @@ extension InAppBannerUITests {
         // started near 37 ms, so the old two-frame cap left ~8 ms of headroom and flaked. Four frames still
         // catches an added start delay of roughly 45 ms or more; testRelayArrivalShowsMaraWithin500msAndTapOpens
         // bounds only gross ingress-to-frame latency (0.5 s including the relay round trip).
-        // The frames sampled before the first animated commit still sit at the start (y -66, opacity 0); the
-        // easing leaves the start so steeply that one of them, sampled a few ms after the fitted start, lands
-        // more than 6 pt off the curve purely by vsync phase. They say only "not started yet", so fit and check
-        // from the first frame that moved.
-        let moving = Array(frames.drop { $0.y <= -65.5 && $0.opacity <= 0.001 })
-        XCTAssertGreaterThan(moving.count, 8, "entry needs multiple measured moving frames")
         let delay = try XCTUnwrap((-33 ... 66).map { Double($0) / 1000 }.min { left, right in
-            entryError(moving, delay: left) < entryError(moving, delay: right)
+            entryError(frames, delay: left) < entryError(frames, delay: right)
         })
-        XCTAssertLessThanOrEqual(sqrt(entryError(moving, delay: delay) / Double(moving.count)), 3)
-        for frame in moving {
+        XCTAssertLessThanOrEqual(sqrt(entryError(frames, delay: delay) / Double(frames.count)), 3)
+        for frame in frames {
             XCTAssertEqual(frame.y, expectedEntryY(at: frame.seconds - delay), accuracy: 6)
         }
         let measuredDuration = settled.seconds - delay
