@@ -19,14 +19,16 @@ final class ScreenshotWarningDotUITests: XCTestCase {
         let app = Self.launch()
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "Mara's chat row never appeared")
-        let dot = Self.element("chat-row-mara-okafor-screenshot-dot", in: app)
-        XCTAssertTrue(dot.waitForExistence(timeout: UIWait.standard), "the flagged peer's row shows no dot")
-        XCTAssertEqual(dot.label, Self.label)
-        // The row's 48 pt tile is hidden from VoiceOver (the row reads it), so its corner is measured from the row:
-        // 20 pt in from the row's leading edge, vertically centred.
-        XCTAssertEqual(dot.frame.minX, row.frame.minX + 20, accuracy: Self.tolerance, "not at the tile's left edge")
-        XCTAssertEqual(dot.frame.minY, row.frame.midY - 24, accuracy: Self.tolerance, "not at the tile's top edge")
-        XCTAssertEqual(dot.frame.width, 12, accuracy: Self.tolerance, "25 % of the 48 pt tile")
+        // MSGR-11.277-IOS: the dot is not a VoiceOver stop of its own: the row's one label names the flag, and no
+        // element carries the dot's identifier. Where it is DRAWN (the tile's top-left, 12 pt) is measured on macOS by
+        // ChatRowScreenshotDotAccessibilityTests.
+        XCTAssertTrue(
+            row.label.contains(Self.label), "the flagged peer's row label never names the flag: \(row.label)"
+        )
+        XCTAssertFalse(
+            Self.element("chat-row-mara-okafor-screenshot-dot", in: app).exists,
+            "the dot is a separate accessibility element"
+        )
     }
 
     @MainActor
@@ -80,18 +82,22 @@ final class ScreenshotWarningDotUITests: XCTestCase {
             app.buttons["chat-row-tenants-union-group"].waitForExistence(timeout: UIWait.standard),
             "the group's chat row never appeared"
         )
+        let mara = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(
-            Self.element("chat-row-mara-okafor-screenshot-dot", in: app).waitForExistence(timeout: UIWait.standard),
-            "the flagged row's dot never appeared, so the negative check below proves nothing"
+            mara.waitForExistence(timeout: UIWait.standard) && mara.label.contains(Self.label),
+            "the flagged row's label never named the flag, so the negative check below proves nothing: \(mara.label)"
         )
         XCTAssertFalse(
-            Self.element("chat-row-tenants-union-group-screenshot-dot", in: app).exists,
-            "a group row drew the dot"
+            app.buttons["chat-row-tenants-union-group"].label.contains(Self.label),
+            "a group row's label names the flag"
         )
+        // MSGR-11.277-IOS: a chat row's dot is no accessibility element, so whether the group row DRAWS one cannot be
+        // observed here; the group row never carries the flag (ChatRowScreenshotDotAccessibilityTests). No chat-list
+        // element is labelled exactly "Allows screenshots" any more (rows name it in their own label).
         XCTAssertEqual(
             app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", Self.label)).count,
-            1,
-            "only Mara's row carries an element labelled Allows screenshots"
+            0,
+            "a separate element is labelled Allows screenshots"
         )
 
         let members = Self.openGroupInfo()

@@ -1,5 +1,6 @@
 import Foundation
 import MsgrConversationFeature
+import MsgrDesign
 import MsgrStorage
 import SwiftUI
 
@@ -11,12 +12,15 @@ struct InAppBannerPresentation: Equatable, Sendable {
     let avatar: Data?
     let body: String
     let count: Int
+    /// MSGR-11.277-IOS: the sender allows screenshots (a direct conversation's stored flag; never a group): the avatar
+    /// draws the warning dot, and `openLabel` names it because the avatar is hidden inside the one Open button.
+    let screenshotsAllowed: Bool
     /// MSGR-19.5-IOS: a reaction's banner (its body is the "<name> liked / disliked / loves / reacted to your message"
     /// copy, never a message count).
     var isReaction = false
 
     var openLabel: String {
-        "Open \(title)"
+        screenshotsAllowed ? "Open \(title), \(MsgrScreenshotWarningDot.label)" : "Open \(title)"
     }
 
     var announcement: String {
@@ -34,7 +38,8 @@ enum InAppBannerPresenter {
             return InAppBannerPresentation(
                 conversationID: message.conversationID, messageID: message.messageID,
                 title: ConversationPresenter.name(message.title), avatar: message.avatar,
-                body: message.preview ?? "New message", count: 1, isReaction: true
+                body: message.preview ?? "New message", count: 1,
+                screenshotsAllowed: message.screenshotsAllowed && !message.isGroup, isReaction: true
             )
         }
         let text = previewsOn ? message.preview : nil
@@ -42,7 +47,8 @@ enum InAppBannerPresenter {
         let body = text.map { count > 1 ? "\(generic) · \($0)" : $0 } ?? generic
         return InAppBannerPresentation(
             conversationID: message.conversationID, messageID: message.messageID,
-            title: ConversationPresenter.name(message.title), avatar: message.avatar, body: body, count: count
+            title: ConversationPresenter.name(message.title), avatar: message.avatar, body: body, count: count,
+            screenshotsAllowed: message.screenshotsAllowed && !message.isGroup
         )
     }
 

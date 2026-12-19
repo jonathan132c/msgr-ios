@@ -61,14 +61,13 @@ final class FolderChipActionTests: XCTestCase {
 
     // MARK: - Accessibility tree
 
-    /// SwiftUI's own tree nodes answer the NSAccessibility methods without declaring the Swift protocol, so the tree
-    /// is read through Objective-C dynamic dispatch.
-    private func identifier(of node: AnyObject) -> String? {
-        node.accessibilityIdentifier?()
+    /// The tree walk and the bounded poll are HostedAccessibilityTree's (shared with this target's other hosted tests).
+    private func element(_ identifier: String, in host: NSView) -> AnyObject? {
+        HostedAccessibilityTree.element(identifier, in: host)
     }
 
-    private func children(of node: AnyObject) -> [AnyObject] {
-        (node.accessibilityChildren?() ?? []).map { $0 as AnyObject }
+    private func waitForElement(_ identifier: String, in host: NSView) async -> Bool {
+        await HostedAccessibilityTree.waitForElement(identifier, in: host)
     }
 
     private func folderOptions(of node: AnyObject) -> NSAccessibilityCustomAction? {
@@ -83,36 +82,6 @@ final class FolderChipActionTests: XCTestCase {
         guard let target = action.target as? NSObject, let selector = action.selector else { return false }
         _ = target.perform(selector, with: action)
         return true
-    }
-
-    /// The first element under `host` whose accessibility identifier is `identifier`, breadth first.
-    private func element(_ identifier: String, in host: NSView) -> AnyObject? {
-        var queue: [AnyObject] = [host]
-        var seen = Set<ObjectIdentifier>()
-        while !queue.isEmpty {
-            let node = queue.removeFirst()
-            guard seen.insert(ObjectIdentifier(node)).inserted else { continue }
-            if self.identifier(of: node) == identifier {
-                return node
-            }
-            queue += children(of: node)
-        }
-        return nil
-    }
-
-    /// Waits (at most 3 s) for `identifier` to appear in `host`'s accessibility tree, re-laying the host out and
-    /// re-reading the tree each time the main run loop has turned. The tree publishes no change signal of its own,
-    /// so the condition itself is the signal: returns as soon as it holds, `false` at the deadline.
-    private func waitForElement(_ identifier: String, in host: NSView) async -> Bool {
-        let deadline = ContinuousClock.now + .seconds(3)
-        while ContinuousClock.now < deadline {
-            host.layoutSubtreeIfNeeded()
-            if element(identifier, in: host) != nil {
-                return true
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return false
     }
 
     // MARK: - Hosting
@@ -137,8 +106,9 @@ final class FolderChipActionTests: XCTestCase {
         // SwiftUI builds its accessibility tree only once an assistive client has asked for it; this is the request
         // such a client makes (AXEnhancedUserInterface through the informal setter, sent dynamically because its
         // typed form is deprecated). Without it the hosting view reports no children at all.
-        // This host setup and waitForElement(_:in:) are repeated in AddMembersRenderInspector.swift
-        // (MsgrConversationFeatureTests; no shared test-support target): change both together.
+        // This host setup and HostedAccessibilityTree.waitForElement(_:in:where:) are repeated in
+        // AddMembersRenderInspector.swift (MsgrConversationFeatureTests; no shared test-support target): change both
+        // together.
         _ = NSApplication.shared.perform(
             NSSelectorFromString("accessibilitySetValue:forAttribute:"),
             with: true as NSNumber,

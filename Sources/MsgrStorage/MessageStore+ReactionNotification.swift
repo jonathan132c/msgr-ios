@@ -46,11 +46,16 @@ public struct ReactionNotification: Equatable, Sendable {
     /// True once a surface announced it (or nothing is owed any more): the app's banner / local notification and the
     /// Notification Service Extension's rewrite each check it, so one reaction never notifies twice.
     public let alreadyNotified: Bool
+    /// MSGR-11.277-IOS: the reactor's stored "allows screenshots" flag (this read is direct-conversation only); the
+    /// in-app banner's avatar draws the warning dot from it.
+    public let peerScreenshotsAllowed: Bool
 
     public init(
         notice: ReactionNotice, conversationID: String, title: String?, avatar: Data? = nil,
-        emoji: String, kind: ReactionTargetKind, isMuted: Bool = false, alreadyNotified: Bool = false
+        emoji: String, kind: ReactionTargetKind, isMuted: Bool = false, alreadyNotified: Bool = false,
+        peerScreenshotsAllowed: Bool = false
     ) {
+        self.peerScreenshotsAllowed = peerScreenshotsAllowed
         self.notice = notice
         self.conversationID = conversationID
         self.title = title
@@ -169,6 +174,8 @@ extension MessageStore {
             sql: """
             SELECT c.id, c.title, c.muted, r.emoji,
                 (SELECT p.avatar FROM peer_profiles p WHERE p.aci = c.recipient_aci) AS avatar,
+                (SELECT p.screenshots_allowed FROM peer_profiles p
+                 WHERE p.aci = c.recipient_aci) AS screenshots_allowed,
                 EXISTS (
                     SELECT 1 FROM attachments a
                     WHERE a.message_id = m.id AND a.role = 'file' AND a.content_type LIKE 'image/%'
@@ -199,7 +206,8 @@ extension MessageStore {
             emoji: row["emoji"],
             kind: photo ? .photo : (file ? .file : .comment),
             isMuted: row["muted"],
-            alreadyNotified: row["notified"]
+            alreadyNotified: row["notified"],
+            peerScreenshotsAllowed: row["screenshots_allowed"] as Bool? ?? false
         )
     }
 }

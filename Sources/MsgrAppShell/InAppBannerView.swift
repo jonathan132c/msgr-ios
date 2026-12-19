@@ -129,7 +129,8 @@ struct InAppBannerView: View {
 
     private func openContent(_ banner: InAppBannerPresentation) -> some View {
         HStack(alignment: .top, spacing: Metric.gap) {
-            avatar(banner).inAppBannerFrame("avatar")
+            // MSGR-11.277-IOS: hidden whole (the dot included): the Open button's label names the flag.
+            avatar(banner).accessibilityHidden(true).inAppBannerFrame("avatar")
             VStack(alignment: .leading, spacing: Metric.textGap) {
                 HStack(alignment: .firstTextBaseline, spacing: Metric.titleGap) {
                     Text(banner.title).font(Style.titleFont).foregroundStyle(Style.text)
@@ -182,7 +183,8 @@ struct InAppBannerView: View {
         return MsgrAvatarView(
             picture: banner.avatar, size: Metric.avatar, cornerRadius: Metric.avatarCorner,
             identifierPrefix: "in-app-banner", pictureLabel: "", placeholderLabel: "", accessibilityHidden: true,
-            screenshotsAllowed: false // MSGR-33.7-IOS: the banner presentation carries no peer flag yet
+            // MSGR-11.277-IOS: the sender's stored flag, never a group's; the Open button's label names it.
+            screenshotsAllowed: banner.screenshotsAllowed, screenshotDotAccessibilityHidden: true
         ) {
             Text(AvatarMonogram.initials(for: banner.title)).font(Style.avatarFont).foregroundStyle(tint.foreground)
                 .lineLimit(1).minimumScaleFactor(Metric.avatarInitialsMinScale)

@@ -6,7 +6,8 @@ import SwiftUI
 /// MSGR-2.15-IOS, else initials, or the document icon for Note to Self, on the conversation's tint), the name and
 /// trailing time, then the one-line muted preview and the
 /// unread badge; a verified contact (MSGR-2.7-IOS) gets a seal on the avatar. VoiceOver reads it as one
-/// element: `<name>, <time>[, <n> unread][, avatar description]`, with the preview as its value.
+/// element: `<name>, <time>[, <n> unread][, avatar description][, safety number verified][, Allows screenshots]`, with
+/// the preview as its value (MSGR-11.277-IOS: the screenshot warning dot is not a stop of its own).
 /// Its context menu files it under a folder or removes it from one.
 ///
 /// MSGR-32.12-IOS: `selection` is nil for the compact list (the row exactly as above). The iPad chat list column passes
@@ -43,8 +44,11 @@ struct ConversationRowView: View {
             rowButton(label: ChatRowPresenter.rowAccessibilityLabel(
                 for: row, avatar: tile.state, blockScreenshots: blockScreenshots
             ))
+            // MSGR-11.277-IOS: the tile's dot is no accessibility element (`screenshotDotAccessibilityHidden`; on iOS
+            // this ancestor `.accessibilityHidden` alone left it exposed) and the row's label names the flag instead.
             tile
                 .msgrVerifiedAvatar(row.isVerified, identifier: "chat-row-verified-\(row.id)")
+                .accessibilityHidden(true)
                 .padding(.leading, inset)
                 .allowsHitTesting(false)
         }
@@ -180,7 +184,7 @@ struct ConversationRowView: View {
 
     /// The peer's picture (MSGR-2.15-IOS) or the group photo (MSGR-6.16-IOS) when it decodes, else the initials /
     /// Note-to-Self tile on the
-    /// conversation's tint; hidden from VoiceOver (the row's label carries its state).
+    /// conversation's tint; hidden from VoiceOver (the row's label carries its state and the screenshot flag).
     private var avatar: MsgrAvatarView<some View> {
         MsgrAvatarView(
             picture: row.hasAvatarPicture ? row.avatar : nil,
@@ -190,7 +194,8 @@ struct ConversationRowView: View {
             pictureLabel: ChatRowPresenter.avatarLabel(for: row),
             placeholderLabel: ChatRowPresenter.placeholderLabel(for: row),
             accessibilityHidden: true,
-            screenshotsAllowed: row.peerScreenshotsAllowed
+            screenshotsAllowed: row.peerScreenshotsAllowed,
+            screenshotDotAccessibilityHidden: true // MSGR-11.277-IOS: the row's label names the flag
         ) {
             placeholder
         }

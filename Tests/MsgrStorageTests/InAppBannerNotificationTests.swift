@@ -78,6 +78,43 @@ final class InAppBannerNotificationTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(metadata(renamed)).mentionsSelf)
     }
 
+    /// A completed profile fetch for `aci` storing `allowed`, written as `ProfileRefresher` writes one.
+    private func recordFlag(_ allowed: Bool, aci: String) throws {
+        let database = try XCTUnwrap(database)
+        let peers = PeerProfileStore(database: database)
+        let key = Data(repeating: 0x5D, count: PeerProfileStore.keyLength)
+        try peers.learnProfileKey(aci: aci, key: key)
+        let profile = FetchedProfile(name: nil, about: nil, avatar: nil, screenshotsAllowed: allowed)
+        XCTAssertTrue(try peers.recordFetch(aci: aci, key: key, profile: profile, now: 1))
+    }
+
+    /// MSGR-11.277-IOS: the banner's avatar draws the sender's STORED flag, direct conversations only.
+    func testAFlaggedDirectSenderCarriesTheScreenshotFlagAndAnUnflaggedOneDoesNot() throws {
+        let database = try XCTUnwrap(database)
+        let conversation = try ConversationStore(database: database).openOrCreateDirectConversation(aci: peer)
+        let id = try insert("Coffee?", conversation: conversation)
+        XCTAssertFalse(try XCTUnwrap(metadata(id)).screenshotsAllowed, "no profile stored yet")
+
+        try recordFlag(true, aci: peer)
+        XCTAssertTrue(try XCTUnwrap(metadata(id)).screenshotsAllowed)
+        XCTAssertTrue(try XCTUnwrap(metadata(id, previews: false)).screenshotsAllowed, "independent of previews")
+
+        try recordFlag(false, aci: peer)
+        XCTAssertFalse(try XCTUnwrap(metadata(id)).screenshotsAllowed)
+    }
+
+    func testAGroupWithAFlaggedMemberNeverCarriesTheScreenshotFlag() throws {
+        let database = try XCTUnwrap(database)
+        try recordFlag(true, aci: peer)
+        let group = GroupRecord(
+            id: UUID().uuidString, key: Data(count: 32), revision: 1, name: "Tenants Union",
+            members: [GroupMember(aci: own, role: .member), GroupMember(aci: peer, role: .admin)]
+        )
+        let conversation = try GroupStore(database: database).save(group)
+        let id = try insert("Hello all", conversation: conversation)
+        XCTAssertFalse(try XCTUnwrap(metadata(id)).screenshotsAllowed)
+    }
+
     func testBlankSystemAndOutgoingRowsDoNotExposeText() throws {
         let database = try XCTUnwrap(database)
         let conversations = ConversationStore(database: database)

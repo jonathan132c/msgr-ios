@@ -88,6 +88,22 @@ final class MessageStoreReactionNotificationTests: XCTestCase {
         XCTAssertFalse(notification.alreadyNotified)
     }
 
+    /// MSGR-11.277-IOS: the in-app banner's avatar draws the reactor's stored "allows screenshots" flag.
+    func testTheReadModelCarriesTheReactorsStoredScreenshotFlag() throws {
+        let (messages, conversation) = try store()
+        _ = try messages.insertOutgoing(conversationID: conversation, body: "See you", quote: nil, timestamp: 100)
+        let owed = try notice(react(messages, target: 100, at: 200))
+        XCTAssertFalse(try XCTUnwrap(messages.reactionNotification(for: owed)).peerScreenshotsAllowed)
+
+        let database = try XCTUnwrap(database)
+        let peers = PeerProfileStore(database: database)
+        let key = Data(repeating: 0x5D, count: PeerProfileStore.keyLength)
+        try peers.learnProfileKey(aci: peer, key: key)
+        let flagged = FetchedProfile(name: nil, about: nil, avatar: nil, screenshotsAllowed: true)
+        XCTAssertTrue(try peers.recordFetch(aci: peer, key: key, profile: flagged, now: 1))
+        XCTAssertTrue(try XCTUnwrap(messages.reactionNotification(for: owed)).peerScreenshotsAllowed)
+    }
+
     func testAnImageAttachmentReadsAsAPhotoAndAnyOtherFileAsAFile() throws {
         let (messages, conversation) = try store()
         try messages.insertOutgoingAttachment(

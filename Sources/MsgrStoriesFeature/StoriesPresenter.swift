@@ -46,10 +46,20 @@ public enum StoriesPresenter {
                 isViewed: updates.allSatisfy(\.viewed),
                 tintIndex: row.tintIndex,
                 newest: newest,
-                screenshotsAllowed: !row.isGroup && row.peerScreenshotsAllowed
+                screenshotsAllowed: screenshotsAllowed(row)
             )
         }.sorted { $0.newest == $1.newest ? $0.id < $1.id : $0.newest > $1.newest }
         return StoriesSections(new: presented.filter { !$0.isViewed }, viewed: presented.filter(\.isViewed))
+    }
+
+    /// MSGR-33.7-IOS: a direct row's stored flag; never a group row, even if the storage row claimed it.
+    static func screenshotsAllowed(_ row: StoryListRow) -> Bool {
+        !row.isGroup && row.peerScreenshotsAllowed
+    }
+
+    /// MSGR-11.277-IOS: every row's flag by id, for an open viewer to follow the store (`StoryViewerModel`).
+    static func screenshotFlags(_ rows: [StoryListRow]) -> [String: Bool] {
+        Dictionary(rows.map { ($0.id, screenshotsAllowed($0)) }, uniquingKeysWith: { first, _ in first })
     }
 
     public static func age(timestamp: Int64, now: Int64) -> String {

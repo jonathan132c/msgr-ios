@@ -174,7 +174,8 @@ public struct ChatRowPresenter: Sendable {
     }
 
     /// The row speaks the peer's safety-number verification after the avatar it drew, including the initials fallback
-    /// when picture bytes do not decode. Typing stays the trailing phrase. The tile itself is hidden from VoiceOver.
+    /// when picture bytes do not decode, then (MSGR-11.277-IOS) the "Allows screenshots" flag the tile's dot draws.
+    /// Typing stays the trailing phrase. The tile itself is hidden from VoiceOver.
     public static func rowAccessibilityLabel(
         for row: ChatRow,
         avatar: MsgrAvatarState,
@@ -188,6 +189,11 @@ public struct ChatRowPresenter: Sendable {
         }
         if row.isVerified {
             label += ", safety number verified"
+        }
+        // MSGR-11.277-IOS: the tile (and its warning dot) is hidden from VoiceOver, so the row's one label names the
+        // flag; the dot is never a separate, context-free stop.
+        if row.peerScreenshotsAllowed {
+            label += ", \(MsgrScreenshotWarningDot.label)"
         }
         // MSGR-33.10-IOS: a locked row never speaks the typing copy (nothing of the chat is announced).
         if let typingText = row.typingText, !row.isLocked(blockScreenshots: blockScreenshots) {

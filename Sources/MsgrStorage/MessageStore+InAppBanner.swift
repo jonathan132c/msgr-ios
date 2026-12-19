@@ -16,12 +16,17 @@ public struct InAppBannerMessage: Equatable, Sendable {
     /// loves / reacted to your message" body, which carries no message text and is shown whatever the preview setting
     /// says.
     public let isReaction: Bool
+    /// MSGR-11.277-IOS: the sender's stored "allows screenshots" flag (`peer_profiles.screenshots_allowed`) for a
+    /// direct conversation; always false for a group or Note to Self. The banner's avatar draws the dot from it.
+    public let screenshotsAllowed: Bool
 
     public init(
         messageID: String, conversationID: String, title: String?, avatar: Data? = nil,
         preview: String? = nil, isMuted: Bool = false, isGroup: Bool = false,
-        mentionsSelf: Bool = false, extensionNotified: Bool = false, isReaction: Bool = false
+        mentionsSelf: Bool = false, extensionNotified: Bool = false, isReaction: Bool = false,
+        screenshotsAllowed: Bool = false
     ) {
+        self.screenshotsAllowed = screenshotsAllowed
         self.isReaction = isReaction
         self.messageID = messageID
         self.conversationID = conversationID
@@ -46,6 +51,8 @@ public extension MessageStore {
             SELECT c.id, c.title, c.kind, c.muted,
                 (SELECT p.avatar FROM peer_profiles p
                  WHERE c.kind = 'direct' AND p.aci = c.recipient_aci) AS avatar,
+                (SELECT p.screenshots_allowed FROM peer_profiles p
+                 WHERE c.kind = 'direct' AND p.aci = c.recipient_aci) AS screenshots_allowed,
                 EXISTS (SELECT 1 FROM extension_notified e WHERE e.message_id = m.id) AS notified
             FROM messages m JOIN conversations c ON c.id = m.conversation_id
             WHERE m.id = ? AND m.direction = 'incoming' AND c.blocked = 0
@@ -81,7 +88,8 @@ public extension MessageStore {
             return InAppBannerMessage(
                 messageID: messageID, conversationID: conversationID, title: row["title"], avatar: row["avatar"],
                 preview: preview, isMuted: muted, isGroup: isGroup, mentionsSelf: mentionsSelf,
-                extensionNotified: row["notified"]
+                extensionNotified: row["notified"],
+                screenshotsAllowed: !isGroup && (row["screenshots_allowed"] as Bool? ?? false)
             )
         }
     }
